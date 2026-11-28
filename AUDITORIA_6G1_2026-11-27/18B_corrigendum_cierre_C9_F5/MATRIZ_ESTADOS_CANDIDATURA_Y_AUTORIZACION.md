@@ -1,0 +1,68 @@
+# FASE 6G.1 — MATRIZ DE ESTADOS DE CANDIDATURA Y AUTORIZACIÓN DE LIMPIEZA (`C1–C8` vs `C9`)
+
+- **Destinatario técnico:** CRIS (ChatGPT)
+- **Naturaleza del documento:** `MATRIZ NORMATIVA DE MÁSCARAS Y COMPUERTAS POR RANURA — SOLO DOCUMENTACIÓN — CERO EJECUCIÓN`
+- **Estado actual de la Serie S (`S1a`–`S8`):** `NOT_EXECUTED`
+- **Estado de revisión:** `PENDIENTE_REVISION_CRIS`
+- **Commit padre obligatorio:** `6d5c1b3f8c54cfc936948fab1295a6f6da907a19`
+
+> **REGLA NORMATIVA DE NO SUSTITUCIÓN:** Queda estrictamente prohibido confundir o sustituir entre sí las tres máscaras del protocolo (`"mascara_provisional"`, `"mascara_candidata"` y `"mascara_autorizada_objetivo"`). Las condiciones **`C1–C8`** se evalúan en el **supervisor** antes de sellar `"anexo_F5.json"` y emitir `"F5_REGISTRADO_OK(mascara_candidata)"`; la condición **`C9`** sólo puede quedar satisfecha **dentro del proceso objetivo** después de recibir y validar íntegramente dicho mensaje.
+
+---
+
+## 1. Separación estructural entre `C1–C8` (evaluables por el supervisor) y `C9` (exclusiva del proceso objetivo)
+
+| Grupo | Código | Condición individual sobre la ranura `m_k` (`k ∈ {0, 1, 2, 3}`) | Quién y cuándo puede declararla satisfecha | Artefacto donde se registra su estado |
+|---|---|---|---|---|
+| **Evaluables por el supervisor antes de emitir `"F5_REGISTRADO_OK"` (`C1–C8`)** | **`C1`** | **Expectativa canónica de liberación en `F4`:** `expected_free_in_F4[k] == True` según el diseño del caso (`False` únicamente para `m3` en `S8`). | **Supervisor**, en `F4` (Paso 1). | `"registro_H1_H5.json"` y `"anexo_F5.json"`. |
+| *(ídem `C1–C8`)* | **`C2`** | **Ausencia de retención controlada en `H1a` y `H1b`:** sin referencias locales (`H1a`) ni contenedores externos controlados (`H1b`) hacia `m_k` en `F4`. | **Supervisor** (con reporte primitivo de `pid_objetivo`), en `F4` (Paso 1). | `"registro_H1_H5.json"` y `"anexo_F5.json"`. |
+| *(ídem `C1–C8`)* | **`C3`** | **`H2 == PASS` propio (no inferido de `H4`/`H5`):** `weakref` sobre `numpy.memmap` acredita `arr_alive[k] == False` en `F4`. | **Objetivo -> Supervisor**, en `F4` (Paso 1). | `"registro_H1_H5.json"` y `"anexo_F5.json"`. |
+| *(ídem `C1–C8`)* | **`C4`** | **`H3 == PASS` propio (no inferido de `H4`/`H5`):** `weakref` sobre `mmap.mmap` acredita desaparición natural `mmap_alive[k] == False` sin `close()` manual. | **Objetivo -> Supervisor**, en `F4` (Paso 1). | `"registro_H1_H5.json"` y `"anexo_F5.json"`. |
+| *(ídem `C1–C8`)* | **`C5`** | **`H4 == PASS`:** lectura `COMPLETE` de `/proc/<pid_objetivo>/maps` con `0` regiones VMA coincidentes con `inode_key[k]`. | **Supervisor externo**, en `F4` (Paso 1). | `"registro_H1_H5.json"` y `"anexo_F5.json"`. |
+| *(ídem `C1–C8`)* | **`C6`** | **`H5 == PASS`:** lectura `COMPLETE` de `/proc/<pid_objetivo>/fd` y `fdinfo` aplicable con `0` descriptores coincidentes con `inode_key[k]` y sin carreras. | **Supervisor externo**, en `F4` (Paso 1). | `"registro_H1_H5.json"` y `"anexo_F5.json"`. |
+| *(ídem `C1–C8`)* | **`C7`** | **Ausencia total de `UNKNOWN` en dimensiones obligatorias de `m_k`:** cero `UNKNOWN` en `H1a`, `H1b`, `H1c-controlado`, `H1c-observado`, `H2`, `H3`, `H4`, `H5`, `gc_collections_delta == 0`, fijación de `SHA256_esperado_F2[k]`, exclusividad del directorio e integridad `F5` (`H1c-global` permanece siempre `NO_OBSERVABLE`). | **Supervisor**: tramo `F0..F4` en Paso 1; tramo completo `F0..F5` en Paso 5. | Tramo `F0..F4` en `"registro_H1_H5.json"`; evaluación completa en `"anexo_F5.json"`. |
+| *(ídem `C1–C8`)* | **`C8`** | **Identidad, exclusividad e integridad real `F5_DISK_INTEGRITY == PASS`:** `os.lstat` confirma `S_ISREG`, `not S_ISLNK`, `st_uid == os.getuid()`, `inode_key[k]`, `expected_size_bytes[k]`, exclusividad intacta del entorno y triple igualdad exacta **`SHA256_lectura_1[k] == SHA256_lectura_2[k] == SHA256_esperado_F2[k]`**. | **Objetivo (medición primitiva en `F5`) -> Supervisor (evaluación contra `SHA256_esperado_F2[k]` en Paso 5)**. | `"anexo_F5.json"`. |
+| **Exclusiva del proceso objetivo tras recepción válida (`C9`)** | **`C9`** | **Recepción y validación íntegra en el objetivo de `"F5_REGISTRADO_OK(mascara_candidata)"`:** emitida por el supervisor sólo tras `fsync` de `"anexo_F5.json"` y de su directorio, y recibida y validada en `pid_objetivo` (corrida, secuencia, integridad de mensaje y membresía coherente en `mascara_candidata`) dentro del timeout monotónico de `30 s`. | **Únicamente el proceso objetivo (`pid_objetivo`) en los Pasos 9–11 (Etapa 2).** El supervisor **jamás** declara `C9` cumplida antes ni al enviar el mensaje. | En `"anexo_F5.json"` figura siempre como `"PENDIENTE_RECEPCION_OBJETIVO"`; el resultado fáctico de salida y desvinculación se consigna post-`waitpid` en `"bitacora_salida_y_limpieza.json"`. |
+
+---
+
+## 2. Definición formal e insustituibilidad de las tres máscaras del protocolo
+
+Sea `U = {m0, m1, m2, m3}` el conjunto de las cuatro ranuras del caso. En toda ejecución válida se cumple la inclusión monotónica estricta:
+
+`mascara_autorizada_objetivo ⊆ mascara_candidata ⊆ mascara_provisional ⊆ {m0, m1, m2, m3}`
+
+| Nombre normativo exacto | Quién la calcula y en qué paso | Condiciones exactas exigidas por ranura `m_k` | Dónde se persiste / por qué mensaje viaja | Qué habilita y qué tiene PROHIBIDO |
+|---|---|---|---|---|
+| **`"mascara_provisional"`** | **Supervisor**, en Etapa 1 — Paso 1 (barrera quiescente `F4_NATURAL_RELEASE`). | `C1(m_k) ∧ C2(m_k) ∧ C3(m_k) ∧ C4(m_k) ∧ C5(m_k) ∧ C6(m_k) ∧ C7_hasta_F4(m_k)` (incluida existencia válida de `SHA256_esperado_F2[k]`). | Persistida en `"registro_H1_H5.json"` (Paso 2); enviada en `"SELLADO_OK(mascara_provisional)"` (Paso 3). | **Habilita:** pasar a `F5_DISK_INTEGRITY` para medir archivos existentes. **Prohibido:** utilizarla para ejecutar `unlink` o como sustituto de `"mascara_candidata"` o `"mascara_autorizada_objetivo"`. |
+| **`"mascara_candidata"`** | **Supervisor**, en Etapa 1 — Paso 6 (tras recibir primitivos `F5` y evaluar `C8` y `C7` completo, **sin exigir `C9`**). | `m_k ∈ mascara_provisional` **y** `C8(m_k) == CUMPLIDA` (`lstat` + exclusividad + `SHA256_lectura_1 == SHA256_lectura_2 == SHA256_esperado_F2`) **y** `C7_completo(m_k) == CUMPLIDA` (cero `UNKNOWN` en `F0..F5`). | Persistida atómicamente en `"anexo_F5.json"` con `fsync` de archivo y directorio (Paso 7); enviada en `"F5_REGISTRADO_OK(mascara_candidata)"` (Paso 8). | **Habilita:** notificar al objetivo qué recursos tienen `C1–C8` acreditadas y anexo `F5` ya sincronizado en disco. **Prohibido:** afirmar en el supervisor que `C9` ya se cumplió o usarla directamente sin pasar por la validación receptora de los Pasos 9–11 en el objetivo. |
+| **`"mascara_autorizada_objetivo"`** | **Proceso objetivo (`pid_objetivo`)**, en Etapa 2 — Pasos 9–11 (tras recibir y validar `"F5_REGISTRADO_OK(mascara_candidata)"`). | `m_k ∈ mascara_candidata` recibida válidamente **y** validación íntegra de `run_id`, `case_id`, secuencia de protocolo, integridad de mensaje y coherencia local (`C1–C8` ya satisfechas + **`C9(m_k)` recién satisfecha en el objetivo**). | Estado local en memoria de `pid_objetivo` previo al Paso 12; su efecto real en disco es verificado por el supervisor tras `waitpid` y anotado en `"bitacora_salida_y_limpieza.json"`. | **Única máscara que autoriza ejecutar `os.unlink(ruta_m_k)` en el proceso objetivo**, siempre precedido inmediatamente por la revalidación `os.lstat` de identidad, propiedad, ausencia de symlink y exclusividad (Paso 12). |
+
+---
+
+## 3. Matriz canónica por ranura (`m0..m3`) para los 12 casos (`S1a`–`S8`)
+
+Estado actual de los 12 casos: **`NOT_EXECUTED`**. En los 12 casos: **`H1c-global = NO_OBSERVABLE`**.
+
+| Casos | Ranura | `C1–C7` en `F4` (Supervisor) | `"mascara_provisional"` (`SELLADO_OK`) | `C8` + `C7` en `F5` (`SHA256_1 == SHA256_2 == SHA256_esp_F2`) | `"mascara_candidata"` en `"anexo_F5.json"` (`F5_REGISTRADO_OK`) | `C9` en objetivo + `"mascara_autorizada_objetivo"` | Acción permitida post-`waitpid` en supervisor |
+|---|---|---|---|---|---|---|---|
+| **`S1a`–`S7b`** (`11` casos acíclicos) | **`m0`** | `CUMPLIDAS` | `m0 ∈ mascara_provisional` | `C8 = PASS`, `0 UNKNOWN` | `m0 ∈ mascara_candidata` (`C9` aún pendiente) | Si recepción válida -> `C9 = CUMPLIDA` -> **`m0 ∈ mascara_autorizada_objetivo` (`unlink(m0)`)** | Si ya fue desvinculada legítimamente, verificar ausencia; si hubo `UNKNOWN`/`FAIL`/timeout -> **CONSERVAR**. |
+| *(ídem `S1a`–`S7b`)* | **`m1`** | `CUMPLIDAS` | `m1 ∈ mascara_provisional` | `C8 = PASS`, `0 UNKNOWN` | `m1 ∈ mascara_candidata` (`C9` aún pendiente) | Si recepción válida -> `C9 = CUMPLIDA` -> **`m1 ∈ mascara_autorizada_objetivo` (`unlink(m1)`)** | Evaluación independiente por ranura; ante `UNKNOWN`/`FAIL`/timeout -> **CONSERVAR**. |
+| *(ídem `S1a`–`S7b`)* | **`m2`** | `CUMPLIDAS` | `m2 ∈ mascara_provisional` | `C8 = PASS`, `0 UNKNOWN` | `m2 ∈ mascara_candidata` (`C9` aún pendiente) | Si recepción válida -> `C9 = CUMPLIDA` -> **`m2 ∈ mascara_autorizada_objetivo` (`unlink(m2)`)** | Evaluación independiente por ranura; ante `UNKNOWN`/`FAIL`/timeout -> **CONSERVAR**. |
+| *(ídem `S1a`–`S7b`)* | **`m3`** | `CUMPLIDAS` | `m3 ∈ mascara_provisional` | `C8 = PASS`, `0 UNKNOWN` | `m3 ∈ mascara_candidata` (`C9` aún pendiente) | Si recepción válida -> `C9 = CUMPLIDA` -> **`m3 ∈ mascara_autorizada_objetivo` (`unlink(m3)`)** | Sólo si `m0..m3` fueron desvinculadas legítimamente, sin `UNKNOWN` y con exclusividad e identidad `lstat` del directorio intactas -> `os.rmdir(dir_caso)`. |
+| **`S8` (control negativo cíclico)** | **`m0`** | `CUMPLIDAS` (si `m0` cayó limpiamente) | `m0 ∈ mascara_provisional` | `C8 = PASS`, `0 UNKNOWN` | `m0 ∈ mascara_candidata` | Si recepción válida -> `C9 = CUMPLIDA` -> **`m0 ∈ mascara_autorizada_objetivo` (`unlink(m0)`)** | Si `m0` presentó `UNKNOWN`/`FAIL`/timeout -> **CONSERVAR**. |
+| **`S8` (control negativo cíclico)** | **`m1`** | `CUMPLIDAS` (si `m1` cayó limpiamente) | `m1 ∈ mascara_provisional` | `C8 = PASS`, `0 UNKNOWN` | `m1 ∈ mascara_candidata` | Si recepción válida -> `C9 = CUMPLIDA` -> **`m1 ∈ mascara_autorizada_objetivo` (`unlink(m1)`)** | Si `m1` presentó `UNKNOWN`/`FAIL`/timeout -> **CONSERVAR**. |
+| **`S8` (control negativo cíclico)** | **`m2`** | `CUMPLIDAS` (si `m2` cayó limpiamente) | `m2 ∈ mascara_provisional` | `C8 = PASS`, `0 UNKNOWN` | `m2 ∈ mascara_candidata` | Si recepción válida -> `C9 = CUMPLIDA` -> **`m2 ∈ mascara_autorizada_objetivo` (`unlink(m2)`)** | Si `m2` presentó `UNKNOWN`/`FAIL`/timeout -> **CONSERVAR**. |
+| **`S8` (control negativo cíclico)** | **`m3`** | **`C1 = NO_CUMPLIDA`** (`H2/H3/H4` retenidos por ciclo deliberado) | **`m3 ∉ mascara_provisional` (SIEMPRE)** | `F5` comprueba identidad y triple igualdad `SHA-256` sobre archivo aún mapeado | **`m3 ∉ mascara_candidata` (SIEMPRE)** | **`C9 = NO_APLICABLE / NO_CUMPLIDA` -> `m3 ∉ mascara_autorizada_objetivo` (`PROHIBIDO_SIEMPRE_EN_OBJETIVO`)** | **Sólo en el supervisor tras `waitpid`**, con terminación natural confirmada, cero `UNKNOWN`, exclusividad garantizada y revalidación `lstat` (`S_ISREG`, `not S_ISLNK`, `st_uid`, `inode_key[3]`, `st_size`) + verificación contra `SHA256_esperado_F2[3]` -> `os.unlink(m3)` y luego `os.rmdir(dir_S8)`. |
+
+---
+
+## 4. Tabla normativa de transiciones ante anomalías (ausencia de colapso entre máscaras)
+
+| Escenario | `"mascara_provisional"` | `"mascara_candidata"` | `"mascara_autorizada_objetivo"` | Resultado y estado de archivos |
+|---|---|---|---|---|
+| **Supervisor sella `"anexo_F5.json"` con `[m0, m1, m2, m3]`, pero el pipe se cierra o vence el timeout (`30 s`) antes de que el objetivo reciba `"F5_REGISTRADO_OK"`** | `[m0, m1, m2, m3]` | `[m0, m1, m2, m3]` (candidatura registrada en disco) | **`∅` (`C9` NO satisfecha en ninguna ranura)** | **`0` llamadas a `unlink`**; archivos `m0..m3` conservados; caso en **`UNKNOWN`**. Demuestra por qué `"mascara_candidata"` jamás equivale a `"mascara_autorizada_objetivo"`. |
+| **En `m1`, `SHA256_lectura_1 == SHA256_lectura_2`, pero difiere de `SHA256_esperado_F2[1]` con lectura completa (mientras `m0, m2, m3` cumplen `C1–C8`)** | `[m0, m1, m2, m3]` | **`[m0, m2, m3]`** (`m1` excluida por `C8 = FAIL`) | `[m0, m2, m3]` si el objetivo recibe y valida `"F5_REGISTRADO_OK([m0, m2, m3])"` (`m1` excluida) | Caso **`FAIL`** por corrupción determinista de `m1`; **`m1` y `dir_caso` se conservan intactos** para inspección forense. |
+| **No existe fuente independiente reproducible de `SHA256_esperado_F2` o hubo lectura parcial / `OSError` en `m2`** | Si falló en `F2`: `m2 ∉ mascara_provisional`; si falló en `F5`: `m2 ∈ mascara_provisional` | **`m2 ∉ mascara_candidata`** (`C7/C8 = UNKNOWN`) | **`m2 ∉ mascara_autorizada_objetivo`** | Dimensión de integridad en **`UNKNOWN`**; prohibido afirmar integridad y **prohibido desvincular `m2` y `dir_caso`**. |
+| **Mensaje `"F5_REGISTRADO_OK"` recibido con `run_id` distinto, secuencia fuera de orden o ranura ajena a `"mascara_provisional"`** | Según Paso 2 | Rechazada en validación receptora (Paso 10) | **`∅` (rechazo total en el objetivo; `C9` NO satisfecha)** | **`0` llamadas a `unlink`**; todos los archivos conservados; incidente registrado como **`UNKNOWN`** / anomalía de protocolo. |
+| **No puede garantizarse exclusividad del directorio o aparece entrada/enlace simbólico inesperado antes de `unlink`** | Puede haberse calculado en `F4` | Si se detecta antes del Paso 7 -> `∅`; si se detecta en revalidación `lstat` del Paso 12 -> bloqueo inmediato | **Ejecución de `unlink` bloqueada sobre el recurso/directorio afectado** | Protección de identidad en **`UNKNOWN`** (o `FAIL` ante suplantación confirmada); **prohibido ejecutar `unlink` y `rmdir`**. |

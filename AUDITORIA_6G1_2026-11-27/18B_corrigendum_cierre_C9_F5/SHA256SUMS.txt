@@ -1,0 +1,27 @@
+# SHA-256 — FASE 6G.1 — CORRIGENDUM DE CIERRE DE C9, INTEGRIDAD F5 Y EXCLUSIVIDAD DE RECURSOS (18B_corrigendum_cierre_C9_F5/)
+#
+# Nota expresa sobre no autoinclusion:
+#   Este manifiesto SHA256SUMS.txt registra los resumenes SHA-256 de los cuatro documentos
+#   Markdown de 18B_corrigendum_cierre_C9_F5/ y las anclas criptograficas de inmutabilidad de
+#   las carpetas anteriores (13..18). No se incluye a si mismo en su listado interno por
+#   imposibilidad de autorreferencia criptografica no circular; su propio SHA-256 final
+#   (64 caracteres hexadecimales) se calcula y verifica tanto local como remotamente y se
+#   consigna en el informe remitido a CRIS.
+#
+# Estado de Serie S y runner: NOT_EXECUTED / NO_AUTORIZADOS (PENDIENTE_REVISION_CRIS)
+# Commit base obligatorio (padre exacto): 6d5c1b3f8c54cfc936948fab1295a6f6da907a19
+
+# === Entregables documentales de 18B_corrigendum_cierre_C9_F5/ (4 documentos Markdown) ===
+aaae6d43b847016610a6073b97f8038ef126497b4590dac9c8ea6f24b301b18f  AUDITORIA_6G1_2026-11-27/18B_corrigendum_cierre_C9_F5/CORRIGENDUM_CRIS_CIERRE_C9_F5.md
+2a0bf3d473b90e1f3acf4f910c687fede6cc9cf2f8ab126b090cbd0458ff008c  AUDITORIA_6G1_2026-11-27/18B_corrigendum_cierre_C9_F5/ESPECIFICACION_HASH_ESPERADO_Y_EXCLUSIVIDAD.md
+9f50ebe6b23a2116365107668e46dd9e97def6f216440a0946e93395460fd282  AUDITORIA_6G1_2026-11-27/18B_corrigendum_cierre_C9_F5/MATRIZ_ESTADOS_CANDIDATURA_Y_AUTORIZACION.md
+f263bf70014e01dccfa70e7d786b4bc1c8e1208b33ebba522b8b24045522e9a5  AUDITORIA_6G1_2026-11-27/18B_corrigendum_cierre_C9_F5/REVISION_CRIS_PENDIENTE.md
+
+# === Anclas criptograficas de inmutabilidad de las carpetas anteriores intactas (13..18) ===
+f5ce7f62d600aa8c981ac3fa07e184036eeb6ff63176cecaa5bb80aeecf239c8  AUDITORIA_6G1_2026-11-27/18_corrigendum_especificacion_unificada_F/SHA256SUMS.txt
+321243c599cc3f3be1a2c0f68acd277c0554318e5cc62198862601817f69da2d  AUDITORIA_6G1_2026-11-27/17_especificacion_unificada_implementacion_F/SHA256SUMS.txt
+08aa2eec86b170e94cccca8af1df4db1dd6ec8b13f39ec73910de9b17a79e106  AUDITORIA_6G1_2026-11-27/16_corrigendum_atribucion_H5_y_grafo_S8/SHA256SUMS.txt
+97d773a52520261efaf1f8279b8356618a42fa77b85ee8e675b94f116ab059d5  AUDITORIA_6G1_2026-11-27/15_corrigendum_tecnico_F/SHA256SUMS.txt
+ff11086f0053b4f43c1b266a6e2b17821ac638ce53ce133ee2f30282a00f05e0  AUDITORIA_6G1_2026-11-27/15_corrigendum_protocolo_dinamico_F/SHA256SUMS.txt
+2a1529f434051b88673cd64053353a88361a6119fab9368150801aa00f4c582c  AUDITORIA_6G1_2026-11-27/14_preparacion_validacion_dinamica_F/SHA256SUMS.txt
+aaba52837a62a695544f7f763947424b6a4c821ae1720f9a426cffeb57bdb9d5  AUDITORIA_6G1_2026-11-27/13_revision_10/SHA256SUMS.txt
