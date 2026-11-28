@@ -1,0 +1,205 @@
+====================================================================================================
+INFORME TECNICO — FASE 6G.1 — REVISION 9 (CORRECCION DE AMBITOS INTERNOS DEL DETECTOR F)
+Destinatario : CRIS (CHATGPT)
+Repositorio  : https://github.com/arielwilliam1986-source/SDV-SDI_SGM
+Rama activa  : arena/745dadaf-sdv-sdi-sgm (continuacion aditiva directa sobre R8)
+Commit padre : 04fbe5d98cba06ec4f27e18fc5b91fcd0de76bc5 (Revision 8, inmutable)
+Abuelo (R7)  : 294780185617469304df2bee79ee34659638f630 (Revision 7, inmutable)
+Fecha        : 2026-11-28 (UTC)
+Estado final : PENDIENTE_REVISION_CRIS
+====================================================================================================
+
+1. VERIFICACION DE PUNTO DE PARTIDA E INMUTABILIDAD (R1..R8, PR #4, `main`, MOTORES)
+----------------------------------------------------------------------------------------------------
+- El commit de Revision 8 (`04fbe5d98cba06ec4f27e18fc5b91fcd0de76bc5`, carpeta
+  `AUDITORIA_6G1_2026-11-27/11_revision_8/`, padre `294780185617469304df2bee79ee34659638f630`)
+  permanece 100 % INTACTO e INMUTABLE.
+- Nota de trazabilidad sobre la rama: el entorno de sesion de Arena fija la rama activa de trabajo
+  en `arena/745dadaf-sdv-sdi-sgm` (impidiendo crear o publicar otra rama distinta). Sobre esa
+  misma rama donde ya reside R8 (`04fbe5d98cba06ec4f27e18fc5b91fcd0de76bc5`) se publica la
+  Revision 9 como un unico commit aditivo cuyo padre directo es exactamente R8.
+- Referencias remotas verificadas intactas:
+    * `origin/main`                    : `b64f15ae8b28e46eef3c024dc62c85fe27c69494` (sin tocar)
+    * PR #4 (`refs/pull/4/head`, OPEN) : `fcc27923fd41d5fd708543306a0d54ad685bc1b8` (sin tocar ni mergear)
+    * `origin/auditoria-6g1-propuesta` : `294780185617469304df2bee79ee34659638f630` (R7 intacto)
+    * R1..R8 bajo `AUDITORIA_6G1_2026-11-27/` : 170/170 ficheros historicos verificados byte a byte
+      contra `11_revision_8/SHA256SUMS.txt` (`SALIDA_integridad.txt`, `0` diferencias).
+    * Motores `Hardened`, `EVO` y `MQR` : `0` bytes modificados, `0` importaciones, `0` ejecuciones.
+
+
+2. REPRODUCCION ESTATICA EN R8 Y DIAGNOSTICO EXACTO DE NODOS AST MAL CLASIFICADOS
+----------------------------------------------------------------------------------------------------
+Evidencia reproducible: `02_bancos/_repro_ambitos_r8_vs_r9.py` -> `03_salidas/SALIDA_repro_ambitos_r8_vs_r9.txt`.
+
+En R8 (`11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py`, lineas 444-487),
+`_ambito(fn, nodo, nombre)` ascendia por los ancestros de `nodo` aplicando dos reglas planas
+independientes del subarbol hijo del que provenia `nodo`:
+
+  Defecto D1 — Comprehensions y expresiones generadoras (`ListComp`, `SetComp`, `GeneratorExp`, `DictComp`):
+    R8 calculaba `liga = any(n.id == nombre for g in act.generators for n in ast.walk(g.target))`
+    y devolvia `False` para TODO el nodo `act` (incluidos `generators[0].iter` y clausulas previas).
+    En Python (PEP 289 / PEP 227 / `symtable`), `generators[0].iter` se evalua SIEMPRE en el ambito
+    EXTERIOR: en `GeneratorExp`, CPython emite `GET_ITER` en la funcion exterior al construir el
+    generador, reteniendo el iterador sobre el memmap vivo aunque no se consuma el generador.
+    Nodos exactos mal clasificados por R8 como sombreados (`_ambito=False`) -> falso `CONCLUYENTE_TRUE`:
+      * Caso A: `g = (arr for arr in arr)` -> `Name('arr', Load)` en `comprehension.iter` (`generators[0].iter`).
+        En contraste, `g = (x for x in arr)` daba `NO_CONCLUYENTE` porque el target se llamaba `x`.
+      * `xs = [arr for arr in arr]`, `s = {arr for arr in arr}`, `d = {k: arr for k, arr in arr.items()}`
+        -> `Name('arr', Load)` en `comprehension.iter` (o `Attribute.value` dentro de `generators[0].iter`).
+      * `g = (arr for _ in [1] for arr in arr)` -> `Name('arr', Load)` en `generators[1].iter` (donde
+        solo estan en alcance los targets `0..0`, nunca el propio `generators[1].target`).
+      * Con alias explicito: `b = arr; g = (b for b in b); b = None` -> `Name('b', Load)` en `generators[0].iter`.
+
+  Defecto D2 — Cabeceras exteriores de `Lambda`, `FunctionDef`, `AsyncFunctionDef` y `ClassDef`:
+    R8 comprobaba `if nombre in params: return False` sobre CUALQUIER descendiente de `Lambda` o
+    `FunctionDef`, sin distinguir `act.body` de los subarboles evaluados en el ambito exterior al
+    definir la funcion (`args.defaults`, `args.kw_defaults`, `decorator_list`, `returns`, `arg.annotation`).
+    En Python, los defaults se evaluan en el ambito exterior y quedan retenidos en `__defaults__` /
+    `__kwdefaults__` del objeto funcion; las anotaciones quedan en `__annotations__`.
+    Nodos exactos mal clasificados por R8 como sombreados (`_ambito=False`) -> falso `CONCLUYENTE_TRUE`:
+      * Caso B: `holder = lambda arr=arr: None` -> `Name('arr', Load)` en `arguments.defaults`.
+      * Caso C: `def holder(arr=arr): return None` -> `Name('arr', Load)` en `arguments.defaults`.
+      * `def holder(*, arr=arr): return None` y `lambda *, arr=arr: None` -> `arguments.kw_defaults`.
+      * `def holder(arr: arr) -> arr: return None` -> `arg.annotation` y `FunctionDef.returns`.
+      * `@arr \n def holder(arr): return None` -> `FunctionDef.decorator_list`.
+      * Con alias explicito: `b = arr; h = lambda b=b: None; b = None` -> `arguments.defaults`.
+
+  Defecto D3 — Capturas diferidas y cuerpos de clase interna no seguidos por `_caminos`:
+    En R8, si una referencia en un ambito interno NO estaba sombreada (`_ambito=True`), se pasaba a
+    `_clasificar_contexto` como si ocurriera en `fn`, pero `_caminos` jamas recorria el cuerpo de
+    `FunctionDef`, `Lambda`, `GeneratorExp` ni `ClassDef`:
+      * `class C: x = arr` -> en Python un cuerpo de clase NO crea cierre lexico que sombree variables
+        externas (`LOAD_CLASSDEREF` / `LOAD_NAME`) y almacena el memmap vivo en `C.x`; en R8 `Assign`
+        devolvia `(None, None)` y `_caminos` no entraba en `ClassDef.body` -> falso `CONCLUYENTE_TRUE`.
+      * `def h(): x = arr; yield 1; g = h(); next(g)` -> el generador suspendido retiene el memmap en
+        `x` de su frame vivo tras `arr = None; del mm`; R8 devolvia falso `CONCLUYENTE_TRUE`.
+      * `g = (arr.shape for _ in z)` y `h = lambda: arr.shape` -> la lectura `.shape` es diferida, por
+        lo que el generador/lambda retiene la celda de clausura sobre `arr`; R8 devolvia `CONCLUYENTE_TRUE`.
+      * `[0 for x in v_regs if (arr := x) is not None]` -> PEP 572 liga `arr` en la funcion exterior;
+        R8 ignoraba `NamedExpr.target` (`ctx=Store`) -> re-ligadura silenciosa no detectada.
+      * En `_analizar_cadena`, una funcion interna homonima (`def f(): ... def f(arr=arr): ...`)
+        sobrescribia `cadena[fn.name]` borrando el `NO_CONCLUYENTE` de la funcion externa.
+
+  Defecto D4 — Contaminacion inversa por `ast.walk` ciego a ambitos (falsos `NO_CONCLUYENTE`):
+    En R8, `_alias_de`, `_reasignaciones_previas` y `_pasa_a_funcion` usaban `ast.walk` entrando en
+    `def` anidadas con parametros/locales propios:
+      * `def f_loc(arr): b = arr; return b` contaminaba `_alias_de` de `fn` con `b`.
+      * `def f_loc(): arr = [1, 2]; return arr[0]` contaminaba `_reasignaciones_previas` de `fn`.
+      * `def f_loc(arr): otra(arr); return arr` disparaba `_PASA` sobre el parametro local de `f_loc`.
+
+
+3. RESOLUCION ESTATICA IMPLEMENTADA EN LA REVISION 9
+----------------------------------------------------------------------------------------------------
+Archivo: `AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py`
+SHA-256: `8afe0845d99a576bb2e8a37ee3bb62630a0bf2bb9affd85b6ea7a9895dfa9620`
+Parche R8 -> R9: `01_propuesta/propuesta_6g1_rev8_a_rev9.patch`
+
+1. `_locales_de_funcion(fn_nodo)`:
+   Calcula el conjunto exacto de nombres locales del cuerpo de `Lambda`, `FunctionDef` o
+   `AsyncFunctionDef` conforme a PEP 227 y PEP 572 (parametros `posonlyargs`/`args`/`vararg`/
+   `kwonlyargs`/`kwarg`, asignaciones locales, `AnnAssign`, `ExceptHandler.name`, `Import`/`ImportFrom`,
+   patrones `match`, definiciones internas y targets `:=` incluso dentro de comprehensions contenidos
+   en `fn_nodo`, descontando declaraciones `global` y `nonlocal`), sin descender al cuerpo de
+   funciones, lambdas ni clases mas internas.
+
+2. `_ambito_info(fn, nodo, nombre, cam=None) -> (es_de_fn, diferido, detalle)`:
+   Asciende de `nodo` a `fn` manteniendo la tripleta `(nieto, hijo, act)` para decidir segun el
+   subarbol exacto:
+   - `comprehension` (`ListComp`, `SetComp`, `GeneratorExp`, `DictComp`):
+     * `generators[0].iter` se evalua SIEMPRE en el ambito exterior (nunca sombreado por `act`).
+     * `generators[idx].iter` (`idx >= 1`) solo ve `Store` targets de `generators[0..idx-1]`.
+     * `generators[idx].ifs` ve `0..idx` (salvo `NamedExpr.target`, que liga en la funcion exterior).
+     * `elt` / `key` / `value` ve todos los `generators` (salvo `NamedExpr.target`).
+     * Si `act` es `GeneratorExp` y el subarbol no es `generators[0].iter`, una referencia no sombreada
+       activa `diferido = True`.
+   - `Lambda`, `FunctionDef`, `AsyncFunctionDef`:
+     * Solo `hijo is act.body` (en `Lambda`) o `hijo in act.body` (en `def`/`async def`) pertenece al
+       ambito interno; `defaults`, `kw_defaults`, `decorator_list`, `returns`, `arg.annotation` y
+       `type_params` se evaluan en el ambito exterior sin sombreado de parametros propios.
+     * En `body`, si `nombre in _locales_de_funcion(act)` devuelve `(False, False, '')`; en caso
+       contrario activa `diferido = True` y sigue ascendiendo (soportando anidamiento arbitrario).
+   - `ClassDef`:
+     * Cabeceras (`decorator_list`, `bases`, `keywords`) en ambito exterior; `body` nunca sombrea y
+       activa `diferido = True`.
+
+3. Integracion con fallo cerrado y preservacion de positivos legitimos:
+   - En `_formas_conservadoras`:
+     * `not es_fn` -> variable local interna genuinamente sombreada (ignorada sin falso positivo).
+     * `es_fn and diferido` -> `('captura_ambito_interno', lineno, detalle)` -> `NO_CONCLUYENTE`.
+     * `NamedExpr.target` con `es_fn` -> `('namedexpr', lineno, ...)` -> `NO_CONCLUYENTE`.
+     * `es_fn and not diferido` -> evaluacion inmediata validada por `_clasificar_contexto` (con
+       categorias explicitas `default_funcion`, `anotacion_funcion`, `decorador`, `clase_base`,
+       `comprehension`), preservando `CONCLUYENTE_TRUE` cuando una comprehension inmediata solo lee
+       metadatos/escalares/copias que no sobreviven a su evaluacion (`[arr.shape for _ in v_regs]`,
+       `[arr[lo:hi].sum() for lo, hi in spans]`, `[arr[lo:hi].copy() for ...]`, etc.).
+   - `_iter_nodos_ejecucion_propia` restringe `_alias_de`, `_reasignaciones_previas`, `_pasa_a_funcion`,
+     `_recorre`, `_contiene_del` y `_contar_aperturas` al ambito de ejecucion propio de `fn`.
+   - `_analizar_cadena` desambigua funciones homonimas (`nombre@linea`) y falla en cerrado ante
+     `SyntaxError` (`NO_CONCLUYENTE`).
+
+
+4. RESULTADOS EXACTOS DE `_t_det10.py` Y DE TODOS LOS BANCOS HISTORICOS SIN MODIFICAR
+----------------------------------------------------------------------------------------------------
+Ningun banco previo (`_t_det2.py`..`_t_det9.py`, `_t_rutas.py`, `_t_rutas2.py`, `_repro_retencion.py`)
+fue modificado (`0` bytes cambiados respecto a sus versiones historicas):
+
+  Banco                      Origen   Resultado con R9    Observaciones sobre controles historicos
+  -------------------------  -------  ------------------  ----------------------------------------------------------
+  `_t_det10.py`              R9       65 / 65 PASS        44 negativos/adversariales + 21 positivos legitimos (rc=0)
+  `_t_det9.py`               R8       43 / 43 PASS        34 negativos + 9 positivos `astype`/out (rc=0)
+  `_t_det8.py` (intacto R7)  R7       44 / 45 PASS (*)    Unica diferencia heredada de R8: `P19` (`astype(dt,'C',True)`
+                                                          pasa `True` a `casting`, no a `copy`, y da `NO_CONCLUYENTE`
+                                                          desde R8). Cero cambios atribuibles a R9.
+  `_t_det7.py`               R6       30 / 30 PASS        18 negativos + 12 positivos (rc=0)
+  `_t_det6.py`               R5       35 / 35 PASS        24 negativos + 11 positivos (incluye `S01..S06`, `G02`)
+  `_t_det5.py`               R4       45 / 45 PASS        38 negativos + 7 positivos (incluye `N08..N16`, `P04`)
+  `_t_det4.py`               R3       16 / 16 PASS        Todos los controles de alias/ramas pasan (rc=0)
+  `_t_det3.py`               R2       16 / 16 PASS        Todos los controles de bucles/try/del pasan (rc=0)
+  `_t_det2.py`               R1       26 / 26 PASS        Todos los controles fundacionales pasan (rc=0)
+  `_t_rutas2.py`             R2       52 / 52 OK          Validacion de rutas seguras intacta (rc=0)
+  `_t_rutas.py`              R1       23 / 23 OK          Validacion de rutas original intacta (rc=0)
+  `_repro_retencion.py`      R6       17 / 18 OK (*)      Unica diferencia heredada de R8: `astype(np.float64)` sin
+                                                          `copy=True` (endurecido en R8 a `NO_CONCLUYENTE`).
+  `_repro_ambitos_r8_vs_r9`  R9       20 / 20 PASS        Reproduccion directa R8 vs R9 + testigo `gc.disable()`
+  `_t_integridad.py`         R9       OK (170/170 R1..R8) Trazabilidad de modulo unico + inmutabilidad R1..R8 (rc=0)
+
+(*) Registro expreso exigido en el punto 4: NINGUN control historico dejo de pasar como consecuencia
+de los cambios de ambito de la Revision 9. Las dos unicas discrepancias frente a expectativas antiguas
+(`P19` en `_t_det8.py` de R7 y `astype(np.float64)` sin `copy=True` en `_repro_retencion.py` de R6)
+provienen sin variacion del endurecimiento de `astype` introducido y aprobado en R8.
+
+
+5. RE-AUDITORIA ESTATICA DE LOS TRES MOTORES (`Hardened`, `EVO`, `MQR`)
+----------------------------------------------------------------------------------------------------
+Evidencia completa: `02_bancos/_auditoria_motores_r9.py` -> `03_salidas/SALIDA_auditoria_motores.txt`.
+Ningun motor fue modificado, importado ni ejecutado.
+
+  Motor      SHA-256 fuente (intacto)          Funcion con `del mm`   Aperturas (fn/mod)  Estado estatico R9
+  ---------  --------------------------------  ---------------------  ------------------  ------------------
+  Hardened   a4c157e7607f52a2...c416a          `run_experiment`       6 / 8               CONCLUYENTE_TRUE
+  EVO        25ababfa4a177e46...e1e1           `run_experiment`       6 / 8               CONCLUYENTE_TRUE
+  MQR        0c6a6d32b3702d87...d372           `_run_core`            6 / 8 (*)           CONCLUYENTE_TRUE
+
+  Adjudicacion conjunta (`adjudicacion_hallazgo_f`):
+    - `es_analisis_estatico` : `True`
+    - `estados`              : `{'EVO': 'CONCLUYENTE_TRUE', 'Hardened': 'CONCLUYENTE_TRUE', 'MQR': 'CONCLUYENTE_TRUE'}`
+    - `estado_global`        : `CONCLUYENTE_TRUE`
+    - `validacion_dinamica`  : `'PENDIENTE'`
+
+  Por que los tres motores siguen siendo legitimamente `CONCLUYENTE_TRUE` bajo R9:
+    En los tres motores, los unicos comprehensions que usan el identificador `arr` son `DictComp` de la
+    forma `{pid: arr[lo:hi] for pid, arr in v_regs.items()}` / `i_regs.items()` (y en MQR ademas
+    `last_span_ctx['v_regs'].items()` / `last_span_ctx['i_regs'].items()`). Su `generators[0].iter` no
+    contiene ninguna referencia a `arr`; `arr` se liga en `generators[0].target` y solo se lee en
+    `DictComp.value`, donde esta genuinamente sombreado (`_ambito_info = (False, False, '')`). El bucle
+    posterior `for arr in mm.values(): arr.flush()` solo invoca `flush()` sin argumentos y va seguido en
+    todos los caminos por `arr = None` y `del mm`.
+    (*) Nota de precision adicional en MQR: en R8 `aperturas_total` figuraba como `9` porque `write_pngs`
+    contiene la `def _load_down` anidada y `ast.walk` contaba dos veces la misma apertura de la linea 3630;
+    en R9 `_contar_aperturas` cuenta cada ambito una sola vez (`8`, igual que `Hardened` y `EVO`).
+
+  Advertencia obligatoria: este veredicto es exclusivamente ESTATICO (`validacion_dinamica = 'PENDIENTE'`)
+  y NO cierra dinamicamente el hallazgo F.
+====================================================================================================
+Estado final: PENDIENTE_REVISION_CRIS
+====================================================================================================

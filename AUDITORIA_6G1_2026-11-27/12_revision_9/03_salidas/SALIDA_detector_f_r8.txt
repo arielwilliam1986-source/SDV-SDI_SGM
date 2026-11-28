@@ -1,0 +1,54 @@
+==================================================================================================================================
+BANCO REVISION 8 (_t_det9.py) - firma real de ndarray.astype en NumPy 1.26.4 y controles de independencia
+Detector cargado desde: /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+sha256 detector: 8afe0845d99a576bb2e8a37ee3bb62630a0bf2bb9affd85b6ea7a9895dfa9620
+==================================================================================================================================
+
+  ID    familia   caso                                                                      esperado           obtenido           res
+  ----  --------  ------------------------------------------------------------------------  -----------------  -----------------  ----
+  Q01   min-r8    astype(dtype, copy=True) [control positivo valido]                        CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+  Q02   min-r8    astype(dtype, copy=False) [control negativo]                              NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q03   min-r8    astype(dtype, copy=variable) [control negativo]                           NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q04   min-r8    astype(dtype, "C", "unsafe", True, True) [pos 4 = copy=True]              CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+  Q05   min-r8    astype(dtype, "C", "unsafe", True, False) [pos 4 = copy=False]            NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q06   min-r8    astype(dtype, "C", True) [pos 2 es casting, NO copy; corrige P19]         NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q07   min-r8    astype(dtype, *args) [expansion posicional]                               NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q08   min-r8    astype(dtype, **kwargs) [expansion keyword]                               NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q09   min-r8    astype(dtype, casting="unsafe", copy=True) [control positivo valido]      CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+  Q10   min-r8    astype(dtype, casting="unsafe", copy=variable) [control negativo]         NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q11   pos-val   astype(np.float64, order="K", subok=False, copy=True) [keywords mixtos]   CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+  Q12   pos-val   astype(np.float64, "K", "unsafe", False, True) [subok=False, pos 4=True]  CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+  Q13   pos-val   astype(dtype=np.float32, copy=True) [dtype obligatorio por keyword]       CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+  Q14   pos-val   astype("<f4", "F", casting="same_kind", subok=False, copy=True)           CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+  Q15   pos-val   astype(np.int16, None, "safe", True, copy=True) [order=None valido]       CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+  Q16   omision   astype(np.float32) sin copy explicito [default no admitido]               NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q17   omision   astype(np.float32, "C", "unsafe", True) [4 pos: falta 5o arg copy]        NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q18   omision   astype(copy=True) [falta dtype obligatorio]                               NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q19   omision   astype() [0 argumentos: faltan dtype y copy]                              NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q20   exceso    astype con 6 posicionales (>5 de la firma)                                NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q21   kw-ajeno  astype(np.float32, copy=True, out=buf) [keyword out inexistente]          NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q22   kw-ajeno  astype(np.float32, copy=True, foo=1) [keyword desconocido]                NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q23   duplic    astype(np.float32, dtype=np.float64, copy=True) [dtype duplicado]         NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q24   duplic    astype(np.float32, "C", order="F", copy=True) [order duplicado]           NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q25   duplic    astype(np.float32, "C", "unsafe", casting="safe", copy=True) [casting du  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q26   duplic    astype(np.float32, "C", "unsafe", True, subok=False, copy=True) [subok d  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q27   duplic    astype(np.float32, "C", "unsafe", True, True, copy=True) [copy duplicado  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q28   duplic    astype(np.float32, "C", "unsafe", True, False, copy=True) [copy dup cont  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q29   incomp    astype(np.float32, casting=True, copy=True) [casting=True invalido]       NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q30   incomp    astype(np.float32, "C", True, True, True) [pos 2 casting=True invalido]   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q31   incomp    astype(np.float32, casting="invalid", copy=True) [casting fuera dominio]  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q32   incomp    astype(np.float32, casting=None, copy=True) [casting=None rechazado]      NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q33   incomp    astype(np.float32, order="Z", copy=True) [order fuera {"C","F","A","K"}]  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q34   incomp    astype(np.float32, order=1, copy=True) [order entero incompatible]        NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q35   incomp    astype(np.float32, subok="yes", copy=True) [subok no booleano]            NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q36   incomp    astype(123, copy=True) [dtype literal entero incompatible]                NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q37   incomp    astype(np.float32, copy=1) [copy=1 entero, no literal bool True]          NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q38   incomp    astype(np.float32, copy="True") [copy="True" str, no literal bool True]   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q39   out-r7    [No regresion R7] arr[lo:hi].sum(out=buf) -> NO_CONCLUYENTE               NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q40   out-r7    [No regresion R7] arr[lo:hi].max(0, buf) -> NO_CONCLUYENTE                NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q41   out-r7    [No regresion R7] arr[lo:hi].sum() sin out -> CONCLUYENTE_TRUE            CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+  Q42   dir-arr   [Conservador R5 A08] arr.astype(np.float64, copy=True) directo -> DUDOSO  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+  Q43   ast-dup   [Defensa AST] Call sintetico con keyword copy repetido -> False           False              False              PASS
+
+  TOTAL REVISION 8: 43/43 PASS   negativos (exacto NO_CONCLUYENTE/False): 34   positivos (CONCLUYENTE_TRUE): 9
+==================================================================================================================================

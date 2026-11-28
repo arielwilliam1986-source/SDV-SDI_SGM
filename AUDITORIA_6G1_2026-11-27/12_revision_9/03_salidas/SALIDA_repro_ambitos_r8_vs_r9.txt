@@ -1,0 +1,156 @@
+======================================================================================================================
+REPRODUCCION ESTATICA Y DIAGNOSTICO DE NODOS AST — REVISION 8 vs REVISION 9
+======================================================================================================================
+Detector R8 (inmutable) : AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+Detector R9 (corregido) : AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+----------------------------------------------------------------------------------------------------------------------
+ID                           Retiene(gc=0)  Veredicto R8       Veredicto R9       Esperado R9        Estado
+----------------------------------------------------------------------------------------------------------------------
+A1_genexp_mismo_nombre       True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+A2_genexp_otro_target        True           NO_CONCLUYENTE     NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+B1_lambda_default_homonimo   True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+B2_def_default_homonimo      True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+B3_def_kwdefault_homonimo    True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+B4_def_decorador_exterior    False          CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+B5_def_anotaciones_exteriores True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D1_listcomp_iter_homonimo    True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D2_dictcomp_iter_homonimo    True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D3_genexp_clausula2_homonima False          CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+E1_alias_genexp_homonimo     True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+E2_alias_lambda_default      True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+F1_clase_interna_captura     True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+F2_def_interna_asigna_arr    False          NO_CONCLUYENTE     NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+F2b_gen_anidado_suspendido   True           CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+F3_genexp_diferido_metadato  False          CONCLUYENTE_TRUE   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+P1_lambda_param_local_puro   False          CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+P2_def_param_local_con_alias_interno False          NO_CONCLUYENTE     CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+P3_def_var_local_homonima    False          NO_CONCLUYENTE     CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+P4_listcomp_inmediata_no_sobrevive False          CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+----------------------------------------------------------------------------------------------------------------------
+
+DETALLE EXACTO DE NODOS AST MAL CLASIFICADOS EN R8 Y CORREGIDOS EN R9:
+======================================================================================================================
+[A1_genexp_mismo_nombre] Caso A obligatorio: g = (arr for arr in arr)
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: comprehension@6)
+      L6:C9  Name('arr', Load) en GeneratorExp.elt -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L6:C17 Name('arr', Store) en comprehension.target -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L6:C24 Name('arr', Load) en comprehension.iter -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[A2_genexp_otro_target] Control R8: g = (x for x in arr)
+    R8 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: comprehension@6)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: comprehension@6)
+      L6:C20 Name('arr', Load) en comprehension.iter -> R8 _ambito=True | R9 _ambito_info=(True, False, '')
+
+[B1_lambda_default_homonimo] Caso B obligatorio: holder = lambda arr=arr: None
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: default_funcion@6)
+      L6:C24 Name('arr', Load) en arguments.defaults -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[B2_def_default_homonimo] Caso C obligatorio: def holder(arr=arr): return None
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: default_funcion@6)
+      L6:C19 Name('arr', Load) en arguments.defaults -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[B3_def_kwdefault_homonimo] Variante kw_defaults: def holder(*, arr=arr): return None
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: default_funcion@6)
+      L6:C22 Name('arr', Load) en arguments.kw_defaults -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[B4_def_decorador_exterior] Decorador evaluado en ambito exterior: @(lambda fn, _x=arr: fn)
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: default_funcion@6)
+      L8:C15 Name('arr', Load) en Return.value -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L6:C20 Name('arr', Load) en arguments.defaults -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[B5_def_anotaciones_exteriores] Anotaciones de parametro y retorno: def holder(arr: arr) -> arr
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: anotacion_funcion@6)
+      L6:C28 Name('arr', Load) en FunctionDef.returns -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+      L6:C20 Name('arr', Load) en arg.annotation -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[D1_listcomp_iter_homonimo] ListComp con iter exterior homonimo: xs = [arr for arr in arr]
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: comprehension@6)
+      L6:C10 Name('arr', Load) en ListComp.elt -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L6:C18 Name('arr', Store) en comprehension.target -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L6:C25 Name('arr', Load) en comprehension.iter -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[D2_dictcomp_iter_homonimo] DictComp con iter exterior homonimo: d = {k: arr for k, arr in arr.items()}
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: atributo_valor@6)
+      L6:C12 Name('arr', Load) en DictComp.value -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L6:C23 Name('arr', Store) en Tuple.elts -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L6:C30 Name('arr', Load) en Attribute.value -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[D3_genexp_clausula2_homonima] Generador anidado: g = (arr for _ in [1] for arr in arr)
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: captura_ambito_interno@6)
+      L6:C9  Name('arr', Load) en GeneratorExp.elt -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L6:C30 Name('arr', Store) en comprehension.target -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L6:C37 Name('arr', Load) en comprehension.iter -> R8 _ambito=False | R9 _ambito_info=(True, True, 'captura en iterable interno de GeneratorExp')
+
+[E1_alias_genexp_homonimo] Alias b = arr + g = (b for b in b); b = None
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: comprehension@7)
+      L6:C4  Name('b', Store) en Assign.targets -> R8 _ambito=True | R9 _ambito_info=(True, False, '')
+      L6:C8  Name('arr', Load) en Assign.value -> R8 _ambito=True | R9 _ambito_info=(True, False, '')
+      L8:C4  Name('b', Store) en Assign.targets -> R8 _ambito=True | R9 _ambito_info=(True, False, '')
+      L7:C9  Name('b', Load) en GeneratorExp.elt -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L7:C15 Name('b', Store) en comprehension.target -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L7:C20 Name('b', Load) en comprehension.iter -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[E2_alias_lambda_default] Alias b = arr + h = lambda b=b: None; b = None
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: default_funcion@7)
+      L6:C4  Name('b', Store) en Assign.targets -> R8 _ambito=True | R9 _ambito_info=(True, False, '')
+      L6:C8  Name('arr', Load) en Assign.value -> R8 _ambito=True | R9 _ambito_info=(True, False, '')
+      L8:C4  Name('b', Store) en Assign.targets -> R8 _ambito=True | R9 _ambito_info=(True, False, '')
+      L7:C17 Name('b', Load) en arguments.defaults -> R8 _ambito=False | R9 _ambito_info=(True, False, '')
+
+[F1_clase_interna_captura] Clase interna `class C: x = arr` (LOAD_CLASSDEREF)
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: captura_ambito_interno@7)
+      L7:C12 Name('arr', Load) en Assign.value -> R8 _ambito=True | R9 _ambito_info=(True, True, 'referencia en cuerpo de clase `C`')
+
+[F2_def_interna_asigna_arr] Funcion interna con captura `def h(): x = arr; return x`
+    R8 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: retorno@8)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: captura_ambito_interno@7)
+      L7:C12 Name('arr', Load) en Assign.value -> R8 _ambito=True | R9 _ambito_info=(True, True, 'captura en funcion anidada `h`')
+
+[F2b_gen_anidado_suspendido] Generador interno suspendido `def h(): x = arr; yield 1; g = h(); next(g)`
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: captura_ambito_interno@7)
+      L7:C12 Name('arr', Load) en Assign.value -> R8 _ambito=True | R9 _ambito_info=(True, True, 'captura en funcion anidada `h`')
+
+[F3_genexp_diferido_metadato] GeneratorExp perezoso capturando `arr` para `.shape`: g = (arr.shape for _ in [1])
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: captura_ambito_interno@6)
+      L6:C9  Name('arr', Load) en Attribute.value -> R8 _ambito=True | R9 _ambito_info=(True, True, 'captura en cuerpo de GeneratorExp')
+
+[P1_lambda_param_local_puro] Positivo legitimo: h = lambda arr: arr[0] (sin captura externa)
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+      L6:C20 Name('arr', Load) en Subscript.value -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+
+[P2_def_param_local_con_alias_interno] Positivo legitimo (falso dudoso en R8): def h(arr): b = arr; return b
+    R8 -> NO_CONCLUYENTE (formas no seguidas que pueden retener la referencia: arr: retorno@8)
+    R9 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+      L7:C8  Name('b', Store) en Assign.targets -> R8 _ambito=True | R9 _ambito_info=(False, False, '')
+      L7:C12 Name('arr', Load) en Assign.value -> R8 _ambito=False | R9 _ambito_info=(False, False, '')
+      L8:C15 Name('b', Load) en Return.value -> R8 _ambito=True | R9 _ambito_info=(False, False, '')
+
+[P3_def_var_local_homonima] Positivo legitimo (falso dudoso en R8): def h(): arr = 1; return arr
+    R8 -> NO_CONCLUYENTE (reasignaciones que impiden seguir la traza: arr@7)
+    R9 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+      L7:C8  Name('arr', Store) en Assign.targets -> R8 _ambito=True | R9 _ambito_info=(False, False, '')
+      L8:C15 Name('arr', Load) en Return.value -> R8 _ambito=True | R9 _ambito_info=(False, False, '')
+
+[P4_listcomp_inmediata_no_sobrevive] Positivo legitimo: xs = [arr.shape for _ in [1]] (no sobrevive)
+    R8 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+    R9 -> CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+      L6:C10 Name('arr', Load) en Attribute.value -> R8 _ambito=True | R9 _ambito_info=(True, False, '')
+
+======================================================================================================================
+RESUMEN REPRODUCCION R8 vs R9: 20/20 casos verificados conforme a especificacion.
+======================================================================================================================

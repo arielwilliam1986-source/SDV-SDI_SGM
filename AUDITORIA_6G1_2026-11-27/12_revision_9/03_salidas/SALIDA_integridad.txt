@@ -1,0 +1,58 @@
+==================================================================================================
+BANCO DE INTEGRIDAD E INMUTABILIDAD R1..R8 — REVISION 9
+==================================================================================================
+
+1. Copias encontradas con el nombre pruebas_auditoria_cierre_6g1.PROPUESTA.py:
+     7b1165e834bea12e  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     dda62c245a275a63  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/05_revision_2/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     9b93108b3538b946  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/06_revision_3/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     5bface0496429baf  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/07_revision_4/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     8bfedb10419e0fe5  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/08_revision_5/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     1778806f5fd296bc  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/09_revision_6/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     aa320059a08bca1d  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/10_revision_7/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     68eda18b13462c57  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     8afe0845d99a576b  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     8afe0845d99a576b  /tmp/prop6g1/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+
+2. Sincronia espejo temporal `/tmp/prop6g1` vs `12_revision_9/01_propuesta`:
+     12_revision_9 : 8afe0845d99a576bb2e8a37ee3bb62630a0bf2bb9affd85b6ea7a9895dfa9620
+     /tmp/prop6g1  : 8afe0845d99a576bb2e8a37ee3bb62630a0bf2bb9affd85b6ea7a9895dfa9620
+     coincidencia  : OK (IDENTICOS)
+
+3. Inmutabilidad criptografica de R1..R8 contra `11_revision_8/SHA256SUMS.txt`:
+     entradas verificadas : 170 / 170 (incluye `11_revision_8/SHA256SUMS.txt`)
+     alteradas o ausentes : 0
+     veredicto R1..R8     : INTACTAS (100%% IDENTICAS)
+
+4. Estado del arbol git fuera de `AUDITORIA_6G1_2026-11-27/12_revision_9/`:
+     cambios fuera de R9  : 0
+     veredicto arbol git  : LIMPIO FUERA DE `12_revision_9/`
+
+5. Propuesta R9 cargada: /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+   sha256 completo     : 8afe0845d99a576bb2e8a37ee3bb62630a0bf2bb9affd85b6ea7a9895dfa9620
+
+6. Origen real de las funciones del detector (__code__.co_filename):
+     _ambito_info                   OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _ambito                        OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _locales_de_funcion            OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _ligaduras_locales             OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _iter_nodos_ejecucion_propia   OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _astype_es_copia               OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _copy_literal_true             OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _tiene_expansion               OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _analizar_args_out             OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _formas_conservadoras          OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _clasificar_contexto           OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _caminos                       OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _juzgar                        OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _veredicto                     OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _analizar_funcion              OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _analizar_cadena               OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _flat                          OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _reasignaciones_previas        OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _alias_de                      OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _pasa_a_funcion                OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/12_revision_9/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+
+==================================================================================================
+FIN DEL BANCO DE INTEGRIDAD — OK
+==================================================================================================

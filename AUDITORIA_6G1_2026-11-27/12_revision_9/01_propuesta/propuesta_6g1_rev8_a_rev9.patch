@@ -1,0 +1,913 @@
+--- a/pruebas_auditoria_cierre_6g1.PROPUESTA.py
++++ b/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+@@ -418,79 +418,253 @@
+     return nodo.id if isinstance(nodo, ast.Name) else None
+ 
+ 
++_TRY_TIPOS = (ast.Try, getattr(ast, 'TryStar', ast.Try))
++_COMP_TIPOS = (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
++_FUNC_TIPOS = (ast.FunctionDef, ast.AsyncFunctionDef)
++
++
++def _nombres_store_target(target):
++    """Identificadores ligados (Store) por un target de asignacion/comprehension."""
++    return {n.id for n in ast.walk(target)
++            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
++
++
++def _locales_de_funcion(fn_nodo):
++    """Conjunto exacto de nombres resueltos como locales en el cuerpo de
++    `fn_nodo` (Lambda, FunctionDef o AsyncFunctionDef), conforme a las reglas
++    lexicas de Python (PEP 227 / PEP 572).
++
++    Incluye parametros, asignaciones locales, definiciones anidadas, imports,
++    manejadores `except ... as e`, patrones `match` y expresiones `:=` (incluso
++    dentro de comprehensions contenidos en `fn_nodo`, que ligan en el ambito de
++    la funcion contenedora salvo `global`/`nonlocal`), sin descender al cuerpo
++    de funciones, lambdas ni clases mas internas.
++    """
++    locales = set()
++    forzados_ext = set()
++
++    a = fn_nodo.args
++    for arg in list(a.posonlyargs) + list(a.args) + list(a.kwonlyargs):
++        locales.add(arg.arg)
++    if a.vararg:
++        locales.add(a.vararg.arg)
++    if a.kwarg:
++        locales.add(a.kwarg.arg)
++
++    raices = [fn_nodo.body] if isinstance(fn_nodo, ast.Lambda) else list(fn_nodo.body)
++
++    def recorrer(nodo, en_comp=False):
++        if isinstance(nodo, (ast.Global, ast.Nonlocal)):
++            if not en_comp:
++                forzados_ext.update(nodo.names)
++            return
++        if isinstance(nodo, ast.NamedExpr):
++            if isinstance(nodo.target, ast.Name):
++                locales.add(nodo.target.id)
++            recorrer(nodo.value, en_comp)
++            return
++        if isinstance(nodo, _FUNC_TIPOS):
++            if not en_comp:
++                locales.add(nodo.name)
++            for d in nodo.decorator_list:
++                recorrer(d, en_comp)
++            for df in list(nodo.args.defaults) + [x for x in nodo.args.kw_defaults if x is not None]:
++                recorrer(df, en_comp)
++            for ag in (list(nodo.args.posonlyargs) + list(nodo.args.args)
++                       + list(nodo.args.kwonlyargs)
++                       + ([nodo.args.vararg] if nodo.args.vararg else [])
++                       + ([nodo.args.kwarg] if nodo.args.kwarg else [])):
++                if ag.annotation is not None:
++                    recorrer(ag.annotation, en_comp)
++            if nodo.returns is not None:
++                recorrer(nodo.returns, en_comp)
++            return
++        if isinstance(nodo, ast.Lambda):
++            for df in list(nodo.args.defaults) + [x for x in nodo.args.kw_defaults if x is not None]:
++                recorrer(df, en_comp)
++            return
++        if isinstance(nodo, ast.ClassDef):
++            if not en_comp:
++                locales.add(nodo.name)
++            for d in nodo.decorator_list:
++                recorrer(d, en_comp)
++            for b in nodo.bases:
++                recorrer(b, en_comp)
++            for kw in nodo.keywords:
++                recorrer(kw.value, en_comp)
++            return
++        if isinstance(nodo, _COMP_TIPOS):
++            for sub in ast.iter_child_nodes(nodo):
++                recorrer(sub, True)
++            return
++        if not en_comp:
++            if isinstance(nodo, ast.Name) and isinstance(nodo.ctx, (ast.Store, ast.Del)):
++                locales.add(nodo.id)
++            elif isinstance(nodo, ast.AnnAssign) and isinstance(nodo.target, ast.Name):
++                locales.add(nodo.target.id)
++            elif isinstance(nodo, ast.ExceptHandler) and nodo.name:
++                locales.add(nodo.name)
++            elif isinstance(nodo, (ast.Import, ast.ImportFrom)):
++                for al in nodo.names:
++                    if al.name != '*':
++                        locales.add(al.asname or al.name.split('.')[0])
++            elif isinstance(nodo, (ast.MatchAs, ast.MatchStar)) and nodo.name:
++                locales.add(nodo.name)
++            elif isinstance(nodo, ast.MatchMapping) and nodo.rest:
++                locales.add(nodo.rest)
++        for sub in ast.iter_child_nodes(nodo):
++            recorrer(sub, en_comp)
++
++    for r in raices:
++        recorrer(r, False)
++    return locales - forzados_ext
++
++
+ def _ligaduras_locales(nodo):
+     """Nombres que un comprehension, lambda o def INTERNA ligan en su propio
+     ambito. Un `arr` ligado ahi NO es el alias del cuerpo de la funcion."""
+-    fuera = set()
+-    if isinstance(nodo, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
++    if isinstance(nodo, _COMP_TIPOS):
++        fuera = set()
+         for gen in nodo.generators:
+-            for n in ast.walk(gen.target):
+-                if isinstance(n, ast.Name):
+-                    fuera.add(n.id)
+-    elif isinstance(nodo, (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef)):
+-        a = nodo.args
+-        for arg in list(a.posonlyargs) + list(a.args) + list(a.kwonlyargs):
+-            fuera.add(arg.arg)
+-        if a.vararg:
+-            fuera.add(a.vararg.arg)
+-        if a.kwarg:
+-            fuera.add(a.kwarg.arg)
+-    return fuera
++            fuera.update(_nombres_store_target(gen.target))
++        return fuera
++    if isinstance(nodo, (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef)):
++        return _locales_de_funcion(nodo)
++    return set()
++
+ 
++def _mapa_padres(raiz):
++    cam = {}
++    for padre in ast.walk(raiz):
++        for hijo in ast.iter_child_nodes(padre):
++            cam[hijo] = padre
++    return cam
+ 
+-def _ambito(fn, nodo, nombre):
+-    """True si el `nombre` de `nodo` se refiere al nombre del AMBITO DE `fn`.
+ 
+-    Un comprehension puede tener un `for arr in ...` que liga su PROPIO arr.
+-    Ese arr sombrea al de la funcion y no es el alias del `del mm`.
++def _ambito_info(fn, nodo, nombre, cam=None):
++    """Revision 9: resolucion lexica exacta por subarbol respecto al ambito de `fn`.
+ 
+-    Pero un comprehension tambien puede CAPTURAR el alias de la funcion:
+-        xs = [arr for _ in z]        <-- aqui `arr` ES el alias externo
+-    y eso SI retiene la referencia.
+-
+-    Regla: se sube por los ancestros. Para cada comprehension encontrado se
+-    comprueba si el nodo esta DENTRO de alguno de sus `generators`. Si lo esta,
+-    el nombre es local de ese comprehension (sombreado). Si no lo esta (esta en
+-    el `elt`, en la `key`/`value` o en el `if` de una comp), es una CAPTURA
+-    del alias externo.
++    Corrige los defectos estructurales de `_ambito` en R5..R8:
++      1. En comprehensions y expresiones generadoras (`(arr for arr in arr)`,
++         `[arr for arr in arr]`, `{k: arr for k, arr in arr.items()}`),
++         `generators[0].iter` se evalua SIEMPRE en el ambito exterior (en
++         `GeneratorExp` se invoca `GET_ITER` al crear el generador, reteniendo
++         el iterador vivo). Para `idx >= 1`, `generators[idx].iter` solo ve los
++         targets de `generators[0..idx-1]`, nunca el propio `generators[idx]`
++         ni posteriores; `ifs` de `idx` ve `0..idx`; `elt`/`key`/`value` ve
++         todos los `generators`. Un target `:=` (`NamedExpr`) liga en el ambito
++         de la funcion contenedora (PEP 572), no en el comprehension.
++      2. En `Lambda`, `FunctionDef` y `AsyncFunctionDef`, `defaults`,
++         `kw_defaults`, `decorator_list`, `returns`, `arg.annotation` y
++         `type_params` se evaluan en el ambito EXTERIOR (`lambda arr=arr: None`,
++         `def holder(arr=arr): ...`, `@arr def holder(arr): ...`,
++         `def holder(arr: arr) -> arr: ...`), nunca sombreados por los
++         parametros propios de esa funcion/lambda. Solo `body` pertenece al
++         ambito interno.
++      3. En `ClassDef`, `decorator_list`, `bases` y `keywords` se evaluan en el
++         ambito exterior y `body` NO constituye un ambito lexico que sombree
++         variables externas (`LOAD_CLASSDEREF` / `LOAD_NAME`).
++      4. Cualquier referencia no sombreada evaluada dentro de un ambito
++         diferido (`Lambda.body`, `FunctionDef.body`, `AsyncFunctionDef.body`,
++         `GeneratorExp` fuera de `generators[0].iter`) o cuerpo de `ClassDef`
++         se marca con `diferido=True` para fallo cerrado (`NO_CONCLUYENTE`).
+ 
+-    Un lambda o una def anidada que usa el alias tambien lo captura: se
+-    considera captura (no sombra), salvo que el alias sea un parametro suyo.
++    Devuelve `(es_de_fn, diferido, detalle_diferido)`.
+     """
+-    cam = {}
+-    for padre in ast.walk(fn):
+-        for hijo in ast.iter_child_nodes(padre):
+-            cam[hijo] = padre
++    if cam is None:
++        cam = _mapa_padres(fn)
+ 
+-    act = cam.get(nodo)
++    nieto = None
+     hijo = nodo
++    act = cam.get(nodo)
++    diferido = False
++    detalle = ''
++
+     while act is not None and act is not fn:
+-        if isinstance(act, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+-            # Un comprehension forma su PROPIO ambito. Si alguno de sus
+-            # `for ... in ...` liga el nombre, TODO uso del nombre dentro del
+-            # comprehension (target, iter, ifs, y el elt/key/value) se refiere
+-            # a la variable local, no al alias de la funcion.
+-            #
+-            # Ojo: si el comprehension NO liga el nombre, entonces un uso
+-            # dentro de su elt SI es una captura del alias externo
+-            # (xs = [arr for _ in z]), y eso retiene la referencia.
+-            liga = any(isinstance(n, ast.Name) and n.id == nombre
+-                       for g in act.generators
+-                       for n in ast.walk(g.target))
+-            if liga:
+-                return False
+-        elif isinstance(act, (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef)):
+-            a = act.args
+-            params = {x.arg for x in list(a.posonlyargs) + list(a.args) + list(a.kwonlyargs)}
+-            if a.vararg:
+-                params.add(a.vararg.arg)
+-            if a.kwarg:
+-                params.add(a.kwarg.arg)
+-            if nombre in params:
+-                return False
++        if isinstance(act, _COMP_TIPOS):
++            if hijo in act.generators:
++                idx = act.generators.index(hijo)
++                if nieto is hijo.iter:
++                    if idx == 0:
++                        # `generators[0].iter` se evalua en el ambito exterior.
++                        pass
++                    else:
++                        ligados_prev = set()
++                        for g_prev in act.generators[:idx]:
++                            ligados_prev.update(_nombres_store_target(g_prev.target))
++                        if nombre in ligados_prev:
++                            return (False, False, '')
++                        if isinstance(act, ast.GeneratorExp) and not diferido:
++                            diferido = True
++                            detalle = 'captura en iterable interno de GeneratorExp'
++                elif nieto is hijo.target:
++                    if isinstance(nodo.ctx, ast.Store) and nodo.id == nombre:
++                        return (False, False, '')
++                    ligados_prev = set()
++                    for g_prev in act.generators[:idx]:
++                        ligados_prev.update(_nombres_store_target(g_prev.target))
++                    if nombre in ligados_prev:
++                        return (False, False, '')
++                    if isinstance(act, ast.GeneratorExp) and not diferido:
++                        diferido = True
++                        detalle = 'captura en target compuesto de GeneratorExp'
++                else:
++                    es_walrus_tgt = (isinstance(cam.get(nodo), ast.NamedExpr)
++                                     and cam[nodo].target is nodo)
++                    if not es_walrus_tgt:
++                        ligados_hasta = set()
++                        for g_prev in act.generators[:idx + 1]:
++                            ligados_hasta.update(_nombres_store_target(g_prev.target))
++                        if nombre in ligados_hasta:
++                            return (False, False, '')
++                    if isinstance(act, ast.GeneratorExp) and not diferido:
++                        diferido = True
++                        detalle = 'captura en filtro `if` de GeneratorExp'
++            else:
++                es_walrus_tgt = (isinstance(cam.get(nodo), ast.NamedExpr)
++                                 and cam[nodo].target is nodo)
++                if not es_walrus_tgt:
++                    ligados_todos = set()
++                    for g in act.generators:
++                        ligados_todos.update(_nombres_store_target(g.target))
++                    if nombre in ligados_todos:
++                        return (False, False, '')
++                if isinstance(act, ast.GeneratorExp) and not diferido:
++                    diferido = True
++                    detalle = 'captura en cuerpo de GeneratorExp'
++
++        elif isinstance(act, ast.Lambda):
++            if hijo is act.body:
++                if nombre in _locales_de_funcion(act):
++                    return (False, False, '')
++                if not diferido:
++                    diferido = True
++                    detalle = 'captura en cuerpo de lambda'
++
++        elif isinstance(act, _FUNC_TIPOS):
++            if hijo in act.body:
++                if nombre in _locales_de_funcion(act):
++                    return (False, False, '')
++                if not diferido:
++                    diferido = True
++                    detalle = 'captura en funcion anidada `%s`' % act.name
++
++        elif isinstance(act, ast.ClassDef):
++            if hijo in act.body and not diferido:
++                diferido = True
++                detalle = 'referencia en cuerpo de clase `%s`' % act.name
++
++        nieto = hijo
+         hijo = act
+         act = cam.get(act)
+-    return True
++
++    return (True, diferido, detalle)
++
++
++def _ambito(fn, nodo, nombre, cam=None):
++    """True si `nombre` en `nodo` se resuelve en el ambito de `fn` (no sombreado
++    por una ligadura local interna legitimamente en vigor en ese subarbol)."""
++    return _ambito_info(fn, nodo, nombre, cam)[0]
+ 
+ 
+ def _es_descendiente(nodo, raiz):
+@@ -500,39 +674,97 @@
+     return False
+ 
+ 
+-def _alias_de(cuerpo, var):
+-    """Variables que acaban referenciando el mismo objeto que var (b = arr)."""
++def _iter_nodos_ejecucion_propia(raices):
++    """Recorre sentencias y expresiones evaluadas durante la ejecucion directa
++    de una lista de sentencias, SIN descender a cuerpos de funciones anidadas,
++    lambdas ni cuerpos de clases (sus cabeceras exteriores SI se recorren)."""
++    pila = list(reversed(list(raices)))
++    while pila:
++        nodo = pila.pop()
++        yield nodo
++        if isinstance(nodo, _FUNC_TIPOS):
++            hijos = list(nodo.decorator_list)
++            hijos.extend(nodo.args.defaults)
++            hijos.extend(x for x in nodo.args.kw_defaults if x is not None)
++            for ag in (list(nodo.args.posonlyargs) + list(nodo.args.args)
++                       + list(nodo.args.kwonlyargs)
++                       + ([nodo.args.vararg] if nodo.args.vararg else [])
++                       + ([nodo.args.kwarg] if nodo.args.kwarg else [])):
++                if ag.annotation is not None:
++                    hijos.append(ag.annotation)
++            if nodo.returns is not None:
++                hijos.append(nodo.returns)
++            for tp in getattr(nodo, 'type_params', ()) or ():
++                hijos.append(tp)
++            pila.extend(reversed(hijos))
++            continue
++        if isinstance(nodo, ast.Lambda):
++            hijos = list(nodo.args.defaults)
++            hijos.extend(x for x in nodo.args.kw_defaults if x is not None)
++            pila.extend(reversed(hijos))
++            continue
++        if isinstance(nodo, ast.ClassDef):
++            hijos = list(nodo.decorator_list) + list(nodo.bases)
++            hijos.extend(kw.value for kw in nodo.keywords)
++            for tp in getattr(nodo, 'type_params', ()) or ():
++                hijos.append(tp)
++            pila.extend(reversed(hijos))
++            continue
++        pila.extend(reversed(list(ast.iter_child_nodes(nodo))))
++
++
++def _fn_sintetica(cuerpo):
++    return ast.FunctionDef(
++        name='_ambito_raiz',
++        args=ast.arguments(posonlyargs=[], args=[], vararg=None,
++                           kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]),
++        body=list(cuerpo),
++        decorator_list=[],
++        returns=None,
++        lineno=0,
++        col_offset=0,
++    )
++
++
++def _alias_de(cuerpo, var, fn=None):
++    """Variables del propio ambito de `fn` que referencian el mismo objeto que
++    `var` (`b = arr`). No contamina el conjunto de alias con variables locales
++    homonimas declaradas dentro de `def` internas."""
++    fn_ref = _fn_sintetica(cuerpo) if fn is None else fn
++    cam = _mapa_padres(fn_ref)
+     alias, cambio = {var}, True
+     while cambio:
+         cambio = False
+-        for s in ast.walk(ast.Module(body=list(cuerpo), type_ignores=[])):
++        for s in _iter_nodos_ejecucion_propia(cuerpo):
+             if isinstance(s, ast.Assign) and len(s.targets) == 1 \
+                     and isinstance(s.targets[0], ast.Name) and isinstance(s.value, ast.Name) \
+-                    and s.value.id in alias and s.targets[0].id not in alias:
++                    and s.value.id in alias and s.targets[0].id not in alias \
++                    and _ambito(fn_ref, s.value, s.value.id, cam) \
++                    and _ambito(fn_ref, s.targets[0], s.targets[0].id, cam):
+                 alias.add(s.targets[0].id)
+                 cambio = True
+     return alias
+ 
+ 
+-def _pasa_a_funcion(nodo, alias, puras=None):
+-    """True si el nodo pasa alguna referencia seguida a una llamada.
+-
+-    Las llamadas de la lista cerrada `puras` (len, id, isinstance, ...) LEEN el
+-    objeto y no guardan su referencia: no constituyen fuga.
+-    """
++def _pasa_a_funcion(nodo, alias, puras=None, fn=None, cam=None):
++    """True si `nodo` pasa en el ambito de `fn` alguna referencia seguida a una
++    llamada (salvo funciones de lectura pura de `puras`)."""
+     puras = _LLAMADAS_PURAS if puras is None else puras
+-    for sub in ast.walk(nodo):
++    fn_ref = _fn_sintetica([nodo]) if fn is None else fn
++    cam_ref = _mapa_padres(fn_ref) if cam is None else cam
++    for sub in _iter_nodos_ejecucion_propia([nodo]):
+         if isinstance(sub, ast.Call):
+             if isinstance(sub.func, ast.Name) and sub.func.id in puras \
+                     and not sub.keywords:
+                 continue
+             for arg in list(sub.args) + [k.value for k in sub.keywords]:
+-                if isinstance(arg, ast.Name) and arg.id in alias:
++                if isinstance(arg, ast.Name) and arg.id in alias \
++                        and _ambito(fn_ref, arg, arg.id, cam_ref):
+                     return True
+     return False
+ 
+ 
+-def _simple(s, cont, alias):
++def _simple(s, cont, alias, fn=None, cam=None):
+     """Eventos de una sentencia simple."""
+     ev = []
+     if isinstance(s, ast.Delete) and cont in _nombres_del(s):
+@@ -554,7 +786,7 @@
+             and s.targets[0].id != s.value.id:
+         ev.append((_FUGA, s.lineno, '%s = %s conserva la referencia'
+                    % (s.targets[0].id, s.value.id)))
+-    if _pasa_a_funcion(s, alias):
++    if _pasa_a_funcion(s, alias, fn=fn, cam=cam):
+         ev.append((_PASA, s.lineno, 'referencia pasada a una funcion'))
+     return ev
+ 
+@@ -590,7 +822,7 @@
+     return any(e[0] == tipo for e in evs)
+ 
+ 
+-def _flat(cuerpo, cont, alias, avisos):
++def _flat(cuerpo, cont, alias, avisos, fn=None, cam=None):
+     """Aplana un bloque en una lista de eventos, marcando la incertidumbre.
+     Se usa para bloques que NO contienen el `del`."""
+     ev = []
+@@ -599,8 +831,8 @@
+             ev.append((_DEL, s.lineno, ''))
+             continue
+         if isinstance(s, ast.If):
+-            b = _flat(s.body, cont, alias, avisos)
+-            o = _flat(s.orelse, cont, alias, avisos)
++            b = _flat(s.body, cont, alias, avisos, fn, cam)
++            o = _flat(s.orelse, cont, alias, avisos, fn, cam)
+             rb, ro = _tiene(b, _LIB), _tiene(o, _LIB)
+             if s.orelse:
+                 if rb and ro:
+@@ -618,16 +850,16 @@
+                 ev.extend(b)
+                 ev.extend(o)
+             continue
+-        if isinstance(s, ast.Try):
+-            b = _flat(s.body, cont, alias, avisos)
++        if isinstance(s, _TRY_TIPOS):
++            b = _flat(s.body, cont, alias, avisos, fn, cam)
+             if _tiene(b, _LIB):
+                 avisos.append('la linea %d libera dentro de try: si el cuerpo falla '
+                               'antes, la liberacion no se completa' % s.lineno)
+                 ev.append((_TRY, s.lineno, 'liberacion dentro de try'))
+             ev.extend(b)
+             for h in s.handlers:
+-                ev.extend(_flat(h.body, cont, alias, avisos))
+-            ev.extend(_flat(s.finalbody, cont, alias, avisos))
++                ev.extend(_flat(h.body, cont, alias, avisos, fn, cam))
++            ev.extend(_flat(s.finalbody, cont, alias, avisos, fn, cam))
+             continue
+         if isinstance(s, (ast.For, ast.AsyncFor, ast.While)):
+             if isinstance(s, (ast.For, ast.AsyncFor)) and isinstance(s.target, ast.Name) \
+@@ -636,8 +868,8 @@
+                 # Es lo que hace el flush, pero tambien lo que revive la referencia
+                 # si ocurre despues de liberarla.
+                 ev.append((_MUTA, s.lineno, 'el bucle reasigna %s' % s.target.id))
+-            ev.extend(_flat(s.body, cont, alias, avisos))
+-            ev.extend(_flat(s.orelse, cont, alias, avisos))
++            ev.extend(_flat(s.body, cont, alias, avisos, fn, cam))
++            ev.extend(_flat(s.orelse, cont, alias, avisos, fn, cam))
+             continue
+         if isinstance(s, (ast.With, ast.AsyncWith)):
+             # Revision 4: el cuerpo de un `with` es un bloque de sentencias
+@@ -645,28 +877,28 @@
+             # el resultado salia CONCLUYENTE_TRUE. Se evalua cada item como
+             # una rama (el __enter__ puede lanzar) y el cuerpo como bloque.
+             for it in s.items:
+-                ev.extend(_flat([ast.Expr(value=it.context_expr)], cont, alias, avisos))
++                ev.extend(_flat([ast.Expr(value=it.context_expr)], cont, alias, avisos, fn, cam))
+                 if it.optional_vars is not None:
+                     ev.append((_MUTA, s.lineno,
+                                'with ... as liga %s' % ast.unparse(it.optional_vars)))
+-            ev.extend(_flat(s.body, cont, alias, avisos))
++            ev.extend(_flat(s.body, cont, alias, avisos, fn, cam))
+             continue
+         if isinstance(s, ast.Match):
+             # Revision 4: igual que `with`. Cada `case` es una rama; si alguna
+             # no libera, es camino invalido. El sujeto se evalua como ruido.
+-            ev.extend(_flat([ast.Expr(value=s.subject)], cont, alias, avisos))
+-            ramas = [_flat(c.body, cont, alias, avisos) for c in s.cases]
++            ev.extend(_flat([ast.Expr(value=s.subject)], cont, alias, avisos, fn, cam))
++            ramas = [_flat(c.body, cont, alias, avisos, fn, cam) for c in s.cases]
+             liberan = [_tiene(r, _LIB) for r in ramas]
+             if any(liberan) and not all(liberan):
+                 ev.append((_INCOMP, s.lineno, 'un case no libera'))
+             for r in ramas:
+                 ev.extend(r)
+             continue
+-        ev.extend(_simple(s, cont, alias))
++        ev.extend(_simple(s, cont, alias, fn, cam))
+     return ev
+ 
+ 
+-def _caminos(cuerpo, cont, alias, avisos, acc=None):
++def _caminos(cuerpo, cont, alias, avisos, acc=None, fn=None, cam=None):
+     """Caminos completos hasta `del cont`.
+ 
+     Regla unica: cada sentencia aporta eventos al camino, sea simple o compuesta.
+@@ -681,15 +913,15 @@
+             out.append(acc + [(_DEL, s.lineno, '')])
+             acc = []
+             continue
+-        if isinstance(s, (ast.If, ast.Try)):
++        if isinstance(s, (ast.If,) + _TRY_TIPOS):
+             ramas = [('body', s.body), ('orelse', getattr(s, 'orelse', []))]
+-            if isinstance(s, ast.Try):
++            if isinstance(s, _TRY_TIPOS):
+                 ramas += [('except', h.body) for h in s.handlers]
+                 ramas.append(('finally', s.finalbody))
+             con_del = [(n, b) for n, b in ramas if b and _contiene_del(b, cont)]
+             if not con_del:
+-                ev = _flat([s], cont, alias, avisos)
+-                if isinstance(s, ast.Try) and _tiene(ev, _LIB):
++                ev = _flat([s], cont, alias, avisos, fn, cam)
++                if isinstance(s, _TRY_TIPOS) and _tiene(ev, _LIB):
+                     # Solo importa el try si DENTRO se libera: si el cuerpo falla
+                     # antes, la liberacion no se completa.
+                     avisos.append('try en la linea %d: la rama de exito no prueba '
+@@ -697,29 +929,29 @@
+                     acc.append((_TRY, s.lineno, 'body'))
+                 acc.extend(ev)
+                 continue
+-            if isinstance(s, ast.Try):
++            if isinstance(s, _TRY_TIPOS):
+                 avisos.append('la linea %d decide dentro de try: el cuerpo puede '
+                               'no completarse' % s.lineno)
+             for n, b in con_del:
+                 base = list(acc)
+-                if isinstance(s, ast.Try):
++                if isinstance(s, _TRY_TIPOS):
+                     if n != 'body':
+                         # El `del` esta en except/finally: el cuerpo del try
+                         # aporta su liberacion, si la hay, antes de llegar ahi.
+-                        base.extend(_flat(s.body, cont, alias, avisos))
++                        base.extend(_flat(s.body, cont, alias, avisos, fn, cam))
+                         base.append((_TRY, s.lineno, n))
+-                out.extend(_caminos(b, cont, alias, avisos, base))
++                out.extend(_caminos(b, cont, alias, avisos, base, fn, cam))
+             # Las ramas que NO contienen el `del` son caminos validos que
+             # terminan SIN borrar `mm`. Si la referencia sigue viva ahi, el
+             # `del` no esta garantizado y no se puede concluir nada.
+             sin_del = [(n, b) for n, b in ramas if n not in [x[0] for x in con_del]]
+             for n, b in sin_del:
+-                ev = _flat(b, cont, alias, avisos) if b else []
++                ev = _flat(b, cont, alias, avisos, fn, cam) if b else []
+                 # Esa rama NO borra `mm`. Si la referencia pudo quedar viva en
+                 # ella (porque ya se libero antes, o porque hay un alias), es un
+                 # camino completo que termina SIN `del`: no se puede concluir.
+                 # Y aunque la rama este vacia (`else: pass`), el camino existe.
+-                con_finally = isinstance(s, ast.Try) and s.finalbody
++                con_finally = isinstance(s, _TRY_TIPOS) and s.finalbody
+                 if not con_finally and (
+                         _tiene(acc, _LIB) or _tiene(ev, _LIB)
+                         or _tiene(acc, _FUGA) or _tiene(ev, _FUGA)):
+@@ -730,7 +962,7 @@
+                 # finally se ejecuta siempre y alli puede estar el `del`.
+                 # Si no toca la referencia (o solo la crea), su efecto se acumula
+                 # y el camino sigue hacia el `del` que venga despues.
+-                if isinstance(s, ast.Try):
++                if isinstance(s, _TRY_TIPOS):
+                     acc = list(acc) + ev + [(_TRY, s.lineno, n)]
+                 else:
+                     acc = list(acc) + ev
+@@ -738,11 +970,11 @@
+             continue
+         if isinstance(s, (ast.For, ast.AsyncFor, ast.While)):
+             if _contiene_del(s.body, cont) or _contiene_del(s.orelse, cont):
+-                out.extend(_caminos(s.body, cont, alias, avisos, list(acc)))
+-                out.extend(_caminos(s.orelse, cont, alias, avisos, list(acc)))
++                out.extend(_caminos(s.body, cont, alias, avisos, list(acc), fn, cam))
++                out.extend(_caminos(s.orelse, cont, alias, avisos, list(acc), fn, cam))
+                 acc = []
+                 continue
+-            acc.extend(_flat([s], cont, alias, avisos))
++            acc.extend(_flat([s], cont, alias, avisos, fn, cam))
+             continue
+         if isinstance(s, (ast.With, ast.AsyncWith)):
+             # Revision 4: el cuerpo de un `with` NO se recorria; sus eventos se
+@@ -751,10 +983,10 @@
+             if _contiene_del(s.body, cont):
+                 if any(it.optional_vars is not None for it in s.items):
+                     acc.append((_MUTA, s.lineno, 'with ... as dentro del bloque'))
+-                out.extend(_caminos(s.body, cont, alias, avisos, list(acc)))
++                out.extend(_caminos(s.body, cont, alias, avisos, list(acc), fn, cam))
+                 acc = []
+                 continue
+-            acc.extend(_flat([s], cont, alias, avisos))
++            acc.extend(_flat([s], cont, alias, avisos, fn, cam))
+             continue
+         if isinstance(s, ast.Match):
+             # Revision 4: idem con `match`. Cada `case` es una rama; la que no
+@@ -768,9 +1000,10 @@
+                 # _juzgar no lo de por seguro.
+                 out.extend(_caminos(b, cont, alias, avisos,
+                                     list(acc) + [(_COND, s.lineno,
+-                                                  'match/case %d' % len(con_del))]))
++                                                  'match/case %d' % len(con_del))],
++                                    fn, cam))
+             for b in sin_del:
+-                ev = _flat(b, cont, alias, avisos) if b else []
++                ev = _flat(b, cont, alias, avisos, fn, cam) if b else []
+                 if _tiene(acc, _LIB) or _tiene(ev, _LIB) \
+                         or _tiene(acc, _FUGA) or _tiene(ev, _FUGA):
+                     out.append(list(acc) + ev + [(_INCOMP, s.lineno,
+@@ -780,15 +1013,14 @@
+             if con_del:
+                 acc = []
+             continue
+-        acc.extend([x for x in _simple(s, cont, alias) if x[0] != _DEL])
++        acc.extend([x for x in _simple(s, cont, alias, fn, cam) if x[0] != _DEL])
+     return out
+ 
+ 
+ def _contiene_del(cuerpo, cont):
+-    for s in cuerpo:
+-        for n in ast.walk(s):
+-            if isinstance(n, ast.Delete) and cont in _nombres_del(n):
+-                return True
++    for n in _iter_nodos_ejecucion_propia(cuerpo):
++        if isinstance(n, ast.Delete) and cont in _nombres_del(n):
++            return True
+     return False
+ 
+ 
+@@ -895,7 +1127,7 @@
+                 # TODAS las guardas que encierran una apertura cuentan, no solo
+                 # la inmediata: `if w: ... if w2: mm[...] = _open_memmap(...)`.
+                 nuevas.append(ast.dump(n.test))
+-                if any(es_apertura(x) for x in ast.walk(n)):
++                if any(es_apertura(x) for x in _iter_nodos_ejecucion_propia([n])):
+                     for g in nuevas:
+                         out.add(g)
+             for campo in ('body', 'orelse', 'finalbody'):
+@@ -910,38 +1142,52 @@
+ 
+ 
+ def _contar_aperturas(fn):
+-    return sum(1 for nodo in ast.walk(fn) if _es_apertura(nodo))
++    return sum(1 for nodo in _iter_nodos_ejecucion_propia(fn.body) if _es_apertura(nodo))
+ 
+ 
+ def _recorre(fn, var, cont):
+-    for n in ast.walk(fn):
++    cam = _mapa_padres(fn)
++    for n in _iter_nodos_ejecucion_propia(fn.body):
+         if isinstance(n, (ast.For, ast.AsyncFor)) and isinstance(n.target, ast.Name) \
+-                and n.target.id == var:
++                and n.target.id == var and _ambito(fn, n.target, var, cam):
+             for x in ast.walk(n.iter):
+-                if isinstance(x, ast.Name) and x.id == cont:
++                if isinstance(x, ast.Name) and x.id == cont \
++                        and _ambito(fn, x, cont, cam):
+                     return True
+     return False
+ 
+ 
+ def _reasignaciones_previas(fn, cont):
+-    """Rebindings del contenedor o de sus variables de bucle.
++    """Rebindings del contenedor o de sus variables de bucle en el ambito de `fn`.
+ 
+     Un nombre queda "vivo" desde su definicion hasta su `del`. Una asignacion a un
+     nombre vivo es un rebinding, salvo que sea `= None` (liberacion). Un nombre
+     borrado que se vuelve a asignar comienza una vida nueva: eso NO es rebinding
+-    (es el patron mm = {}; del mm; mm = {}; del mm)."""
+-    de_bucle = {n.target.id for n in ast.walk(fn)
++    (es el patron mm = {}; del mm; mm = {}; del mm).
++
++    Revision 9: solo considera asignaciones y borrados que afectan al ambito de
++    `fn` (sin contaminarse con variables locales homonimas de `def` internas).
++    """
++    cam = _mapa_padres(fn)
++    de_bucle = {n.target.id for n in _iter_nodos_ejecucion_propia(fn.body)
+                 if isinstance(n, (ast.For, ast.AsyncFor))
+-                and isinstance(n.target, ast.Name)}
++                and isinstance(n.target, ast.Name)
++                and _ambito(fn, n.target, n.target.id, cam)}
+     nombres = {cont} | de_bucle
+     eventos = []
+-    for n in ast.walk(fn):
++    for n in _iter_nodos_ejecucion_propia(fn.body):
+         if isinstance(n, ast.Assign) and len(n.targets) == 1 \
+-                and isinstance(n.targets[0], ast.Name) and n.targets[0].id in nombres:
++                and isinstance(n.targets[0], ast.Name) and n.targets[0].id in nombres \
++                and _ambito(fn, n.targets[0], n.targets[0].id, cam):
+             eventos.append((n.lineno, 1, n.targets[0].id, n.value))
++        elif isinstance(n, ast.NamedExpr) and isinstance(n.target, ast.Name) \
++                and n.target.id in nombres \
++                and _ambito(fn, n.target, n.target.id, cam):
++            eventos.append((getattr(n, 'lineno', 0), 1, n.target.id, n.value))
+         elif isinstance(n, ast.Delete):
+             for t in n.targets:
+-                if isinstance(t, ast.Name) and t.id in nombres:
++                if isinstance(t, ast.Name) and t.id in nombres \
++                        and _ambito(fn, t, t.id, cam):
+                     eventos.append((n.lineno, 0, t.id, None))
+     eventos.sort(key=lambda e: (e[0], e[1]))
+     vivos, fuera = set(de_bucle), []
+@@ -1397,6 +1643,17 @@
+         return ('comprehension', type(padre).__name__)
+     if isinstance(padre, ast.comprehension):
+         return ('comprehension', 'for ... in ...')
++    if isinstance(padre, ast.arguments) and campo in ('defaults', 'kw_defaults'):
++        return ('default_funcion', 'valor por defecto evaluado en ambito exterior')
++    if isinstance(padre, ast.arg) and campo == 'annotation':
++        return ('anotacion_funcion', 'anotacion de parametro en ambito exterior')
++    if isinstance(padre, (ast.FunctionDef, ast.AsyncFunctionDef)) and campo == 'returns':
++        return ('anotacion_funcion', 'anotacion de retorno en ambito exterior')
++    if isinstance(padre, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
++            and campo == 'decorator_list':
++        return ('decorador', 'decorador evaluado en ambito exterior')
++    if isinstance(padre, ast.ClassDef) and campo == 'bases':
++        return ('clase_base', 'base de clase evaluada en ambito exterior')
+     if isinstance(padre, ast.Compare) or isinstance(padre, ast.BoolOp) \
+             or isinstance(padre, ast.UnaryOp) or isinstance(padre, ast.IfExp):
+         return ('expresion_derivada', ast.unparse(padre)[:38])
+@@ -1514,15 +1771,23 @@
+     es un recorrido de TODAS las apariciones del alias. Lo que no encaje en
+     el conjunto cerrado de contextos inocuos, sale aqui. Asi no hay nodo que
+     pase inadvertido.
++
++    Revision 9: distingue con exactitud lexica:
++      - referencias sombreadas legitimamente en un ambito interno (`not es_fn`),
++        que no tocan el alias externo;
++      - referencias no sombreadas evaluadas dentro de un ambito diferido o de
++        clase (`es_fn and diferido`: cuerpo de lambda, `def` anidada, `class`
++        interna o clausulas diferidas de `GeneratorExp`), que se rechazan de
++        forma cerrada como `captura_ambito_interno`;
++      - expresiones evaluadas de forma inmediata en el ambito de `fn` (incluidas
++        cabeceras exteriores `defaults`/`kw_defaults`/decoradores/anotaciones,
++        `generators[0].iter` de generadores/comprehensions y comprehensions
++        inmediatos `ListComp`/`SetComp`/`DictComp`), que deben demostrar un
++        contexto inocuo en `_clasificar_contexto`.
+     """
+     alias = set(alias)
+     fuera = []
+-    # Mapa de padres, para poder mirar el ABUELO (arr.flush -> el Attribute es
+-    # el `func` del Call, y hay que ver la llamada, no solo el atributo).
+-    cam = {}
+-    for _p in ast.walk(fn):
+-        for _h in ast.iter_child_nodes(_p):
+-            cam[_h] = _p
++    cam = _mapa_padres(fn)
+ 
+     # global/nonlocal guardan NOMBRES EN TEXTO (campos .names), no nodos Name:
+     # un recorrido de nodos Name jamas los veria. Se comprueban aparte.
+@@ -1532,13 +1797,14 @@
+                 if nom in alias:
+                     fuera.append(('global_nonlocal', nodo.lineno,
+                                   '%s %s' % (type(nodo).__name__.lower(), nom)))
+-        # `with ... as <alias>` re-liga el propio nombre del alias al objeto que
+-        # devuelve el contexto: el memmap deja de estar donde el detector cree.
++        # `with ... as <alias>` en el ambito de `fn` re-liga el propio nombre
++        # del alias al objeto que devuelve el contexto.
+         if isinstance(nodo, (ast.With, ast.AsyncWith)):
+             for it in nodo.items:
+                 if it.optional_vars is not None:
+                     objetivos = {n.id for n in ast.walk(it.optional_vars)
+-                                 if isinstance(n, ast.Name)}
++                                 if isinstance(n, ast.Name)
++                                 and _ambito(fn, n, n.id, cam)}
+                     choca = objetivos & alias
+                     if choca:
+                         fuera.append(('with_as_alias', nodo.lineno,
+@@ -1550,22 +1816,35 @@
+             for h in hijos:
+                 if not isinstance(h, ast.Name) or h.id not in alias:
+                     continue
+-                if isinstance(h.ctx, (ast.Store, ast.Del)) and not _ambito(fn, h, h.id):
++                es_fn, diferido, det_dif = _ambito_info(fn, h, h.id, cam)
++                if not es_fn:
++                    continue
++                # PEP 572: `(arr := ...)` re-liga el alias en el ambito de `fn`
++                # (incluso dentro de un comprehension) sin pasar por `Assign`.
++                if isinstance(padre, ast.NamedExpr) and campo == 'target':
++                    fuera.append(('namedexpr', getattr(h, 'lineno', 0),
++                                  '%s := ...' % h.id))
++                    continue
++                # Asignaciones o borrados en un ambito diferido o cuerpo de
++                # clase (p. ej. `class C: arr = ...` o `nonlocal`) tampoco son
++                # trazados por `_caminos`: fallo cerrado.
++                if isinstance(h.ctx, (ast.Store, ast.Del)):
++                    if diferido:
++                        fuera.append(('captura_ambito_interno',
++                                      getattr(h, 'lineno', 0), det_dif))
+                     continue
+                 if not isinstance(h.ctx, ast.Load):
+-                    continue          # store/del: los modela el detector
+-                # Revision 5: si el nombre esta ligado en un ambito lexico
+-                # INTERNO (comprehension, lambda, def anidada), no es el alias
+-                # de la funcion aunque se llame igual. Los motores tienen
+-                # {pid: arr[lo:hi] for pid, arr in v_regs.items()}: ese `arr`
+-                # es una variable del comprehension, no el alias del `del mm`.
+-                if not _ambito(fn, h, h.id):
++                    continue
++                if diferido:
++                    fuera.append(('captura_ambito_interno',
++                                  getattr(h, 'lineno', 0), det_dif))
+                     continue
+                 abuelo = cam.get(padre)
+                 campo_abuelo = None
+                 if abuelo is not None:
+                     for _c, _v in ast.iter_fields(abuelo):
+-                        if _v is padre:
++                        if _v is padre or (isinstance(_v, list)
++                                           and any(_x is padre for _x in _v)):
+                             campo_abuelo = _c
+                             break
+                 bisabuelo = cam.get(abuelo) if abuelo is not None else None
+@@ -1577,11 +1856,11 @@
+     return fuera
+ 
+ 
+-
+ def _analizar_funcion(fn, cont='mm'):
++    cam_fn = _mapa_padres(fn)
+     out = dict(funcion=fn.name, contenedor=cont, motivo='', avisos=[], variables=[],
+                aperturas=_contar_aperturas(fn), caminos=0, vistas={},
+-               lineas_del=sorted(n.lineno for n in ast.walk(fn)
++               lineas_del=sorted(n.lineno for n in _iter_nodos_ejecucion_propia(fn.body)
+                                  if isinstance(n, ast.Delete) and cont in _nombres_del(n)))
+     if not out['lineas_del']:
+         # Solo es relevante si la funcion TRATA `mm` como contenedor de memmaps:
+@@ -1589,17 +1868,22 @@
+         # llame `mm` no es el contenedor del hallazgo.
+         es_dict = any(isinstance(n, ast.Assign) and len(n.targets) == 1
+                       and isinstance(n.targets[0], ast.Name) and n.targets[0].id == cont
+-                      and isinstance(n.value, ast.Dict) for n in ast.walk(fn))
++                      and isinstance(n.value, ast.Dict)
++                      and _ambito(fn, n.targets[0], cont, cam_fn)
++                      for n in _iter_nodos_ejecucion_propia(fn.body))
+         itera = any(isinstance(n, (ast.For, ast.AsyncFor))
+                     and any(isinstance(x, ast.Name) and x.id == cont
+-                            for x in ast.walk(n.iter)) for n in ast.walk(fn))
++                            and _ambito(fn, x, cont, cam_fn)
++                            for x in ast.walk(n.iter))
++                    for n in _iter_nodos_ejecucion_propia(fn.body))
+         toca = es_dict and itera
+         return dict(out, estado=(F_DUDOSO if toca else 'NO_APLICA'),
+                     motivo=('usa `%s` como contenedor y no lo libera' % cont) if toca
+                     else 'no usa `%s` como contenedor de memmaps' % cont)
+-    variables = sorted({n.target.id for n in ast.walk(fn)
++    variables = sorted({n.target.id for n in _iter_nodos_ejecucion_propia(fn.body)
+                         if isinstance(n, (ast.For, ast.AsyncFor))
+-                        and isinstance(n.target, ast.Name) and n.target.id != cont})
++                        and isinstance(n.target, ast.Name) and n.target.id != cont
++                        and _ambito(fn, n.target, n.target.id, cam_fn)})
+     variables = [v for v in variables if _recorre(fn, v, cont)]
+     if not variables:
+         return dict(out, estado=F_DUDOSO,
+@@ -1610,7 +1894,7 @@
+     # la referencia y luego declarar CONCLUYENTE_TRUE.
+     formas = {}
+     for var in variables:
+-        f = _formas_conservadoras(fn, _alias_de(fn.body, var))
++        f = _formas_conservadoras(fn, _alias_de(fn.body, var, fn))
+         if f:
+             formas[var] = f
+     rebind = _reasignaciones_previas(fn, cont)
+@@ -1623,9 +1907,9 @@
+     # referencia y el resultado es dudoso, nunca TRUE.
+     peor = None
+     for var in variables:
+-        alias = _alias_de(fn.body, var)
++        alias = _alias_de(fn.body, var, fn)
+         avisos = []
+-        caminos = _caminos(fn.body, cont, alias, avisos)
++        caminos = _caminos(fn.body, cont, alias, avisos, fn=fn, cam=cam_fn)
+         estado, motivo = _veredicto(caminos, out['aperturas'],
+                                     _guardas_de_creacion(fn))
+         out['avisos'].extend(avisos)
+@@ -1659,10 +1943,18 @@
+ 
+ 
+ def _analizar_cadena(fuente, cont='mm'):
++    if isinstance(fuente, str):
++        try:
++            fuente = ast.parse(fuente)
++        except SyntaxError as exc:
++            return dict(funciones={}, con_secuencia=[], con_del=[], dudosas=[],
++                        funciones_aplicables=0, aperturas_total=0,
++                        estado_global=F_DUDOSO, motivo='no analizable: %r' % exc)
+     cadena = {}
+     for fn in ast.walk(fuente):
+         if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+-            cadena[fn.name] = _analizar_funcion(fn, cont)
++            clave = fn.name if fn.name not in cadena else '%s@%d' % (fn.name, fn.lineno)
++            cadena[clave] = _analizar_funcion(fn, cont)
+     con_seq = [n for n, r in cadena.items() if r['estado'] == F_OK]
+     con_del = [n for n, r in cadena.items() if r['lineas_del']]
+     dudosas = [n for n, r in cadena.items() if r['estado'] == F_DUDOSO]

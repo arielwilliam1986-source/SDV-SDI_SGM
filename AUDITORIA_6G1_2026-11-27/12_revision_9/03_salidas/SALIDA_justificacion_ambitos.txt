@@ -1,0 +1,89 @@
+============================================================================================================================
+JUSTIFICACION FORMAL DE REGLAS DE AMBITO — REVISION 9 (CPython 3.11.2)
+============================================================================================================================
+[01] Nodo AST : GeneratorExp  |  Subarbol : generators[0].iter
+     Evaluacion Python : Exterior inmediato (`GET_ITER` al crear generador)
+     Efecto retencion  : NUNCA sombreado por targets propios; retiene iterador vivo
+     Defecto en R8     : Falso `False` si target homonimo (`(arr for arr in arr)`)
+     Resolucion en R9  : `(True, False)` -> `comprehension` -> `NO_CONCLUYENTE`
+----------------------------------------------------------------------------------------------------------------------------
+[02] Nodo AST : GeneratorExp  |  Subarbol : generators[j].iter (j>=1)
+     Evaluacion Python : Diferido dentro del generador; solo ve targets `0..j-1`
+     Efecto retencion  : Sombreado solo si `0..j-1` liga el nombre; si no, captura diferida
+     Defecto en R8     : Falso `False` si `j` o posterior ligaba el nombre
+     Resolucion en R9  : `(False, False)` si `0..j-1` liga; si no `(True, True)` -> `NO_CONCLUYENTE`
+----------------------------------------------------------------------------------------------------------------------------
+[03] Nodo AST : GeneratorExp  |  Subarbol : elt / ifs[j]
+     Evaluacion Python : Diferido en cada `next()`; ve `0..N-1` (o `0..j`)
+     Efecto retencion  : Si no esta sombreado, cierra celda sobre `arr` hasta consumir generador
+     Defecto en R8     : Dejaba pasar `g = (arr.shape for _ in z)` como `C_TRUE`
+     Resolucion en R9  : `(False, False)` si sombreado; si no `(True, True)` -> `NO_CONCLUYENTE`
+----------------------------------------------------------------------------------------------------------------------------
+[04] Nodo AST : ListComp/SetComp/DictComp  |  Subarbol : generators[0].iter
+     Evaluacion Python : Exterior inmediato antes de entrar al comprehension
+     Efecto retencion  : NUNCA sombreado por targets propios (`[arr for arr in arr]`)
+     Defecto en R8     : Falso `False` si target homonimo
+     Resolucion en R9  : `(True, False)` -> `comprehension` -> `NO_CONCLUYENTE`
+----------------------------------------------------------------------------------------------------------------------------
+[05] Nodo AST : ListComp/SetComp/DictComp  |  Subarbol : elt / key / value / ifs
+     Evaluacion Python : Inmediato durante la sentencia actual (termina antes de la siguiente)
+     Efecto retencion  : Seguro si sombreado o si la expresion solo produce escalar/copia sin retener
+     Defecto en R8     : Correcto en lectura simple, pero fallaba con `:=`
+     Resolucion en R9  : Sombreado -> `(False, False)`; lectura inmediata se valida en `_clasificar_contexto`
+----------------------------------------------------------------------------------------------------------------------------
+[06] Nodo AST : Lambda  |  Subarbol : args.defaults / kw_defaults
+     Evaluacion Python : Exterior inmediato al construir el objeto funcion (`MAKE_FUNCTION`)
+     Efecto retencion  : Se almacena en `fn.__defaults__` / `__kwdefaults__`; NUNCA sombreado por params
+     Defecto en R8     : Falso `False` en `lambda arr=arr: None`
+     Resolucion en R9  : `(True, False)` -> `default_funcion` -> `NO_CONCLUYENTE`
+----------------------------------------------------------------------------------------------------------------------------
+[07] Nodo AST : Lambda  |  Subarbol : body
+     Evaluacion Python : Diferido hasta invocar la lambda
+     Efecto retencion  : Parametros propios sombrean; referencia libre queda en `__closure__`
+     Defecto en R8     : Dejaba pasar `lambda: arr.shape` como `C_TRUE`
+     Resolucion en R9  : Parametro local -> `(False, False)` (`C_TRUE`); libre -> `(True, True)` (`NO_CONCLUYENTE`)
+----------------------------------------------------------------------------------------------------------------------------
+[08] Nodo AST : FunctionDef / AsyncFunctionDef  |  Subarbol : defaults / kw_defaults / decorator_list / annotations
+     Evaluacion Python : Exterior inmediato al ejecutar la sentencia `def`
+     Efecto retencion  : Guardado en `__defaults__`, `__kwdefaults__`, `__annotations__` o pasado al decorador
+     Defecto en R8     : Falso `False` en `def holder(arr=arr): ...`, `@arr`, `-> arr`
+     Resolucion en R9  : `(True, False)` -> `default_funcion`/`decorador`/`anotacion_funcion` -> `NO_CONCLUYENTE`
+----------------------------------------------------------------------------------------------------------------------------
+[09] Nodo AST : FunctionDef / AsyncFunctionDef  |  Subarbol : body
+     Evaluacion Python : Diferido; ambito lexico propio (parametros + locales - global/nonlocal)
+     Efecto retencion  : Sin captura externa es inocuo; con captura externa retiene celda/frame
+     Defecto en R8     : Falso `C_TRUE` en `def h(): x = arr; yield 1`; falso `NO_CONCLUYENTE` en `def h(arr): b = arr`
+     Resolucion en R9  : Local puro -> `(False, False)` (`C_TRUE`); captura -> `(True, True)` (`NO_CONCLUYENTE`)
+----------------------------------------------------------------------------------------------------------------------------
+[10] Nodo AST : ClassDef  |  Subarbol : decorator_list / bases / keywords / body
+     Evaluacion Python : Cabecera exterior; cuerpo ejecutado con `LOAD_CLASSDEREF` / `LOAD_NAME`
+     Efecto retencion  : `class C: x = arr` liga `C.x` al memmap vivo sin sombrear el ambito exterior
+     Defecto en R8     : Falso `C_TRUE` en `class C: x = arr`
+     Resolucion en R9  : Cabecera -> `(True, False)`; cuerpo -> `(True, True)` -> `NO_CONCLUYENTE`
+----------------------------------------------------------------------------------------------------------------------------
+[11] Nodo AST : NamedExpr (`:=`)  |  Subarbol : target dentro de comprehension o funcion
+     Evaluacion Python : PEP 572: liga en el ambito de la funcion contenedora
+     Efecto retencion  : Re-liga el alias externo incluso dentro de `[... if (arr := x)]`
+     Defecto en R8     : Ignoraba `Store` de `NamedExpr.target`
+     Resolucion en R9  : Detectado en `_formas_conservadoras` y `_reasignaciones_previas` -> `NO_CONCLUYENTE`
+----------------------------------------------------------------------------------------------------------------------------
+
+VERIFICACION DIRECTA CONTRA `symtable` Y BYTECODE DE CPYTHON:
+============================================================================================================================
+  * Caso_A_genexp:
+      symtable `f`: arr local=True, referenced=True
+      symtable interno `genexpr`: simbolos={'.0': (True, True, False), 'arr': (False, True, False)}
+      bytecode exterior: 4 MAKE_FUNCTION            0
+      bytecode exterior: 6 LOAD_FAST                0 (arr)
+      bytecode exterior: 8 GET_ITER
+  * Caso_B_lambda:
+      symtable `f`: arr local=True, referenced=True
+      symtable interno `lambda`: simbolos={'arr': (True, True, False)}
+      bytecode exterior: 2           2 LOAD_FAST                0 (arr)
+      bytecode exterior: 8 MAKE_FUNCTION            1 (defaults)
+  * Caso_C_def:
+      symtable `f`: arr local=True, referenced=True
+      symtable interno `h`: simbolos={'arr': (True, True, False)}
+      bytecode exterior: 2           2 LOAD_FAST                0 (arr)
+      bytecode exterior: 8 MAKE_FUNCTION            1 (defaults)
+============================================================================================================================
