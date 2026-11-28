@@ -1,0 +1,16 @@
+# SHA-256 — FASE 6G.1 — CUARTO CORRIGENDUM DOCUMENTAL F (16_corrigendum_atribucion_H5_y_grafo_S8/)
+#
+# Nota expresa sobre no autoinclusion:
+#   Este manifiesto SHA256SUMS.txt contiene los resumenes SHA-256 de los cuatro documentos
+#   Markdown de 16_corrigendum_atribucion_H5_y_grafo_S8/ y NO se incluye a si mismo en su
+#   listado interno para evitar circularidad criptografica. El SHA-256 de este manifiesto
+#   final se calcula externamente sobre sus bytes publicados y se informa por separado a CRIS.
+#
+# Estado de ejecucion dinamica: NOT_EXECUTED (PENDIENTE_REVISION_CRIS)
+# Autorizacion de runner o ejecucion: NO_AUTORIZADO
+# Commit base obligatorio (padre exacto): 0eabc76227582a7b48f858e191caec54030c2e20
+
+778d0eefa551f60fa233c5136d2a943f190ab528401d97c70b59ab6fef42d366  AUDITORIA_6G1_2026-11-27/16_corrigendum_atribucion_H5_y_grafo_S8/CORRIGENDUM_CRIS_ATRIBUCION_H5_GRAFO_S8.md
+87cdd25d7db4a232a8c108bee485fbd9da825702b5e0c1d91addbb247df29138  AUDITORIA_6G1_2026-11-27/16_corrigendum_atribucion_H5_y_grafo_S8/GRAFO_REFERENCIAS_CONTROL_S8.md
+ca89f0d502f8b1395b557f1ba242bac986741783dc666c8ddc86782a1e719ab0  AUDITORIA_6G1_2026-11-27/16_corrigendum_atribucion_H5_y_grafo_S8/MATRIZ_OBSERVABILIDAD_H5.md
+c720760ee777e81763c506f319c4dd4e7142f08eeed4a6e0f5ccdb604d1bb061  AUDITORIA_6G1_2026-11-27/16_corrigendum_atribucion_H5_y_grafo_S8/REVISION_CRIS_PENDIENTE.md
