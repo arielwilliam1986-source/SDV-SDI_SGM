@@ -1,0 +1,26 @@
+# SHA-256 — FASE 6G.1 — ESPECIFICACION UNIFICADA DE VALIDACION DINAMICA F (17_especificacion_unificada_implementacion_F/)
+#
+# Nota expresa sobre no autoinclusion:
+#   Este manifiesto SHA256SUMS.txt registra los resumenes SHA-256 de los cuatro documentos
+#   Markdown de 17_especificacion_unificada_implementacion_F/ y las anclas de inmutabilidad
+#   de las entregas previas (13..16). No se incluye a si mismo dentro de sus lineas internas
+#   por imposibilidad de autorreferencia criptografica no circular; su propio SHA-256 final
+#   (64 caracteres hexadecimales, distinto del blob SHA-1 de Git) se calcula y verifica tanto
+#   local como remotamente y se consigna en el informe remitido a CRIS.
+#
+# Estado de validacion dinamica y Serie S: NOT_EXECUTED (PENDIENTE_REVISION_CRIS)
+# Autorizacion de runner o ejecucion: NO_AUTORIZADO
+# Commit base obligatorio (padre exacto): 8eb1843e2777d96e7da8c4bdbf37f2c65824bed9
+
+# === Entregables documentales de 17_especificacion_unificada_implementacion_F/ (4 documentos Markdown) ===
+ffb93fe83fed8113528f34f457a09ee6a4212027384bd9b887b44757326d0c17  AUDITORIA_6G1_2026-11-27/17_especificacion_unificada_implementacion_F/ESPECIFICACION_UNIFICADA_VALIDACION_DINAMICA_F.md
+1e15643da1dc5a1e92b37c7b2349fa5f52d40a1f3b2e24443503f8c5f5ec1407  AUDITORIA_6G1_2026-11-27/17_especificacion_unificada_implementacion_F/MATRIZ_CRITERIOS_Y_RESULTADOS_F.md
+3926995b4a649bece072cc3b674b6dc9e2506d3be52ea69adbfdd4124c7cd760  AUDITORIA_6G1_2026-11-27/17_especificacion_unificada_implementacion_F/REVISION_CRIS_PENDIENTE.md
+1eb93ea0e3446bf6d7c810245f7daa0ccb1270ebb51e8c8691957281afd867c1  AUDITORIA_6G1_2026-11-27/17_especificacion_unificada_implementacion_F/SECUENCIA_SUPERVISOR_PROCESO_OBJETIVO.md
+
+# === Anclas criptograficas de inmutabilidad de las entregas anteriores intactas (13..16) ===
+08aa2eec86b170e94cccca8af1df4db1dd6ec8b13f39ec73910de9b17a79e106  AUDITORIA_6G1_2026-11-27/16_corrigendum_atribucion_H5_y_grafo_S8/SHA256SUMS.txt
+97d773a52520261efaf1f8279b8356618a42fa77b85ee8e675b94f116ab059d5  AUDITORIA_6G1_2026-11-27/15_corrigendum_tecnico_F/SHA256SUMS.txt
+ff11086f0053b4f43c1b266a6e2b17821ac638ce53ce133ee2f30282a00f05e0  AUDITORIA_6G1_2026-11-27/15_corrigendum_protocolo_dinamico_F/SHA256SUMS.txt
+2a1529f434051b88673cd64053353a88361a6119fab9368150801aa00f4c582c  AUDITORIA_6G1_2026-11-27/14_preparacion_validacion_dinamica_F/SHA256SUMS.txt
+aaba52837a62a695544f7f763947424b6a4c821ae1720f9a426cffeb57bdb9d5  AUDITORIA_6G1_2026-11-27/13_revision_10/SHA256SUMS.txt
