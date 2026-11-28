@@ -1,0 +1,113 @@
+==============================================================================================================
+AUDITORIA ESTATICA DE LOS TRES MOTORES — REVISION 10 (SOLO AST, SIN IMPORTAR NI EJECUTAR MOTORES)
+Detector comun cargado : /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/13_revision_10/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+SHA256 detector R10    : 8ca6cdcd4a4a293c2294c93708160629a39d69bbed8019ddf955598f7819c202
+_ATRIBUTOS_METADATO R10: ['itemsize', 'nbytes', 'ndim', 'shape', 'size', 'strides']
+Commit padre R9        : 95e15e226b7ae3a34e897d2211278f034b81e2cf
+Commit R8              : 04fbe5d98cba06ec4f27e18fc5b91fcd0de76bc5
+Commit R7              : 294780185617469304df2bee79ee34659638f630
+Commit PR #4 ref       : fcc27923fd41d5fd708543306a0d54ad685bc1b8
+==============================================================================================================
+
+==============================================================================================================
+MOTOR: Hardened
+  Fichero                               : ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py (2312 lineas)
+  SHA256 fuente                         : a4c157e7607f52a229cb35506ca9c5a57b86d30a6da179fec59ad7df445c416a
+  Intacto (R9 == R8 == R7 == PR#4 == WT): SI
+--------------------------------------------------------------------------------------------------------------
+  1. Funcion analizada            : `run_experiment` (lineas 1494-2057)
+     funciones_aplicables mod     : 1 | con `del mm`: ['run_experiment'] | con secuencia completa: ['run_experiment']
+  2. Numero de aperturas          : 6 en `run_experiment` (total en el modulo: 8)
+     caminos analizados           : 1 | lineas `del mm`: [1882] | alias seguidos: {'arr': ['arr']}
+  3. Accesos `<alias>.dtype` en `run_experiment`: 0 (ninguno usa `arr.dtype`)
+  4. Referencias a `arr` (7 apariciones en `run_experiment`) bajo R10:
+       linea  col  ctx    padre.campo          _ambito_info        veredicto         sentencia
+       -----  ---  -----  -------------------  ------------------  ----------------  ----------------------------------------
+       L1861  33   Load   Subscript.value      (False,False)       SOMBREADO_LOCAL   v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L1861  53   Store  Tuple.elts           (False,False)       SOMBREADO_LOCAL   v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L1862  33   Load   Subscript.value      (False,False)       SOMBREADO_LOCAL   i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L1862  53   Store  Tuple.elts           (False,False)       SOMBREADO_LOCAL   i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L1880  16   Store  For.target           (True,False)        Store/Del propio  for arr in mm.values(): arr.flush()
+       L1880  36   Load   Attribute.value      (True,False)        INOCUO            for arr in mm.values(): arr.flush()
+       L1881  12   Store  Assign.targets       (True,False)        Store/Del propio  arr = None   # [6G.1-R/AI-F] suelta la última referencia al memmap retenida por la variable de bucle
+  5. Estado global estatico del motor (Revision 10):
+       _analizar_funcion(`run_experiment`) : CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+       _analizar_cadena        : CONCLUYENTE_TRUE (todas las funciones con `del mm` cumplen)
+  6. Limitaciones que impiden presentar el veredicto estatico como cierre dinamico de F:
+       - Alcance intraprocedural sobre el AST: no importa ni ejecuta el motor.
+       - No observa `/proc/<pid>/maps`, `/proc/<pid>/fd`, `gc.get_referrers` ni fallos A1..E1.
+       - `validacion_dinamica` permanece estrictamente en `PENDIENTE`.
+
+==============================================================================================================
+MOTOR: EVO
+  Fichero                               : ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/MOTOR_SEP_SDV-SDI_EVO.py (2440 lineas)
+  SHA256 fuente                         : 25ababfa4a177e46ce93460d937045795f8f2b0c75241d9b7ba71a8889f0e1e1
+  Intacto (R9 == R8 == R7 == PR#4 == WT): SI
+--------------------------------------------------------------------------------------------------------------
+  1. Funcion analizada            : `run_experiment` (lineas 1559-2168)
+     funciones_aplicables mod     : 1 | con `del mm`: ['run_experiment'] | con secuencia completa: ['run_experiment']
+  2. Numero de aperturas          : 6 en `run_experiment` (total en el modulo: 8)
+     caminos analizados           : 1 | lineas `del mm`: [1993] | alias seguidos: {'arr': ['arr']}
+  3. Accesos `<alias>.dtype` en `run_experiment`: 0 (ninguno usa `arr.dtype`)
+  4. Referencias a `arr` (7 apariciones en `run_experiment`) bajo R10:
+       linea  col  ctx    padre.campo          _ambito_info        veredicto         sentencia
+       -----  ---  -----  -------------------  ------------------  ----------------  ----------------------------------------
+       L1972  33   Load   Subscript.value      (False,False)       SOMBREADO_LOCAL   v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L1972  53   Store  Tuple.elts           (False,False)       SOMBREADO_LOCAL   v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L1973  33   Load   Subscript.value      (False,False)       SOMBREADO_LOCAL   i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L1973  53   Store  Tuple.elts           (False,False)       SOMBREADO_LOCAL   i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L1991  16   Store  For.target           (True,False)        Store/Del propio  for arr in mm.values(): arr.flush()
+       L1991  36   Load   Attribute.value      (True,False)        INOCUO            for arr in mm.values(): arr.flush()
+       L1992  12   Store  Assign.targets       (True,False)        Store/Del propio  arr = None   # [6G.1-R/AI-F] suelta la última referencia al memmap retenida por la variable de bucle
+  5. Estado global estatico del motor (Revision 10):
+       _analizar_funcion(`run_experiment`) : CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+       _analizar_cadena        : CONCLUYENTE_TRUE (todas las funciones con `del mm` cumplen)
+  6. Limitaciones que impiden presentar el veredicto estatico como cierre dinamico de F:
+       - Alcance intraprocedural sobre el AST: no importa ni ejecuta el motor.
+       - No observa `/proc/<pid>/maps`, `/proc/<pid>/fd`, `gc.get_referrers` ni fallos A1..E1.
+       - `validacion_dinamica` permanece estrictamente en `PENDIENTE`.
+
+==============================================================================================================
+MOTOR: MQR
+  Fichero                               : ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/sdv_sdi_mqr_engine.py (3840 lineas)
+  SHA256 fuente                         : 0c6a6d32b3702d87c2e5be52edb16a58b9c2fa56aa2dbd39a7c37c2fe789d372
+  Intacto (R9 == R8 == R7 == PR#4 == WT): SI
+--------------------------------------------------------------------------------------------------------------
+  1. Funcion analizada            : `_run_core` (lineas 2445-2847)
+     funciones_aplicables mod     : 1 | con `del mm`: ['_run_core'] | con secuencia completa: ['_run_core']
+  2. Numero de aperturas          : 6 en `_run_core` (total en el modulo: 8)
+     caminos analizados           : 1 | lineas `del mm`: [2718] | alias seguidos: {'arr': ['arr']}
+  3. Accesos `<alias>.dtype` en `_run_core`: 0 (ninguno usa `arr.dtype`)
+  4. Referencias a `arr` (11 apariciones en `_run_core`) bajo R10:
+       linea  col  ctx    padre.campo          _ambito_info        veredicto         sentencia
+       -----  ---  -----  -------------------  ------------------  ----------------  ----------------------------------------
+       L2680  33   Load   Subscript.value      (False,False)       SOMBREADO_LOCAL   v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L2680  53   Store  Tuple.elts           (False,False)       SOMBREADO_LOCAL   v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L2681  33   Load   Subscript.value      (False,False)       SOMBREADO_LOCAL   i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L2681  53   Store  Tuple.elts           (False,False)       SOMBREADO_LOCAL   i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L2703  37   Load   Subscript.value      (False,False)       SOMBREADO_LOCAL   v_regs_r = {pid: arr[lo:hi]
+       L2704  41   Store  Tuple.elts           (False,False)       SOMBREADO_LOCAL   for pid, arr in last_span_ctx["v_regs"].items()}
+       L2705  37   Load   Subscript.value      (False,False)       SOMBREADO_LOCAL   i_regs_r = {pid: arr[lo:hi]
+       L2706  41   Store  Tuple.elts           (False,False)       SOMBREADO_LOCAL   for pid, arr in last_span_ctx["i_regs"].items()}
+       L2715  8    Store  For.target           (True,False)        Store/Del propio  for arr in mm.values():
+       L2716  8    Load   Attribute.value      (True,False)        INOCUO            arr.flush()
+       L2717  4    Store  Assign.targets       (True,False)        Store/Del propio  arr = None   # [6G.1-R/AI-F] suelta la última referencia al memmap retenida por la variable de bucle
+  5. Estado global estatico del motor (Revision 10):
+       _analizar_funcion(`_run_core`) : CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+       _analizar_cadena        : CONCLUYENTE_TRUE (todas las funciones con `del mm` cumplen)
+  6. Limitaciones que impiden presentar el veredicto estatico como cierre dinamico de F:
+       - Alcance intraprocedural sobre el AST: no importa ni ejecuta el motor.
+       - No observa `/proc/<pid>/maps`, `/proc/<pid>/fd`, `gc.get_referrers` ni fallos A1..E1.
+       - `validacion_dinamica` permanece estrictamente en `PENDIENTE`.
+
+==============================================================================================================
+ADJUDICACION ESTATICA CONJUNTA (`adjudicacion_hallazgo_f` — REVISION 10)
+==============================================================================================================
+  es_analisis_estatico : True
+  estados por motor    : {'EVO': 'CONCLUYENTE_TRUE', 'Hardened': 'CONCLUYENTE_TRUE', 'MQR': 'CONCLUYENTE_TRUE'}
+  estado_global        : CONCLUYENTE_TRUE
+  motivo               : los motores analizados muestran la secuencia completa
+  validacion_dinamica  : 'PENDIENTE'
+  nota                 : El analisis estatico NO cierra la validacion dinamica.
+  ADVERTENCIA EXPRESA  : El analisis estatico NO constituye cierre dinamico del hallazgo F.
+==============================================================================================================

@@ -1,0 +1,139 @@
+====================================================================================================
+INFORME TECNICO — FASE 6G.1 — REVISION 10 (CORRECCION DE LA LISTA BLANCA `dtype` DEL DETECTOR F)
+Destinatario : CRIS (CHATGPT)
+Repositorio  : https://github.com/arielwilliam1986-source/SDV-SDI_SGM
+Rama activa  : arena/745dadaf-sdv-sdi-sgm (continuacion aditiva directa sobre R9)
+Commit padre : 95e15e226b7ae3a34e897d2211278f034b81e2cf (Revision 9, inmutable)
+Abuelo (R8)  : 04fbe5d98cba06ec4f27e18fc5b91fcd0de76bc5 (Revision 8, inmutable)
+Bisabuelo R7 : 294780185617469304df2bee79ee34659638f630 (Revision 7, inmutable)
+Fecha        : 2026-11-28 (UTC)
+Estado final : PENDIENTE_REVISION_CRIS
+====================================================================================================
+
+1. VERIFICACION DE PUNTO DE PARTIDA E INMUTABILIDAD (R1..R9, PR #4, `main`, MOTORES)
+----------------------------------------------------------------------------------------------------
+- El commit de Revision 9 (`95e15e226b7ae3a34e897d2211278f034b81e2cf`, carpeta
+  `AUDITORIA_6G1_2026-11-27/12_revision_9/`, padre `04fbe5d98cba06ec4f27e18fc5b91fcd0de76bc5`)
+  permanece 100 % INTACTO e INMUTABLE.
+- Nota de trazabilidad sobre la rama: el entorno de sesion de Arena fija la rama activa en
+  `arena/745dadaf-sdv-sdi-sgm`. Sobre esa misma rama donde reside R9 se publica la Revision 10
+  como un unico commit puramente aditivo bajo `AUDITORIA_6G1_2026-11-27/13_revision_10/`, cuyo
+  padre directo es exactamente `95e15e226b7ae3a34e897d2211278f034b81e2cf`.
+- Referencias remotas y locales verificadas intactas:
+    * `origin/main`                    : `b64f15ae8b28e46eef3c024dc62c85fe27c69494` (sin tocar)
+    * PR #4 (`refs/pull/4/head`, OPEN) : `fcc27923fd41d5fd708543306a0d54ad685bc1b8` (sin tocar ni mergear)
+    * `origin/auditoria-6g1-propuesta` : `294780185617469304df2bee79ee34659638f630` (R7 intacto)
+    * R1..R9 bajo `AUDITORIA_6G1_2026-11-27/` : 207/207 ficheros historicos verificados byte a byte
+      contra `12_revision_9/SHA256SUMS.txt` (`SALIDA_integridad.txt`, `0` diferencias).
+    * Motores `Hardened`, `EVO` y `MQR` : `0` bytes modificados, `0` importaciones, `0` ejecuciones.
+
+
+2. DIAGNOSTICO Y JUSTIFICACION TECNICA DE LA RETIRADA DE `dtype` (NUMPY `v1.26.4` C-API)
+----------------------------------------------------------------------------------------------------
+Evidencia ejecutable y documental: `02_bancos/_justifica_dtype_r10.py` ->
+`03_salidas/SALIDA_justificacion_dtype.txt`.
+
+  2.1. Por que `arr.dtype` NO es un metadato escalar inocuo en NumPy `v1.26.4`:
+    En el codigo fuente C de NumPy `v1.26.4` (`numpy/numpy`, tag `v1.26.4`):
+      - `numpy/core/include/numpy/ndarraytypes.h` (linea 625): la estructura `PyArray_Descr`
+        (tipo subyacente de `numpy.dtype`) contiene `PyObject *metadata` (un `dict` Python
+        arbitrario) y `PyObject *fields` (diccionario de tuplas `(sub_dtype, offset[, title])`
+        donde cada `sub_dtype` puede tener su propio `metadata` y `title` admite cualquier
+        `PyObject*`).
+      - `numpy/core/src/multiarray/descriptor.c` (lineas 2479-2535, `arraydescr_new`):
+        `np.dtype(spec, metadata=dict_obj)` copia/fusiona los pares clave-valor en `conv->metadata`
+        incrementando las referencias fuertes (`Py_INCREF`) de todos sus objetos Python.
+      - `numpy/core/src/multiarray/descriptor.c` (lineas 2230-2245, `arraydescr_fields_get` y
+        `arraydescr_metadata_get`): `arr.dtype.fields` y `arr.dtype.metadata` devuelven
+        `PyDictProxy_New(...)` (`mappingproxy`), reteniendo el diccionario subyacente y todas sus
+        referencias fuertes.
+      - `numpy/core/src/multiarray/getset.c` (lineas 197-201, `array_descr_get`): `arr.dtype`
+        ejecuta `Py_INCREF(PyArray_DESCR(self)); return (PyObject *)PyArray_DESCR(self);`,
+        entregando el MISMO descriptor adjunto al `ndarray`/`memmap`.
+      - `numpy/core/src/multiarray/getset.c` (lineas 451-515 y 971-974, `array_descr_set`):
+        `arr.dtype = external_dtype` muta in situ el descriptor del `ndarray` por `external_dtype`.
+
+    En consecuencia, la inmutabilidad superficial de un `numpy.dtype` NO impide que su diccionario
+    `metadata` (o `fields`) conserve referencias directas o indirectas al `np.memmap` o a una vista
+    suya. Si el código conserva `saved = arr.dtype` (o `arr.dtype.metadata`, `arr.dtype.fields`,
+    `[arr.dtype for _ in spans]`, `arr[0:2].astype(arr.dtype, copy=True)`, etc.), el mapeo de
+    archivo sigue retenido tras `arr = None; del mm` incluso sin ciclos y, con mayor razon, bajo
+    `gc.disable()`. Tampoco cabe excepcion alguna basada en que un identificador externo no se
+    llame `arr` (p. ej. `external_dtype` recibido por parametro o memmap abierto por `_open_memmap`
+    ya provisto de `metadata`).
+
+  2.2. Defecto AST adicional detectado y cerrado en la rama `ast.Attribute`:
+    En el AST de Python, en `arr.dtype = external_dtype`, `arr.shape = (2, 2)` o `del arr.dtype`,
+    el nodo `Name('arr')` lleva `ctx=ast.Load()` y es su padre `ast.Attribute` quien lleva
+    `ctx=ast.Store()` o `ctx=ast.Del()`. En R6..R9 faltaba comprobar `isinstance(padre.ctx, ast.Load)`
+    antes de consultar `_ATRIBUTOS_METADATO`, y tampoco se cerraba de inmediato cualquier llamada
+    `arr.<attr>()` ajena a `_METODOS_SEGUROS` (p. ej. `arr.shape()`). En R10:
+      - `not isinstance(padre.ctx, ast.Load)` -> rechazo inmediato `'escritura_atributo'` (`NO_CONCLUYENTE`).
+      - `isinstance(abuelo, ast.Call) and campo_abuelo == 'func'` fuera de `_METODOS_SEGUROS` ->
+        rechazo inmediato `'metodo_no_seguro'` (`NO_CONCLUYENTE`).
+      - `_ATRIBUTOS_METADATO = frozenset({'shape', 'strides', 'ndim', 'size', 'nbytes', 'itemsize'})`
+        (retirado `'dtype'`). Cada uno de esos 6 getters en `getset.c` (`v1.26.4`: lineas 29-32,
+        41-44, 106-109, 424-439) construye exclusivamente un `int` o `tuple[int, ...]` Python
+        nuevo (`PyLong_FromLong`, `PyArray_PyIntFromIntp`, `PyArray_IntTupleFromIntp`) sin ninguna
+        referencia a `self` ni a contenedores de `PyObject*`.
+      - Todo uso de `<alias>.dtype` (lectura `arr.dtype`, cadenas `arr.dtype.metadata`,
+        `arr.dtype.fields`, `arr.dtype.type`, ..., comprensiones, vistas, `astype(arr.dtype, copy=True)`,
+        escritura `arr.dtype = ...`, borrado `del arr.dtype` o llamada `arr.dtype()`) devuelve
+        `NO_CONCLUYENTE` en fallo cerrado estricto.
+
+  2.3. Declaracion expresa de entorno (Seccion 3 punto 8 y Seccion 5):
+    En este sandbox `importlib.util.find_spec('numpy')` es `None`. Cumpliendo estrictamente la
+    instruccion de NO instalar dependencias, la prueba estructural AST (`_t_det11.py`, casos
+    `D29..D33`) se separa limpiamente de la justificacion documental primaria sobre el codigo C de
+    NumPy `v1.26.4` (`_justifica_dtype_r10.py`).
+
+
+3. RESULTADOS COMPLETOS DE BANCOS ESTATICOS Y REGRESIONES (SOLO AST, CERO EJECUCION DINAMICA)
+----------------------------------------------------------------------------------------------------
+  - `_t_det11.py` (NUEVO R10 -> `SALIDA_detector_f_r10.txt`)      : 54/54 PASS (43 neg, 11 pos; RC=0)
+  - `_t_det10.py` (R9 intacto -> `SALIDA_detector_f_r9.txt`)      : 65/65 PASS (44 neg, 21 pos; RC=0)
+  - `_t_det9.py`  (R8 intacto -> `SALIDA_detector_f_r8.txt`)      : 43/43 PASS (34 neg,  9 pos; RC=0)
+  - `_t_det8.py`  (R7 intacto -> `SALIDA_detector_f_r7.txt`)      : 43/45 PASS (RC=1 documentado abajo)
+  - `_t_det7.py`  (R6 intacto -> `SALIDA_detector_f_r6.txt`)      : 30/30 PASS (18 neg, 12 pos; RC=0)
+  - `_t_det6.py`  (R5 intacto -> `SALIDA_detector_f_r5.txt`)      : 35/35 PASS (24 neg, 11 pos; RC=0)
+  - `_t_det5.py`  (R4 intacto -> `SALIDA_detector_f_r4.txt`)      : 45/45 PASS (38 neg,  7 pos; RC=0)
+  - `_t_det4.py`  (R3 intacto -> `SALIDA_detector_f_r3.txt`)      : 16/16 PASS (RC=0)
+  - `_t_det3.py`  (R2 intacto -> `SALIDA_detector_f_r2.txt`)      : 16/16 PASS (RC=0)
+  - `_t_det2.py`  (R1 intacto -> `SALIDA_detector_f.txt`)         : 26/26 PASS (RC=0)
+  - `_t_rutas.py` (R1 rutas   -> `SALIDA_rutas.txt`)              : 23/23 PASS (RC=0)
+  - `_t_rutas2.py`(R2 rutas   -> `SALIDA_rutas2.txt`)             : 52/52 PASS (RC=0)
+  - `_repro_retencion.py` (R6 -> `SALIDA_lista_blanca_por_resultado.txt`) : 17/18 (RC=1 desde R8)
+  - `_t_integridad.py` (R10   -> `SALIDA_integridad.txt`)         : OK (207/207 R1..R9 intactos; RC=0)
+
+  Controles historicos cuyo veredicto cambia intencionalmente (bancos historicos NO modificados):
+    1) `_t_det8.py` (R7) caso `P21` (`CONTROL: metadatos del alias (nbytes, shape, dtype)`, lineas
+       264-270, que incluye `c = arr.dtype`): pasaba como `CONCLUYENTE_TRUE` en R7..R9 y pasa ahora
+       previsiblemente a `NO_CONCLUYENTE` en R10 al retirarse `'dtype'` de `_ATRIBUTOS_METADATO`.
+       Sumado a `P19` (`astype(x, "C", True)`, retirado desde R8), `_t_det8.py` arroja `43/45`
+       (`34/34` negativos siguen sin dar jamas `CONCLUYENTE_TRUE`). Los 6 metadatos validos
+       (`shape`, `strides`, `ndim`, `size`, `nbytes`, `itemsize`) quedan cubiertos positivamente en
+       `_t_det11.py` (`D44..D53`).
+    2) `_repro_retencion.py` (R6) variante `astype(np.float32)` sin `copy=True` explicito: devuelve
+       `NO_CONCLUYENTE` desde R8 (`17/18`), sin cambio entre R9 y R10.
+
+
+4. RE-AUDITORIA ESTATICA DE LOS TRES MOTORES CON EL DETECTOR R10 (`SALIDA_auditoria_motores.txt`)
+----------------------------------------------------------------------------------------------------
+  - `Hardened` (`run_experiment`, SHA-256 `a4c157e7607f52a229cb35506ca9c5a57b86d30a6da179fec59ad7df445c416a`):
+      0 accesos `<alias>.dtype` | 2 referencias a `arr` (`arr.flush()` y `arr = None`) -> `CONCLUYENTE_TRUE`.
+  - `EVO` (`run_experiment`, SHA-256 `25ababfa4a177e46ce93460d937045795f8f2b0c75241d9b7ba71a8889f0e1e1`):
+      0 accesos `<alias>.dtype` | 2 referencias a `arr` (`arr.flush()` y `arr = None`) -> `CONCLUYENTE_TRUE`.
+  - `MQR` (`_run_core`, SHA-256 `0c6a6d32b3702d87c2e5be52edb16a58b9c2fa56aa2dbd39a7c37c2fe789d372`):
+      0 accesos `<alias>.dtype` | 2 referencias a `arr` (`arr.flush()` y `arr = None`) -> `CONCLUYENTE_TRUE`.
+  - `adjudicacion_hallazgo_f`: `estado_global = 'CONCLUYENTE_TRUE'`, `es_analisis_estatico = True`,
+    `validacion_dinamica = 'PENDIENTE'`. Ningun motor se degrada en R10.
+
+
+5. LIMITACIONES HONESTAS Y ESTADO FINAL
+----------------------------------------------------------------------------------------------------
+- Analisis puramente estatico e intraprocedural sobre AST: no demuestra ausencia dinamica de mapeos
+  `/proc/<pid>/maps`, descriptores `/proc/<pid>/fd` ni referencias en tiempo de ejecucion.
+- NumPy `1.26.4` no esta instalado en este entorno (`find_spec('numpy') is None`) y no se instalaron
+  dependencias; la validacion dinamica del hallazgo F y las corridas A1..E1 permanecen `PENDIENTE`.
+- Estado final: `PENDIENTE_REVISION_CRIS`.
+====================================================================================================

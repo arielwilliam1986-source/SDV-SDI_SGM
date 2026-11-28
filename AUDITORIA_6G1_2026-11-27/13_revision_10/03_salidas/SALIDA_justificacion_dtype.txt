@@ -1,0 +1,78 @@
+==================================================================================================================
+JUSTIFICACION TECNICA Y DOCUMENTAL DE `ndarray.dtype` — REVISION 10
+==================================================================================================================
+SHA256 detector R9  : 8afe0845d99a576bb2e8a37ee3bb62630a0bf2bb9affd85b6ea7a9895dfa9620
+SHA256 detector R10 : 8ca6cdcd4a4a293c2294c93708160629a39d69bbed8019ddf955598f7819c202
+NumPy en sandbox    : AUSENTE (`find_spec("numpy") is None`) (NO se instalan dependencias; seccion 5)
+
+1. EVIDENCIA PRIMARIA EN EL CODIGO C DE NUMPY `v1.26.4` (`numpy/numpy`, tag `v1.26.4`)
+------------------------------------------------------------------------------------------------------------------
+  a) Estructura de `PyArray_Descr` (`numpy/core/include/numpy/ndarraytypes.h`, linea 625):
+       `PyObject *metadata;`  -> diccionario Python arbitrario asociado a la instancia de `numpy.dtype`.
+       `PyObject *fields;`    -> diccionario de campos estructurados `(sub_dtype, offset[, title])`, donde
+                                 cada `sub_dtype` puede portar su propio `metadata` y `title` admite cualquier
+                                 `PyObject*` arbitrario.
+  b) Construccion y exposicion de `metadata` y `fields` (`numpy/core/src/multiarray/descriptor.c`):
+       - Lineas 2479-2535 (`arraydescr_new`): `np.dtype(spec, align=..., copy=..., metadata=dict_obj)`
+         acepta `metadata` (`&PyDict_Type`) y copia/fusiona sus pares clave-valor en `conv->metadata`,
+         incrementando el contador de referencias (`Py_INCREF`) de cada `PyObject*` almacenado.
+       - Lineas 2239-2245 (`arraydescr_metadata_get`): `arr.dtype.metadata` devuelve
+         `PyDictProxy_New(self->metadata)` (`mappingproxy`), que retiene `self->metadata` y todos sus valores.
+       - Lineas 2230-2236 (`arraydescr_fields_get`): `arr.dtype.fields` devuelve
+         `PyDictProxy_New(self->fields)`, reteniendo sub-descriptores y objetos `title`.
+  c) Getter y setter de `ndarray.dtype` (`numpy/core/src/multiarray/getset.c`):
+       - Lineas 197-201 (`array_descr_get`): `Py_INCREF(PyArray_DESCR(self)); return (PyObject *)PyArray_DESCR(self);`
+         Devuelve el MISMO descriptor `PyArray_Descr` adjunto a `arr`.
+       - Lineas 451-515 (`array_descr_set`) y 971-974 (`{"dtype", array_descr_get, array_descr_set}`):
+         `arr.dtype = external_dtype` reemplaza in situ el descriptor del `ndarray` por `external_dtype`.
+
+2. CADENA EXACTA DE RETENCION DEL MEMMAP VIA `dtype` (SIN REQUERIR CICLO NI IDENTIFICADOR `arr` VISIBLE)
+------------------------------------------------------------------------------------------------------------------
+  Escenario adversarial A (apertura que ya entrega descriptor con `metadata`):
+    1) `_open_memmap(p)` (o una funcion auxiliar previa) abre `m_raw = np.memmap(p, mode="r+", shape=(N,))`
+       y le asocia `m_raw.dtype = np.dtype(m_raw.dtype, metadata={"backing": m_raw})` (o una vista suya).
+    2) En la funcion auditada `f`, el cuerpo ejecuta unicamente: `saved = arr.dtype` (o `saved = arr.dtype.metadata`),
+       seguido de `arr = None` y `del mm`.
+    3) Aunque `arr` y `mm` desaparecen del marco local, la variable viva `saved` mantiene vivo `PyArray_Descr`
+       -> `descr->metadata` (`dict`) -> `"backing": m_raw` (`np.memmap`) -> `m_raw._mmap` (mapeo OS abierto).
+    4) Ademas, con `gc.disable()` (condicion de ejecucion de la bateria 6G.1), incluso si tras salir de `f` se
+       perdiera `saved`, el ciclo `m_raw -> descr -> metadata -> m_raw` TAMPOCO se recolecta.
+  Escenario adversarial B (`arr.dtype = external_dtype` sin que la expresion nombre a `arr`):
+    1) `external_dtype` llega por parametro o se construye a partir de `mm["k"]` sin usar el nombre `arr`.
+    2) `arr.dtype = external_dtype` adjunta ese descriptor a `arr` (y si `external_dtype` contenia una
+       referencia a `mm` o a una vista previa, o si luego se conserva `arr.dtype`, el mapeo queda retenido).
+    3) Por ello R10 NO introduce ninguna excepcion basada en el nombre del identificador externo.
+
+3. CONTRASTE EN `getset.c` (`v1.26.4`) CON LOS 6 METADATOS CONSERVADOS EN `_ATRIBUTOS_METADATO`
+------------------------------------------------------------------------------------------------------------------
+  - `ndim`     (`getset.c:29-32`)  : `PyLong_FromLong(PyArray_NDIM(self))`               -> `int` Python nuevo.
+  - `shape`    (`getset.c:41-44`)  : `PyArray_IntTupleFromIntp(NDIM, DIMS)`              -> `tuple[int, ...]` nueva.
+  - `strides`  (`getset.c:106-109`): `PyArray_IntTupleFromIntp(NDIM, STRIDES)`           -> `tuple[int, ...]` nueva.
+  - `itemsize` (`getset.c:424-427`): `PyLong_FromLong((long)PyArray_DESCR(self)->elsize)`-> `int` Python nuevo.
+  - `size`     (`getset.c:430-433`): `PyArray_PyIntFromIntp(PyArray_SIZE(self))`         -> `int` Python nuevo.
+  - `nbytes`   (`getset.c:436-439`): `PyArray_PyIntFromIntp(PyArray_NBYTES(self))`       -> `int` Python nuevo.
+  Ninguno de estos 6 getters construye ni devuelve contenedores de `PyObject*` arbitrarios; solo producen
+  `int` o `tuple` de `int` recien alojados, siempre que el nodo `Attribute` sea de lectura (`ast.Load`),
+  no sea el `func` de un `Call` (`arr.shape()`) y no ocurra dentro de un ambito diferido.
+
+4. COMPARATIVA ESTATICA DIRECTA R9 vs R10 SOBRE LOS PATRONES CLAVE
+------------------------------------------------------------------------------------------------------------------
+  Patron en el cuerpo antes de `arr = None; del mm` Veredicto R9         Veredicto R10       
+  ------------------------------------------------------------------------------------------
+  saved = arr.dtype                              CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  saved = arr.dtype.metadata                     CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  saved = arr.dtype.fields                       CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  saved = arr.dtype.type                         CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  arr.dtype = external_dtype                     CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  xs = [arr.dtype for _ in spans]                CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  v = arr[0:2].astype(arr.dtype, copy=True)      CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  arr.shape = (2, 2)                             CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  del arr.shape                                  CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  arr.shape()                                    CONCLUYENTE_TRUE     NO_CONCLUYENTE      
+  s = arr.shape                                  CONCLUYENTE_TRUE     CONCLUYENTE_TRUE    
+  st = arr.strides                               CONCLUYENTE_TRUE     CONCLUYENTE_TRUE    
+  nd = arr.ndim                                  CONCLUYENTE_TRUE     CONCLUYENTE_TRUE    
+  sz = arr.size                                  CONCLUYENTE_TRUE     CONCLUYENTE_TRUE    
+  nb = arr.nbytes                                CONCLUYENTE_TRUE     CONCLUYENTE_TRUE    
+  it = arr.itemsize                              CONCLUYENTE_TRUE     CONCLUYENTE_TRUE    
+==================================================================================================================

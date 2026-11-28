@@ -1,0 +1,74 @@
+==================================================================================================================================
+BANCO ADVERSARIAL INDEPENDIENTE — REVISION 9 (`_t_det10.py`): AMBITOS INTERNOS DEL DETECTOR F
+Propuesta evaluada : /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/13_revision_10/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+==================================================================================================================================
+ID    Cat         Descripcion                                                          Esperado           Obtenido           Resultado
+----------------------------------------------------------------------------------------------------------------------------------
+R01   genexp-iter Caso A: g = (arr for arr in arr) evalua iter exterior y retiene      NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R02   genexp-iter Control: g = (x for x in arr) evalua iter exterior y retiene         NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R03   lambda-def  Caso B: holder = lambda arr=arr: None retiene en __defaults__        NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R04   lambda-def  Lambda con kw_defaults exterior: holder = lambda *, arr=arr: None    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R05   lambda-def  Lambda cuyo default envuelve vista: holder = lambda x=arr[0:2]: x    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R06   def-default Caso C: def holder(arr=arr): return None retiene en __defaults__     NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R07   def-default def anidada con kw_defaults exterior: def holder(*, arr=arr): return NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R08   def-default async def anidada con default exterior: async def holder(arr=arr): . NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R09   def-default def posonly con default exterior: def holder(arr=arr, /): return Non NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R10   lambda-pos  CONTROL POSITIVO: lambda arr: arr[0] (parametro local, sin captura)  CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R11   lambda-pos  CONTROL POSITIVO: lambda arr, lo, hi: arr[lo:hi].sum() (sin captura) CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R12   lambda-pos  CONTROL POSITIVO: lambda *arr, **kw: len(arr) (vararg local)         CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R13   lambda-pos  CONTROL POSITIVO: lambda arr=None: arr (default literal inocuo)      CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R14   def-pos     CONTROL POSITIVO: def f_loc(arr): return arr[0] (parametro local)    CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R15   def-pos     CONTROL POSITIVO: def f_loc(arr): b = arr; return b (alias local int CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R16   def-pos     CONTROL POSITIVO: def f_loc(): arr = [1, 2]; return arr[0] (local pu CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R17   def-pos     CONTROL POSITIVO: def f_loc(arr): otra(arr); return arr (llamada sob CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R18   def-pos     CONTROL POSITIVO: async def f_loc(arr): return arr[0] (async local)  CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R19   def-pos     CONTROL POSITIVO: doble anidamiento def ext(arr): def int_(): return CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R20   comp-iter   ListComp con iter exterior homonimo: xs = [arr for arr in arr]       NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R21   comp-iter   SetComp con iter exterior homonimo: s = {arr for arr in arr}         NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R22   comp-iter   DictComp con iter exterior homonimo: d = {k: arr for k, arr in arr.i NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R23   comp-iter   DictComp directa: d = {i: arr for i, arr in enumerate(arr)}          NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R24   gen-anid    GeneratorExp 2 clausulas: (arr for x in v_regs for arr in arr) captu NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R25   gen-anid    ListComp 2 clausulas: [arr for x in v_regs for arr in arr] usa arr e NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R26   gen-anid    GeneratorExp 2 clausulas: (x for _ in v_regs for x in arr) captura d NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R27   gen-anid    Generador anidado: ((arr for arr in arr) for _ in v_regs) captura ar NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R28   gen-anid    ListComp dentro de GeneratorExp perezoso: ([arr.shape for _ in y] fo NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R29   gen-anid    CONTROL POSITIVO multiclausula: (y for arr in v_regs for y in arr) s CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R30   gen-anid    CONTROL POSITIVO generador anidado: ((arr for arr in y) for y in v_r CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R31   gen-anid    CONTROL POSITIVO ListComp multiclausula: [y for arr in v_regs for y  CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R32   comp-cap    ListComp captura objeto en elt: xs = [arr for _ in v_regs]           NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R33   comp-cap    ListComp captura vista en elt: xs = [arr[lo:hi] for lo, hi in spans] NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R34   comp-cap    DictComp captura objeto en value: d = {k: arr for k in v_regs}       NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R35   comp-cap    SetComp captura objeto en elt: s = {arr for _ in v_regs}             NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R36   comp-cap    ListComp captura tupla con arr: xs = [(arr, x) for x in v_regs]      NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R37   comp-cap    ListComp usa arr en filtro `if`: xs = [x for x in v_regs if arr]     NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R38   comp-cap    GeneratorExp perezoso captura `arr` incluso para `.shape`: g = (arr. NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R39   cierre-cap  Lambda captura `arr` externo: h = lambda: arr                        NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R40   cierre-cap  Lambda captura `arr` externo para metadato diferido: h = lambda: arr NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R41   cierre-cap  def anidada captura `arr` en asignacion local: def h(): x = arr      NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R42   cierre-cap  Generador anidado suspendido captura `arr`: def h(): x = arr; yield  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R43   comp-inmed  CONTROL POSITIVO: [arr.shape for _ in v_regs] lee metadato inmutable CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R44   comp-inmed  CONTROL POSITIVO: [len(arr) for _ in v_regs] llamada pura inmediata  CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R45   comp-inmed  CONTROL POSITIVO: [arr[lo:hi].sum() for lo, hi in spans] reduccion e CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R46   comp-inmed  CONTROL POSITIVO: [arr[lo:hi].copy() for lo, hi in spans] copia inde CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R47   comp-inmed  CONTROL POSITIVO: [arr[lo:hi].astype(np.float64, copy=True) for lo,  CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R48   comp-inmed  CONTROL POSITIVO patron motor: {pid: arr[lo:hi] for pid, arr in v_re CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R49   alias-b     Alias explicito sin liberar `b = arr` -> fuga demostrada (CONCLUYENT CONCLUYENTE_FALSE  CONCLUYENTE_FALSE  PASS
+R50   alias-b     CONTROL POSITIVO: `b = arr; b = None` libera ambos antes de `del mm` CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R51   alias-b     Alias `b = arr` retenido en `g = (b for b in b)` pese a `b = None`   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R52   alias-b     Alias `b = arr` retenido en `h = lambda b=b: None` pese a `b = None` NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R53   alias-b     Alias `b = arr` retenido en `def h(b=b): ...` pese a `b = None`      NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R54   alias-b     CONTROL POSITIVO: `b = arr; xs = [b.shape for _ in v_regs]; b = None CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+R55   cabeceras   Decorador evaluado en ambito exterior: @arr sobre def holder(arr)    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R56   cabeceras   Anotaciones de parametro y retorno evaluadas en ambito exterior: def NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R57   clase-int   Cuerpo de clase interna `class C: x = arr` (LOAD_CLASSDEREF retiene  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R58   clase-int   Base de clase en ambito exterior `class C(arr): pass`                NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R59   walrus      PEP 572 `:=` en comprehension re-liga `arr` en el ambito de `f`      NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R60   no-soport   Estructura `match arr: case x: pass` no soportada -> fallo cerrado   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R61   no-soport   Estructura Python 3.11 `try ... except*` con liberacion incierta ->  NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R62   homonima    def anidada homonima `def f(arr=arr)` no sobrescribe veredicto en _a NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R63   sintaxis    Sintaxis invalida `g = (arr for arr in )` en _analizar_cadena -> NO_ NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R64   sintaxis    PEP 572 ilegal `[0 for arr in v_regs if (arr := 1)]` -> NO_CONCLUYEN NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+R65   sintaxis    adjudicacion_hallazgo_f sobre fichero con SyntaxError -> NO_CONCLUYE NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+----------------------------------------------------------------------------------------------------------------------------------
+  TOTAL REVISION 9 (`_t_det10.py`): 65/65 PASS   |   negativos/adversariales (nunca C_TRUE): 44   |   positivos legitimos (C_TRUE): 21
+==================================================================================================================================

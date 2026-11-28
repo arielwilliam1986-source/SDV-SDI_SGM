@@ -1,0 +1,66 @@
+====================================================================================================================================
+BANCO ADVERSARIAL INDEPENDIENTE — REVISION 10 (`_t_det11.py`): LISTA BLANCA `_ATRIBUTOS_METADATO` Y `dtype`
+Propuesta evaluada     : /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/13_revision_10/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+_ATRIBUTOS_METADATO R10: ['itemsize', 'nbytes', 'ndim', 'shape', 'size', 'strides']
+`dtype` en lista blanca: False (esperado: False)
+NumPy en este entorno  : AUSENTE (find_spec=None) (NO se instalan dependencias; prueba AST separada de justificacion C-API 1.26.4)
+====================================================================================================================================
+ID    Cat        Descripcion                                                              Esperado           Obtenido           Resultado
+------------------------------------------------------------------------------------------------------------------------------------
+D01   min-r10    Lectura directa `saved = arr.dtype` -> NO_CONCLUYENTE                    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D02   min-r10    Cadena `saved = arr.dtype.metadata` -> NO_CONCLUYENTE                    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D03   min-r10    Cadena `saved = arr.dtype.fields` -> NO_CONCLUYENTE                      NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D04   min-r10    Asignacion a atributo `arr.dtype = external_dtype` -> NO_CONCLUYENTE     NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D05   min-r10    Comprension inmediata `[arr.dtype for _ in spans]` -> NO_CONCLUYENTE     NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D06   min-r10    Cadena `saved = arr.dtype.type` -> NO_CONCLUYENTE                        NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D07   cadena-dt  Cadena `saved = arr.dtype.names` -> NO_CONCLUYENTE                       NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D08   cadena-dt  Cadena `saved = arr.dtype.subdtype` -> NO_CONCLUYENTE                    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D09   cadena-dt  Cadena `saved = arr.dtype.base` -> NO_CONCLUYENTE                        NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D10   cadena-dt  Cadena `saved = arr.dtype.descr` -> NO_CONCLUYENTE                       NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D11   cadena-dt  Cadena `saved = arr.dtype.str` -> NO_CONCLUYENTE                         NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D12   cadena-dt  Cadena `saved = arr.dtype.char` -> NO_CONCLUYENTE                        NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D13   cadena-dt  Cadena `saved = arr.dtype.kind` -> NO_CONCLUYENTE                        NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D14   cadena-dt  Cadena `saved = arr.dtype.itemsize` (parte de arr.dtype) -> NO_CONCLUYEN NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D15   cadena-dt  Subindice sobre dtype `saved = arr.dtype[0]` -> NO_CONCLUYENTE           NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D16   cadena-dt  Metodo sobre dtype `saved = arr.dtype.newbyteorder("<")` -> NO_CONCLUYEN NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D17   cadena-dt  Comparacion `ok = (arr.dtype == external_dtype)` -> NO_CONCLUYENTE       NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D18   cadena-dt  Funcion pura aplicada a dtype `s = str(arr.dtype)` -> NO_CONCLUYENTE     NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D19   cadena-dt  Expresion suelta descartada `arr.dtype` -> NO_CONCLUYENTE                NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D20   alias-dt   Alias `b = arr; saved = b.dtype; b = None` -> NO_CONCLUYENTE             NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D21   alias-dt   Alias `b = arr; saved = b.dtype.metadata; b = None` -> NO_CONCLUYENTE    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D22   alias-dt   Alias `b = arr; b.dtype = external_dtype; b = None` -> NO_CONCLUYENTE    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D23   comp-dt    SetComp `{arr.dtype for _ in spans}` -> NO_CONCLUYENTE                   NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D24   comp-dt    DictComp `{i: arr.dtype for i in spans}` -> NO_CONCLUYENTE               NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D25   comp-dt    GeneratorExp `(arr.dtype for _ in spans)` -> NO_CONCLUYENTE              NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D26   cierre-dt  Lambda con default `fn = lambda d=arr.dtype: d` -> NO_CONCLUYENTE        NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D27   vista-dt   Atributo dtype sobre rebanada `saved = arr[0:2].dtype` -> NO_CONCLUYENTE NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D28   vista-dt   `astype(arr.dtype, copy=True)` propaga descriptor de `arr` -> NO_CONCLUY NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D29   adv-meta   Adversarial 1: `arr.dtype = np.dtype("f4", metadata={"ref": arr}); saved NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D30   adv-meta   Adversarial 2: memmap ya abierto con metadata autorreferente; `saved = a NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D31   adv-meta   Adversarial 3: `external_dtype` preconstruido con ref a `mm`; `arr.dtype NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D32   adv-meta   Adversarial 4: extraccion de proxy `meta = arr.dtype.metadata` que retie NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D33   adv-meta   Adversarial 5: extraccion de `flds = arr.dtype.fields` con sub-dtype/tit NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D34   attr-mut   Borrado `del arr.dtype` (`Attribute` con `ctx=Del`) -> NO_CONCLUYENTE    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D35   attr-mut   Invocacion `arr.dtype()` -> NO_CONCLUYENTE                               NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D36   attr-mut   Asignacion `arr.shape = (2, 2)` (`Attribute` con `ctx=Store`) -> NO_CONC NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D37   attr-mut   Asignacion `arr.strides = (8, 4)` (`Attribute` con `ctx=Store`) -> NO_CO NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D38   attr-mut   Borrado `del arr.shape` (`Attribute` con `ctx=Del`) -> NO_CONCLUYENTE    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D39   attr-mut   Asignacion aumentada `arr.ndim += 1` (`ctx=Store`) -> NO_CONCLUYENTE     NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D40   attr-mut   Invocacion invalida `arr.shape()` -> NO_CONCLUYENTE                      NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D41   meta-ret   GeneratorExp perezoso `(arr.strides for _ in spans)` captura `arr` -> NO NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D42   meta-ret   Lambda `fn = lambda: (arr.shape, arr.ndim, arr.nbytes)` captura `arr` -> NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D43   meta-ret   Tupla mixta `par = (arr.shape, arr)` conserva `arr` -> NO_CONCLUYENTE    NO_CONCLUYENTE     NO_CONCLUYENTE     PASS
+D44   pos-meta   CONTROL POSITIVO individual: `s = arr.shape` -> CONCLUYENTE_TRUE         CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D45   pos-meta   CONTROL POSITIVO individual: `st = arr.strides` -> CONCLUYENTE_TRUE      CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D46   pos-meta   CONTROL POSITIVO individual: `nd = arr.ndim` -> CONCLUYENTE_TRUE         CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D47   pos-meta   CONTROL POSITIVO individual: `sz = arr.size` -> CONCLUYENTE_TRUE         CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D48   pos-meta   CONTROL POSITIVO individual: `nb = arr.nbytes` -> CONCLUYENTE_TRUE       CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D49   pos-meta   CONTROL POSITIVO individual: `it = arr.itemsize` -> CONCLUYENTE_TRUE     CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D50   pos-meta   CONTROL POSITIVO combinado: los 6 metadatos escalares/tupla juntos -> CO CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D51   pos-meta   CONTROL POSITIVO: indexado y aritmetica sobre los 6 metadatos -> CONCLUY CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D52   pos-meta   CONTROL POSITIVO: ListComp inmediato `[(arr.shape, arr.nbytes) for _ in  CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D53   pos-meta   CONTROL POSITIVO: alias liberado `b = arr; m6 = (b.shape, b.strides, b.n CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+D54   pos-meta   CONTROL POSITIVO: `astype(np.float32, copy=True)` con dtype explicito in CONCLUYENTE_TRUE   CONCLUYENTE_TRUE   PASS
+------------------------------------------------------------------------------------------------------------------------------------
+  TOTAL REVISION 10 (`_t_det11.py`): 54/54 PASS   |   negativos/adversariales (nunca C_TRUE): 43   |   positivos legitimos (C_TRUE): 11
+====================================================================================================================================

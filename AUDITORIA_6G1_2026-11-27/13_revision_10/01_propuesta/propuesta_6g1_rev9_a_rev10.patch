@@ -1,0 +1,141 @@
+--- a/pruebas_auditoria_cierre_6g1.PROPUESTA.rev9.py
++++ b/pruebas_auditoria_cierre_6g1.PROPUESTA.rev10.py
+@@ -1216,12 +1216,13 @@
+ # ---------------------------------------------------------------------------
+ 
+ # Usos que NO entregan la referencia a nadie:
+-#   - lectura del objeto para un atributo:   arr.flush  /  arr.shape
+-#   - lectura del objeto para un subindice:  arr[lo:hi] /  arr[i]
+-#   - lecturas basicas: len(arr), arr.dtype, ...
++#   - lectura del objeto para un atributo seguro: arr.flush() / arr.shape
++#   - lectura del objeto para un subindice:       arr[lo:hi]  / arr[i]
++#   - lecturas escalares puras:                   len(arr), id(arr), ...
+ # El objeto sigue vivo, pero su referencia NO se ha copiado a otro sitio; el
+-# detector ya modela la liberacion con `arr = None`. Si el atributo se
+-# ESCRIBE, el padre es un Assign y cae fuera de esta lista (no inocuo).
++# detector ya modela la liberacion con `arr = None`. Si un atributo se ESCRIBE
++# o ELIMINA (`arr.attr = x`, `del arr.attr`), `padre` es un `ast.Attribute`
++# con `ctx` `Store`/`Del` y `_clasificar_contexto` lo rechaza explicitamente.
+ # Funciones que LEEN el objeto y no guardan su referencia. Lista cerrada y
+ # conservadora: solo las que no pueden almacenar el argumento.
+ # Revision 5: se RETIRAN getattr, vars, hasattr, dir, iter.
+@@ -1250,28 +1251,38 @@
+ # vive solo mientras dura la llamada.
+ _METODOS_SEGUROS = frozenset({'flush', 'close'})
+ 
+-# ATRIBUTOS de solo lectura que devuelven metadatos INMUTABLES, sin ninguna
+-# referencia al buffer del memmap. Justificacion INDIVIDUAL:
+-#
+-#   shape    -> tupla de enteros Python. Inmutable. Sin ref al array.
+-#   strides  -> tupla de enteros Python. Inmutable. Sin ref al array.
+-#   ndim     -> entero Python.
+-#   size     -> entero Python.
+-#   nbytes   -> entero Python.
+-#   itemsize -> entero Python.
+-#   dtype    -> numpy.dtype: objeto INMUTABLE que describe el tipo; NO guarda
+-#               referencia al array del que se obtuvo.
+-#
+-# NINGUNO puede compartir almacenamiento con el memmap: son valores nuevos
+-# (o singletons de tipo), no vistas. Por eso se admiten COMO VALOR, cosa que
+-# la revision 5 no permitia.
++# ATRIBUTOS de solo lectura que devuelven exclusivamente enteros o tuplas de
++# enteros Python nuevos, sin ninguna referencia al memmap ni diccionario de
++# metadatos adjunto (`numpy/core/src/multiarray/getset.c`, v1.26.4):
++#
++#   shape    -> PyArray_IntTupleFromIntp: tupla nueva de int Python.
++#   strides  -> PyArray_IntTupleFromIntp: tupla nueva de int Python.
++#   ndim     -> PyLong_FromLong:          int Python nuevo.
++#   size     -> PyArray_PyIntFromIntp:    int Python nuevo.
++#   nbytes   -> PyArray_PyIntFromIntp:    int Python nuevo.
++#   itemsize -> PyLong_FromLong:          int Python nuevo.
++#
++# NINGUNO puede conservar referencias a objetos Python arbitrarios ni compartir
++# almacenamiento con el memmap: son escalares `int` o `tuple[int, ...]` recien
++# construidos. Solo se admiten en contexto de lectura (`ast.Load`) y nunca como
++# destino de asignacion/borrado ni como invocacion `arr.attr()`.
+ #
+ # NO se incluyen a proposito, y por eso siguen siendo NO_CONCLUYENTE:
++#   dtype (RETIRADO en Revision 10)   -> `array_descr_get` devuelve el
++#       `PyArray_Descr` adjunto al array (`ndarraytypes.h:625`), el cual admite
++#       `metadata` (`dict`/`mappingproxy`, `descriptor.c:2239-2245, 2479-2535`)
++#       y `fields` (`descriptor.c:2230-2236`) capaces de retener referencias
++#       fuertes `PyObject*` arbitrarias (incluido el propio memmap o vistas
++#       suyas); ademas `arr.dtype = ...` muta el descriptor in situ
++#       (`array_descr_set`, `getset.c:451-515`). Todo uso de `<alias>.dtype`
++#       (lectura directa, cadenas `.dtype.metadata`/`.fields`/`.type`/...,
++#       comprensiones o asignacion a `.dtype`) es NO_CONCLUYENTE.
+ #   data, base, __array_interface__   -> devuelven el BUFFER o su descriptor.
+-#   T, real, imag, flat               -> devuelven VISTAS del array.
++#   T, real, imag, flat, ctypes       -> devuelven VISTAS o wrappers con ref.
++#   flags                             -> `PyArrayFlagsObject` retiene `arr`.
+ #   resize, setflags, ...             -> no son metadatos.
+ _ATRIBUTOS_METADATO = frozenset({'shape', 'strides', 'ndim', 'size', 'nbytes',
+-                                 'itemsize', 'dtype'})
++                                 'itemsize'})
+ 
+ # ---------------------------------------------------------------------------
+ # REDUCCIONES: metodos que devuelven un ESCALAR NUEVO.
+@@ -1722,34 +1733,48 @@
+ 
+     # --- Attribute: el valor NO es inocuo por ser un Attribute ---
+     if isinstance(padre, ast.Attribute) and campo == 'value':
+-        # a) arr.metodo() con metodo seguro: el metodo ligado solo vive durante
+-        #    la llamada y no se guarda.
++        # a0) Revision 10: escritura o borrado de atributo sobre el alias
++        #     (`arr.dtype = external_dtype`, `arr.shape = ...`, `del arr.dtype`).
++        #     En el AST de Python, `Name('arr')` lleva `ctx=Load()` y es el
++        #     `ast.Attribute` padre quien lleva `ctx=Store()` o `ctx=Del()`.
++        #     Nunca es una lectura inocua de metadato.
++        if not isinstance(padre.ctx, ast.Load):
++            return ('escritura_atributo', ast.unparse(padre)[:44])
++        # a) arr.metodo(): el metodo ligado solo es inocuo si pertenece a
++        #    `_METODOS_SEGUROS` (`flush`, `close`) y carece de `*args/**kwargs`.
++        #    Cualquier otra invocacion `arr.attr(...)` (incluida `arr.shape()` o
++        #    `arr.dtype()`) se rechaza de inmediato.
+         #
+         #    Revision 7: aqui entra `arr.flush()` porque el Name es el `value`
+         #    del Attribute y el Attribute es el `func` del Call. (La otra rama,
+         #    la de `padre` Call, NO se ejecuta para este caso: el padre del Name
+         #    es el Attribute, no el Call.) Por eso el control de expansion tiene
+         #    que estar TAMBIEN aqui, no solo alli.
+-        if isinstance(abuelo, ast.Call) and campo_abuelo == 'func' \
+-                and padre.attr in _METODOS_SEGUROS:
+-            if _tiene_expansion(abuelo):
+-                return ('metodo_no_seguro',
+-                        '%s() con *args/**kwargs' % ast.unparse(padre)[:30])
+-            return (None, None)
++        if isinstance(abuelo, ast.Call) and campo_abuelo == 'func':
++            if padre.attr in _METODOS_SEGUROS:
++                if _tiene_expansion(abuelo):
++                    return ('metodo_no_seguro',
++                            '%s() con *args/**kwargs' % ast.unparse(padre)[:30])
++                return (None, None)
++            return ('metodo_no_seguro', '%s()' % ast.unparse(padre)[:40])
+         # b) ELIMINADO EN LA REVISION 6. Aqui estaba el caso "vista consumida
+         #    en el acto: arr[a:b].sum()", que era CODIGO MUERTO: para llegar
+         #    aqui el Name tendria que ser el `value` del Attribute, y en
+         #    `arr[a:b].sum()` el Name es el `value` del Subscript. El caso se
+         #    resuelve ahora en la rama del Subscript, que es donde se ve el Name.
+-        # c) metadatos inmutables SIN referencia al buffer: se admiten como
+-        #    valor porque devuelven enteros, tuplas de enteros o un dtype.
+-        #    No pueden compartir almacenamiento con el memmap.
++        # c) metadatos escalares/tupla de enteros SIN referencia al memmap
++        #    (`shape`, `strides`, `ndim`, `size`, `nbytes`, `itemsize`; Revision
++        #    10 retira `dtype` porque `PyArray_Descr.metadata`/`fields` puede
++        #    retener referencias arbitrarias).
+         if padre.attr in _ATRIBUTOS_METADATO:
+             return (None, None)
+-        # d) cualquier otro atributo: NO es inocuo por ser Attribute. arr.data
+-        #    devuelve el buffer; arr.flush devuelve el metodo ligado, que
+-        #    retiene el objeto; arr.base, arr.__array_interface__, arr.T,
+-        #    arr.real, arr.flat devuelven vistas o descriptores del buffer.
++        # d) cualquier otro atributo: NO es inocuo por ser Attribute. `arr.dtype`
++        #    (y toda cadena `arr.dtype.metadata`, `arr.dtype.fields`,
++        #    `arr.dtype.type`, ...) puede portar `metadata`/`fields` con
++        #    referencias Python; `arr.data` devuelve el buffer; `arr.flush` sin
++        #    llamar devuelve el metodo ligado, que retiene el objeto; `arr.base`,
++        #    `arr.__array_interface__`, `arr.T`, `arr.real`, `arr.flat` devuelven
++        #    vistas o descriptores del buffer.
+         return ('atributo_valor', ast.unparse(padre)[:44])
+ 
+     # --- lecturas modeladas: no retienen ---
