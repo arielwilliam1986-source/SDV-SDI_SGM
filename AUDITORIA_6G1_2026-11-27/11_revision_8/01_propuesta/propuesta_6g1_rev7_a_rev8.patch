@@ -1,0 +1,222 @@
+--- a/pruebas_auditoria_cierre_6g1.PROPUESTA.py
++++ b/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+@@ -1103,83 +1103,135 @@
+ )
+ 
+ # ---------------------------------------------------------------------------
+-# ANALISIS DE ARGUMENTOS: astype
++# ANALISIS DE ARGUMENTOS: astype (corregido en Revision 8)
+ #
+-# El encargo exige que un metodo solo se readmita "cuando el detector analice
+-# los argumentos y demuestre que el resultado es independiente". astype es el
+-# caso concreto donde esto se puede intentar:
+-#
+-#   astype(float)                  -> copy=True por defecto -> COPIA. Se admite.
+-#   astype(float, copy=True)       -> COPIA explicita. Se admite.
+-#   astype(float, copy=copy_q)     -> `copy` es un valor de EJECUCION. NO se
+-#                                     admite: no se puede demostrar.
+-#   astype(arr.dtype, copy=False)  -> puede devolver EL MISMO array. NO se admite.
+-#   astype(copy=False)             -> idem. NO se admite.
+-#   astype(dtype=x, copy=True)     -> copia; el dtype por keyword no molesta.
+-#
+-# La condicion para admitir es EXACTAMENTE: no aparece `copy` con un valor que
+-# no sea el literal True. Es decir, se exige copy=True de forma explicita O la
+-# ausencia total de `copy` (que usa el default True).
+-#
+-# NO se hace distincion por el dtype: da igual el dtype, si copy es True el
+-# resultado es un array nuevo con su propio buffer.
++# Firma real en NumPy 1.26.4 (`numpy/core/src/multiarray/methods.c`,
++# `array_astype`, `npy_parse_arguments`, lineas 853-877; y documentacion
++# oficial 1.26 de `numpy.ndarray.astype`):
++#
++#   astype(dtype, order='K', casting='unsafe', subok=True, copy=True)
++#
++# Los cinco parametros admiten paso posicional o por keyword (`METH_FASTCALL |
++# METH_KEYWORDS`, sin `$` keyword-only en `npy_parse_arguments`):
++#   indice AST 0 (1o, obligatorio): dtype
++#   indice AST 1 (2o, opcional)   : order    ({'C','F','A','K'} o None)
++#   indice AST 2 (3o, opcional)   : casting  ({'no','equiv','safe','same_kind','unsafe'})
++#   indice AST 3 (4o, opcional)   : subok    (bool)
++#   indice AST 4 (5o, opcional)   : copy     (bool)
++#
++# Correccion respecto a la Revision 7 (hallazgo de Cris):
++#   - En la Revision 7 se interpreto erroneamente el 3er argumento posicional
++#     (indice AST 2, que en realidad es `casting`) como si fuese `copy`, y se
++#     limitaban los posicionales a <=3. Eso hacia que `astype(x, "C", True)`
++#     (caso P19 de `_t_det8.py`) se aceptase falsamente como `copy=True` y que
++#     la llamada posicional valida de 5 argumentos `astype(x, "C", "unsafe",
++#     True, True)` se rechazase.
++#   - Tambien se corrigen los comentarios y el docstring heredados de la
++#     Revision 6 que aun afirmaban que `astype(float)` sin `copy` explicito se
++#     admitia por default, asi como la cita cruzada entre M18 (`_t_det7.py`,
++#     `astype(x, order='C', casting='unsafe')` sin `copy`) y M19 (`_t_det8.py`,
++#     `astype(np.float32)` sin `copy`). Desde la Revision 7 NO se admite el
++#     default documental `copy=True`: `copy=True` debe constar explicitamente.
++#   - Con `copy=True` demostrado y `dtype` presente, `PyArray_NewLikeArray`
++#     reserva un buffer nuevo (`.base is None`), e incluso sobre `np.memmap`
++#     con `subok=True` `memmap.__array_finalize__` (`numpy/core/memmap.py`
++#     L289-300) comprueba `np.may_share_memory(self, obj)` (falso) y deja
++#     `self._mmap = None`, sin retener el descriptor ni el mapeo.
++#
++# Ejemplos bajo el criterio vigente (Revision 8):
++#   astype(float)                             -> NO_CONCLUYENTE (sin copy=True explicito; M19 en _t_det8)
++#   astype(float, order="C", casting="unsafe")-> NO_CONCLUYENTE (sin copy=True explicito; M18 en _t_det7)
++#   astype(float, "C", True)                  -> NO_CONCLUYENTE (pos 2 es casting, no copy; corrige P19 de _t_det8)
++#   astype(float, copy=True)                  -> CONCLUYENTE_TRUE
++#   astype(float, "C", "unsafe", True, True)  -> CONCLUYENTE_TRUE (pos 4 = copy=True, firma valida)
++#   astype(float, "C", "unsafe", True, False) -> NO_CONCLUYENTE (pos 4 = copy=False)
++#   astype(float, copy=copy_q)                -> NO_CONCLUYENTE (valor dinamico)
++#   astype(arr.dtype, copy=False)             -> NO_CONCLUYENTE
++#   astype(copy=True)                         -> NO_CONCLUYENTE (falta dtype obligatorio)
++#   astype(float, dtype=int, copy=True)       -> NO_CONCLUYENTE (dtype duplicado pos+kw)
+ # ---------------------------------------------------------------------------
++_ASTYPE_PARAMS = ('dtype', 'order', 'casting', 'subok', 'copy')
++_ASTYPE_ORDERS = frozenset({'C', 'F', 'A', 'K', 'c', 'f', 'a', 'k'})
++_ASTYPE_CASTINGS = frozenset({'no', 'equiv', 'safe', 'same_kind', 'unsafe'})
++
++
+ def _copy_literal_true(nodo):
+     """True si `nodo` es el literal booleano True (y nada mas)."""
+     return isinstance(nodo, ast.Constant) and nodo.value is True
+ 
+ 
+ def _astype_es_copia(llamada):
+-    """Decide si arr[...].astype(...) devuelve un array INDEPENDIENTE.
++    """Decide si `arr[...].astype(...)` devuelve un array INDEPENDIENTE.
+ 
+-    Solo devuelve True cuando se puede DEMOSTRAR estaticamente que copy=True,
+-    o bien cuando `copy` no se pasa y se aplica el default documentado (True).
+-    Cualquier `copy=` con otro valor, o un valor no literal, devuelve False.
++    Exige simultaneamente:
++      1. Llamada sin `*args` ni `**kwargs` y con a lo sumo 5 posicionales
++         (`dtype, order, casting, subok, copy` en NumPy 1.26.4).
++      2. Enlace de argumentos valido: ningun keyword fuera de la firma y
++         ningun parametro ligado dos veces (ni colision posicional+keyword ni
++         keyword repetido).
++      3. `dtype` obligatorio presente (indice posicional 0 o `dtype=...`).
++      4. `copy` presente de forma explicita (indice posicional 4 o `copy=...`)
++         y cuyo valor AST sea el literal booleano `True`. NO se acepta el
++         default implicito por documentacion, ni `copy=False`, ni variables.
++      5. Ausencia de literales incompatibles con el dominio documentado de
++         `dtype`, `order`, `casting` y `subok` (en particular, `casting=True`
++         jamás se acepta ni como `casting` valido ni como `copy=True`).
+     """
+     if not isinstance(llamada, ast.Call):
+         return False
+-    # Revision 7: *args / **kwargs ocultan la posicion real de `copy` y pueden
+-    # esconder un `out`. No se puede demostrar nada: se rechaza.
+     if _tiene_expansion(llamada):
+         return False
+-    # Revision 7: se exige que `copy=True` este DEMOSTRADO, no que se pueda
+-    # suponer por el default. Motivo: si se pasa `order=` o `casting=`, el
+-    # resultado puede ser el mismo objeto en segun que combinaciones, y el
+-    # default solo se conoce por documentacion, no por analisis. Con `copy=True`
+-    # explicito no hay duda; sin el, se prefiere NO_CONCLUYENTE.
+-    # (La revision 6 admitia `astype(x, order='K')` apoyandose en el default;
+-    # es el caso M18 del banco de la revision 7.)
+-    copy_demostrado = False
+-    # posicional 2 = copy (0: dtype, 1: order)
+-    if len(llamada.args) >= 3:
+-        if not _copy_literal_true(llamada.args[2]):
+-            return False
+-        copy_demostrado = True
++    if len(llamada.args) > len(_ASTYPE_PARAMS):
++        return False
++
++    ligados = {}
++    for idx, valor in enumerate(llamada.args):
++        ligados[_ASTYPE_PARAMS[idx]] = valor
++
+     for kw in llamada.keywords:
+-        if kw.arg is None:            # **kwargs: no se puede demostrar
++        if kw.arg is None or kw.arg not in _ASTYPE_PARAMS:
+             return False
+-        if kw.arg == 'copy':
+-            if not _copy_literal_true(kw.value):
+-                return False
+-            # `copy=True` demostrado: este keyword queda RESUELTO. Hay que
+-            # seguir con los demas, no evaluarlo contra la lista de abajo.
+-            # (La revision 6 no hacia `continue` y por eso `copy` caia en la
+-            # comprobacion de kwargs permitidos, que lo rechazaba. Consecuencia:
+-            # `astype(x, copy=True)` NUNCA se admitia. Corregido aqui.)
+-            copy_demostrado = True
+-            continue
+-        # NOTA: `ndarray.astype` NO tiene `out`.
+-        # dtype (1er parametro, admite keyword), order, subok y casting NO
+-        # cambian la IDENTIDAD: con copy=True el array devuelto es nuevo sea
+-        # cual sea su tipo o su layout.
+-        if kw.arg not in ('dtype', 'order', 'subok', 'casting'):
++        if kw.arg in ligados:
+             return False
+-    # Un numero de posicionales inesperado (>3) tampoco se admite.
+-    if len(llamada.args) > 3:
++        ligados[kw.arg] = kw.value
++
++    if 'dtype' not in ligados:
++        return False
++    if 'copy' not in ligados or not _copy_literal_true(ligados['copy']):
++        return False
++
++    dt = ligados['dtype']
++    if isinstance(dt, (ast.Set, ast.Lambda)):
+         return False
+-    # Revision 7: sin `copy=True` DEMOSTRADO no se admite, aunque no haya
+-    # kwargs. El default True es documentacion, no analisis.
+-    return copy_demostrado
++    if isinstance(dt, ast.Constant) and isinstance(dt.value, (bool, int, float, complex)):
++        return False
++
++    if 'order' in ligados:
++        ord_n = ligados['order']
++        if isinstance(ord_n, (ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Lambda)):
++            return False
++        if isinstance(ord_n, ast.Constant):
++            if not (ord_n.value is None
++                    or (isinstance(ord_n.value, str) and ord_n.value in _ASTYPE_ORDERS)):
++                return False
++
++    if 'casting' in ligados:
++        cast_n = ligados['casting']
++        if isinstance(cast_n, (ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Lambda)):
++            return False
++        if isinstance(cast_n, ast.Constant):
++            if not (isinstance(cast_n.value, str) and cast_n.value in _ASTYPE_CASTINGS):
++                return False
++
++    if 'subok' in ligados:
++        sub_n = ligados['subok']
++        if isinstance(sub_n, (ast.List, ast.Tuple, ast.Set, ast.Dict, ast.Lambda)):
++            return False
++        if isinstance(sub_n, ast.Constant):
++            if not isinstance(sub_n.value, bool):
++                return False
++
++    return True
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -1218,17 +1270,13 @@
+ # saber si entre ellos va `out`, ni en que posicion. Se rechaza la llamada.
+ # ---------------------------------------------------------------------------
+ 
+-# Posicion del parametro `out` en la firma documentada de cada metodo de
+-# reduccion de ndarray. Se usa para RECHAZAR el argumento posicional que
+-# corresponde a `out`; no para admitir nada.
+-#   sum/mean/std/var/prod/min/max : (axis, dtype, out, keepdims, ...)
+-#   argmin/argmax                 : (axis, out, ...)   -> out en 2a posicion
+-#   any/all                       : (axis, out, keepdims, ...) -> out en 2a
+-#
+-# OJO: `min`/`max` de ndarray tienen (axis, out, keepdims, initial, where), NO
+-# (axis, dtype, out). Su `out` va en la 2a posicion, igual que argmin/argmax.
+-# Tenerlo mal aqui solo afectaria a la posicion que se RECHAZA, y como se
+-# rechaza por presencia de posicionales de mas, un error aqui no admite nada.
++# Posicion (indice base 0) del parametro `out` en la firma documentada de cada
++# metodo de reduccion de ndarray. Se usa para RECHAZAR el argumento posicional
++# que corresponde a `out`; no para admitir nada:
++#   sum/mean/std/var/prod : (axis, dtype, out, keepdims, ...) -> out en 3a pos (indice 2)
++#   min/max               : (axis, out, keepdims, initial, where) -> out en 2a pos (indice 1)
++#   argmin/argmax         : (axis, out, *, keepdims)              -> out en 2a pos (indice 1)
++#   any/all               : (axis, out, keepdims, *, where)       -> out en 2a pos (indice 1)
+ _POSICION_OUT = {
+     'sum': 2, 'mean': 2, 'std': 2, 'var': 2, 'prod': 2,
+     'min': 1, 'max': 1, 'argmin': 1, 'argmax': 1, 'any': 1, 'all': 1,

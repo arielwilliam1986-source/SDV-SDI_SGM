@@ -1,0 +1,58 @@
+==================================================================================================
+TABLA DE JUSTIFICACION TECNICA — REVISION 8 (REFERENCIA PRIMARIA: NumPy 1.26.4)
+Python del entorno de verificacion estatica: 3.11.2 (Linux-6.1.158+-x86_64-with-glibc2.36)
+==================================================================================================
+
+1. METODOS SIN `out` QUE PRODUCEN COPIA / OBJETO PYTHON INDEPENDIENTE:
+--------------------------------------------------------------------------------------------------
+  * copy     : a.copy(order='C')
+      Independencia : Sin `out`. `PyArray_NewCopy` reserva siempre un buffer propio (`.base is None`); sobre `np.memmap`, `memmap.__array_finalize__` ve `may_share_memory == False` y fija `_mmap = None`.
+      Condicion AST : Sin *args/**kwargs; a lo sumo 1 argumento (`order`, posicional o keyword).
+  * tobytes  : a.tobytes(order='C')
+      Independencia : Sin `out`. Construye un objeto `bytes` inmutable de Python copiando el contenido.
+      Condicion AST : Sin *args/**kwargs; a lo sumo 1 argumento (`order`, posicional o keyword).
+  * tolist   : a.tolist()
+      Independencia : Sin argumentos ni `out`. Construye recursivamente listas y escalares nativos de Python.
+      Condicion AST : 0 argumentos, 0 keywords, sin *args/**kwargs.
+  * item     : a.item(*args)
+      Independencia : Sin `out`. Extrae un escalar Python (`PyArray_Scalar` -> `.item()`).
+      Condicion AST : 0 keywords, sin *args/**kwargs; 0, 1 o N indices enteros.
+  * astype   : a.astype(dtype, order='K', casting='unsafe', subok=True, copy=True)
+      Independencia : Sin `out`. En `methods.c` (`array_astype`, L853-935, `METH_FASTCALL | METH_KEYWORDS`), `npy_parse_arguments` enlaza 5 parametros posicionales-o-keyword: 0=`dtype` (obligatorio), 1=`order`, 2=`casting`, 3=`subok`, 4=`copy`. Cuando `copy=True` (`NPY_COPY_ALWAYS`), nunca toma el atajo `Py_INCREF(self)` y reserva siempre memoria nueva (`.base is None`); incluso con `subok=True` sobre `np.memmap`, `memmap.__array_finalize__` (`numpy/core/memmap.py` L289-300) comprueba `np.may_share_memory(self, obj)` (False) y asigna `self._mmap = None`.
+      Condicion AST : R8: sin *args/**kwargs; <=5 posicionales; sin keywords fuera de `(dtype, order, casting, subok, copy)`; sin argumentos duplicados (pos+kw o kw repetido); `dtype` obligatorio presente; `copy` presente en pos 4 o `copy=` con literal AST `True` (NO se acepta el default implicito); rechazo de literales incompatibles (p. ej. `casting=True` en pos 2 o kw).
+
+2. METODOS DE REDUCCION CON PARAMETRO `out` (CRITERIO CONSERVADOR R7 INTACTO EN R8):
+--------------------------------------------------------------------------------------------------
+  Regla: se admiten UNICAMENTE cuando NO hay `*args`/`**kwargs`, NO aparece `out=`
+  por keyword (ni siquiera `out=None`) y `len(args) <= indice_out`. Cualquier presencia
+  posicional o por keyword de `out` degrada a NO_CONCLUYENTE.
+
+  * sum      (out en pos 2, 3a pos) : a.sum(axis=None, dtype=None, out=None, keepdims=False, initial=0, where=True)
+  * mean     (out en pos 2, 3a pos) : a.mean(axis=None, dtype=None, out=None, keepdims=False, *, where=True)
+  * std      (out en pos 2, 3a pos) : a.std(axis=None, dtype=None, out=None, ddof=0, keepdims=False, *, where=True)
+  * var      (out en pos 2, 3a pos) : a.var(axis=None, dtype=None, out=None, ddof=0, keepdims=False, *, where=True)
+  * prod     (out en pos 2, 3a pos) : a.prod(axis=None, dtype=None, out=None, keepdims=False, initial=1, where=True)
+  * min      (out en pos 1, 2a pos) : a.min(axis=None, out=None, keepdims=False, initial=<no value>, where=True)
+  * max      (out en pos 1, 2a pos) : a.max(axis=None, out=None, keepdims=False, initial=<no value>, where=True)
+  * argmin   (out en pos 1, 2a pos) : a.argmin(axis=None, out=None, *, keepdims=False)
+  * argmax   (out en pos 1, 2a pos) : a.argmax(axis=None, out=None, *, keepdims=False)
+  * any      (out en pos 1, 2a pos) : a.any(axis=None, out=None, keepdims=False, *, where=True)
+  * all      (out en pos 1, 2a pos) : a.all(axis=None, out=None, keepdims=False, *, where=True)
+
+3. METODOS DE EFECTO LATERAL PURO SOBRE EL ALIAS DIRECTO (`_METODOS_SEGUROS`):
+--------------------------------------------------------------------------------------------------
+  * flush    : `memmap.flush()` sincroniza paginas al disco y devuelve `None`.
+               Solo se clasifica como INOCUO si es llamada directa sin `*args`/`**kwargs`
+               y su valor de retorno (`None`) no retiene ninguna vista.
+
+4. ATRIBUTOS DE METADATO PURO (`_ATRIBUTOS_METADATO`, SIN `.base` NI `.__array_interface__`):
+--------------------------------------------------------------------------------------------------
+  * shape, ndim, size, itemsize, nbytes -> int o tupla de int de Python (sin referencia al buffer).
+  * dtype -> `numpy.dtype` descriptor inmutable del tipo elemental (no referencia al ndarray/memmap).
+  * Excluidos expresamente: `.base`, `.data`, `.ctypes`, `.__array_interface__`, `.T`, `.flat`, `.real`, `.imag`.
+
+5. METODOS RETIRADOS DE LA LISTA BLANCA DESDE R6 (`_METODOS_VISTA_RETIRADOS` -> NO_CONCLUYENTE):
+--------------------------------------------------------------------------------------------------
+  * reshape, ravel, squeeze, transpose, swapaxes, view, flatten -> devuelven vistas (o dependen
+    del tipo real del receptor en ejecucion, p. ej. `matrix` o subclases) y retienen `.base`.
+==================================================================================================

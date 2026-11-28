@@ -1,0 +1,65 @@
+============================================================================================
+BANCO DE INTEGRIDAD — REVISION 8: una sola fuente vigente para el detector
+============================================================================================
+
+1. Copias encontradas con el nombre pruebas_auditoria_cierre_6g1.PROPUESTA.py:
+     7b1165e834bea12e  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     dda62c245a275a63  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/05_revision_2/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     9b93108b3538b946  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/06_revision_3/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     5bface0496429baf  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/07_revision_4/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     8bfedb10419e0fe5  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/08_revision_5/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     1778806f5fd296bc  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/09_revision_6/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     aa320059a08bca1d  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/10_revision_7/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     68eda18b13462c57  /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     68eda18b13462c57  /tmp/prop6g1/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+
+2. Hashes distintos (R1..R7 historicos inmutables + R8 vigente): 8
+     1778806f5fd296bc  -> 1 copia(s)
+          /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/09_revision_6/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     5bface0496429baf  -> 1 copia(s)
+          /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/07_revision_4/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     68eda18b13462c57  -> 2 copia(s)
+          /tmp/prop6g1/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+          /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     7b1165e834bea12e  -> 1 copia(s)
+          /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     8bfedb10419e0fe5  -> 1 copia(s)
+          /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/08_revision_5/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     9b93108b3538b946  -> 1 copia(s)
+          /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/06_revision_3/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     aa320059a08bca1d  -> 1 copia(s)
+          /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/10_revision_7/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     dda62c245a275a63  -> 1 copia(s)
+          /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/05_revision_2/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+
+3. Sincronia espejo temporal `/tmp/prop6g1` vs `11_revision_8/01_propuesta`:
+     11_revision_8 : 68eda18b13462c5739a5e6c014566badeb6922b090cb32b16cd616bc5c416cbc
+     /tmp/prop6g1  : 68eda18b13462c5739a5e6c014566badeb6922b090cb32b16cd616bc5c416cbc
+     coincidencia  : OK (IDENTICOS)
+
+4. Propuesta R8 cargada: /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+   sha256 completo     : 68eda18b13462c5739a5e6c014566badeb6922b090cb32b16cd616bc5c416cbc
+   esperado 68eda18b13462c5739a5e6c014566badeb6922b090cb32b16cd616bc5c416cbc -> OK
+
+5. Origen real de las funciones del detector (__code__.co_filename):
+     _astype_es_copia         OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _copy_literal_true       OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _tiene_expansion         OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _analizar_args_out       OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _formas_conservadoras    OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _clasificar_contexto     OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _caminos                 OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _juzgar                  OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _veredicto               OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _analizar_funcion        OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _analizar_cadena         OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _flat                    OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _reasignaciones_previas  OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _alias_de                OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+     _pasa_a_funcion          OK   /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+
+6. Modulos del detector en sys.modules:
+
+============================================================================================
+FIN DEL BANCO DE INTEGRIDAD — OK
+============================================================================================

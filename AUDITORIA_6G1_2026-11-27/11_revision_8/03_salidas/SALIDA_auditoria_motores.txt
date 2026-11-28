@@ -1,0 +1,134 @@
+====================================================================================================
+AUDITORIA ESTATICA DE LOS TRES MOTORES — REVISION 8 (SOLO AST, SIN EJECUCION)
+Detector comun cargado : /home/user/SDV-SDI_SGM/AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py
+SHA256 detector R8     : 68eda18b13462c5739a5e6c014566badeb6922b090cb32b16cd616bc5c416cbc
+Commit base R7         : 294780185617469304df2bee79ee34659638f630
+Commit PR #4 ref       : fcc27923fd41d5fd708543306a0d54ad685bc1b8
+====================================================================================================
+
+====================================================================================================
+MOTOR: Hardened
+  Fichero                     : ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py (2312 lineas)
+  SHA256 fuente               : a4c157e7607f52a229cb35506ca9c5a57b86d30a6da179fec59ad7df445c416a
+  Intacto (R7 == PR#4 == WT)  : SI
+----------------------------------------------------------------------------------------------------
+  1. Funcion analizada        : `run_experiment` (lineas 1494-2057)
+     funciones_aplicables mod : 1 | con `del mm`: ['run_experiment'] | con secuencia completa: ['run_experiment']
+  2. Numero de aperturas      : 6 en `run_experiment` (total en el modulo: 8)
+     caminos analizados       : 1 | lineas `del mm`: [1882]
+  3. Referencias al alias `arr` (7 apariciones en `run_experiment`):
+       linea  col  ctx    ambito     veredicto                  sentencia fuente
+       -----  ---  -----  ---------  -------------------------  ------------------------------------------
+       L1861  33   Load   SOMBREADO  ignorado (SOMBREADO)       v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L1861  53   Store  n/a        modelado (Store/Del)       v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L1862  33   Load   SOMBREADO  ignorado (SOMBREADO)       i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L1862  53   Store  n/a        modelado (Store/Del)       i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L1880  16   Store  n/a        modelado (Store/Del)       for arr in mm.values(): arr.flush()
+       L1880  36   Load   propio     INOCUO                     for arr in mm.values(): arr.flush()
+       L1881  12   Store  n/a        modelado (Store/Del)       arr = None   # [6G.1-R/AI-F] suelta la última referencia al memmap retenida por la variable de bucle
+  4. Tratamiento de `flush()`:
+       L1880 -> INOCUO en `for arr in mm.values(): arr.flush()`: llamada directa sin `*args` ni `**kwargs`; sincroniza a disco y devuelve `None` sin crear vista ni retener el memmap.
+  5. Resultado de `astype` y demas metodos admitidos sobre `arr` / `arr[...]`:
+       NINGUNO: en `run_experiment` no existe ninguna llamada a `astype` ni a otros metodos admitidos (`copy`, `tobytes`, `tolist`, `item`, `sum`, `mean`, `std`, `var`, `prod`, `min`, `max`, `argmin`, `argmax`, `any`, `all`) sobre el alias `arr` en su ambito propio (la aparicion `arr[lo:hi]` ocurre en variable SOMBREADA de DictComp sobre `regs.items()`, no sobre `mm`).
+  6. Estado global estatico del motor:
+       _analizar_funcion(`run_experiment`) : CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+       _analizar_cadena        : CONCLUYENTE_TRUE (todas las funciones con `del mm` cumplen)
+  7. Limitaciones que impiden una conclusion dinamica sobre el hallazgo F:
+       - L1 (alcance intraprocedural): solo analiza el AST de cada funcion por separado;
+         no ejecuta codigo ni sigue llamadas entre funciones o modulos.
+       - L2 (ausencia de tipos en ejecucion): supone que el receptor cumple la semantica
+         de `numpy.memmap`/`ndarray` de NumPy 1.26.4; no inspecciona subclases ni C-extensions.
+       - L3 (recursos del SO no observados): no lee `/proc/<pid>/maps`, `/proc/<pid>/fd`,
+         `gc.get_referrers` ni `ABORT_6G1.json` bajo fallos reales inyectados (A1..E1).
+       - L4 (validacion dinamica pendiente): `validacion_dinamica` permanece en `PENDIENTE`;
+         este resultado estatico NO cierra dinamicamente el hallazgo F.
+
+====================================================================================================
+MOTOR: EVO
+  Fichero                     : ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/MOTOR_SEP_SDV-SDI_EVO.py (2440 lineas)
+  SHA256 fuente               : 25ababfa4a177e46ce93460d937045795f8f2b0c75241d9b7ba71a8889f0e1e1
+  Intacto (R7 == PR#4 == WT)  : SI
+----------------------------------------------------------------------------------------------------
+  1. Funcion analizada        : `run_experiment` (lineas 1559-2168)
+     funciones_aplicables mod : 1 | con `del mm`: ['run_experiment'] | con secuencia completa: ['run_experiment']
+  2. Numero de aperturas      : 6 en `run_experiment` (total en el modulo: 8)
+     caminos analizados       : 1 | lineas `del mm`: [1993]
+  3. Referencias al alias `arr` (7 apariciones en `run_experiment`):
+       linea  col  ctx    ambito     veredicto                  sentencia fuente
+       -----  ---  -----  ---------  -------------------------  ------------------------------------------
+       L1972  33   Load   SOMBREADO  ignorado (SOMBREADO)       v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L1972  53   Store  n/a        modelado (Store/Del)       v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L1973  33   Load   SOMBREADO  ignorado (SOMBREADO)       i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L1973  53   Store  n/a        modelado (Store/Del)       i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L1991  16   Store  n/a        modelado (Store/Del)       for arr in mm.values(): arr.flush()
+       L1991  36   Load   propio     INOCUO                     for arr in mm.values(): arr.flush()
+       L1992  12   Store  n/a        modelado (Store/Del)       arr = None   # [6G.1-R/AI-F] suelta la última referencia al memmap retenida por la variable de bucle
+  4. Tratamiento de `flush()`:
+       L1991 -> INOCUO en `for arr in mm.values(): arr.flush()`: llamada directa sin `*args` ni `**kwargs`; sincroniza a disco y devuelve `None` sin crear vista ni retener el memmap.
+  5. Resultado de `astype` y demas metodos admitidos sobre `arr` / `arr[...]`:
+       NINGUNO: en `run_experiment` no existe ninguna llamada a `astype` ni a otros metodos admitidos (`copy`, `tobytes`, `tolist`, `item`, `sum`, `mean`, `std`, `var`, `prod`, `min`, `max`, `argmin`, `argmax`, `any`, `all`) sobre el alias `arr` en su ambito propio (la aparicion `arr[lo:hi]` ocurre en variable SOMBREADA de DictComp sobre `regs.items()`, no sobre `mm`).
+  6. Estado global estatico del motor:
+       _analizar_funcion(`run_experiment`) : CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+       _analizar_cadena        : CONCLUYENTE_TRUE (todas las funciones con `del mm` cumplen)
+  7. Limitaciones que impiden una conclusion dinamica sobre el hallazgo F:
+       - L1 (alcance intraprocedural): solo analiza el AST de cada funcion por separado;
+         no ejecuta codigo ni sigue llamadas entre funciones o modulos.
+       - L2 (ausencia de tipos en ejecucion): supone que el receptor cumple la semantica
+         de `numpy.memmap`/`ndarray` de NumPy 1.26.4; no inspecciona subclases ni C-extensions.
+       - L3 (recursos del SO no observados): no lee `/proc/<pid>/maps`, `/proc/<pid>/fd`,
+         `gc.get_referrers` ni `ABORT_6G1.json` bajo fallos reales inyectados (A1..E1).
+       - L4 (validacion dinamica pendiente): `validacion_dinamica` permanece en `PENDIENTE`;
+         este resultado estatico NO cierra dinamicamente el hallazgo F.
+
+====================================================================================================
+MOTOR: MQR
+  Fichero                     : ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/sdv_sdi_mqr_engine.py (3840 lineas)
+  SHA256 fuente               : 0c6a6d32b3702d87c2e5be52edb16a58b9c2fa56aa2dbd39a7c37c2fe789d372
+  Intacto (R7 == PR#4 == WT)  : SI
+----------------------------------------------------------------------------------------------------
+  1. Funcion analizada        : `_run_core` (lineas 2445-2847)
+     funciones_aplicables mod : 1 | con `del mm`: ['_run_core'] | con secuencia completa: ['_run_core']
+  2. Numero de aperturas      : 6 en `_run_core` (total en el modulo: 9)
+     caminos analizados       : 1 | lineas `del mm`: [2718]
+  3. Referencias al alias `arr` (11 apariciones en `_run_core`):
+       linea  col  ctx    ambito     veredicto                  sentencia fuente
+       -----  ---  -----  ---------  -------------------------  ------------------------------------------
+       L2680  33   Load   SOMBREADO  ignorado (SOMBREADO)       v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L2680  53   Store  n/a        modelado (Store/Del)       v_regs_r = {pid: arr[lo:hi] for pid, arr in v_regs.items()}
+       L2681  33   Load   SOMBREADO  ignorado (SOMBREADO)       i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L2681  53   Store  n/a        modelado (Store/Del)       i_regs_r = {pid: arr[lo:hi] for pid, arr in i_regs.items()}
+       L2703  37   Load   SOMBREADO  ignorado (SOMBREADO)       v_regs_r = {pid: arr[lo:hi]
+       L2704  41   Store  n/a        modelado (Store/Del)       for pid, arr in last_span_ctx["v_regs"].items()}
+       L2705  37   Load   SOMBREADO  ignorado (SOMBREADO)       i_regs_r = {pid: arr[lo:hi]
+       L2706  41   Store  n/a        modelado (Store/Del)       for pid, arr in last_span_ctx["i_regs"].items()}
+       L2715  8    Store  n/a        modelado (Store/Del)       for arr in mm.values():
+       L2716  8    Load   propio     INOCUO                     arr.flush()
+       L2717  4    Store  n/a        modelado (Store/Del)       arr = None   # [6G.1-R/AI-F] suelta la última referencia al memmap retenida por la variable de bucle
+  4. Tratamiento de `flush()`:
+       L2716 -> INOCUO en `arr.flush()`: llamada directa sin `*args` ni `**kwargs`; sincroniza a disco y devuelve `None` sin crear vista ni retener el memmap.
+  5. Resultado de `astype` y demas metodos admitidos sobre `arr` / `arr[...]`:
+       NINGUNO: en `_run_core` no existe ninguna llamada a `astype` ni a otros metodos admitidos (`copy`, `tobytes`, `tolist`, `item`, `sum`, `mean`, `std`, `var`, `prod`, `min`, `max`, `argmin`, `argmax`, `any`, `all`) sobre el alias `arr` en su ambito propio (la aparicion `arr[lo:hi]` ocurre en variable SOMBREADA de DictComp sobre `regs.items()`, no sobre `mm`).
+  6. Estado global estatico del motor:
+       _analizar_funcion(`_run_core`) : CONCLUYENTE_TRUE (todos los caminos (1) liberan antes de `del`)
+       _analizar_cadena        : CONCLUYENTE_TRUE (todas las funciones con `del mm` cumplen)
+  7. Limitaciones que impiden una conclusion dinamica sobre el hallazgo F:
+       - L1 (alcance intraprocedural): solo analiza el AST de cada funcion por separado;
+         no ejecuta codigo ni sigue llamadas entre funciones o modulos.
+       - L2 (ausencia de tipos en ejecucion): supone que el receptor cumple la semantica
+         de `numpy.memmap`/`ndarray` de NumPy 1.26.4; no inspecciona subclases ni C-extensions.
+       - L3 (recursos del SO no observados): no lee `/proc/<pid>/maps`, `/proc/<pid>/fd`,
+         `gc.get_referrers` ni `ABORT_6G1.json` bajo fallos reales inyectados (A1..E1).
+       - L4 (validacion dinamica pendiente): `validacion_dinamica` permanece en `PENDIENTE`;
+         este resultado estatico NO cierra dinamicamente el hallazgo F.
+
+====================================================================================================
+ADJUDICACION ESTATICA CONJUNTA (`adjudicacion_hallazgo_f` DE LA PROPUESTA R8)
+====================================================================================================
+  es_analisis_estatico : True
+  estados por motor    : {'EVO': 'CONCLUYENTE_TRUE', 'Hardened': 'CONCLUYENTE_TRUE', 'MQR': 'CONCLUYENTE_TRUE'}
+  estado_global        : CONCLUYENTE_TRUE
+  motivo               : los motores analizados muestran la secuencia completa
+  validacion_dinamica  : 'PENDIENTE'
+  nota                 : El analisis estatico NO cierra la validacion dinamica.
+  ADVERTENCIA EXPRESA  : El analisis estatico NO constituye cierre dinamico del hallazgo F.
+====================================================================================================

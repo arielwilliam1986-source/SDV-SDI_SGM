@@ -1,0 +1,244 @@
+====================================================================================================
+INFORME TECNICO — FASE 6G.1 — REVISION 8 (CORRECCION ADITIVA Y VERIFICACION ESTATICA)
+Destinatario : CRIS (CHATGPT)
+Repositorio  : https://github.com/arielwilliam1986-source/SDV-SDI_SGM
+Rama activa  : arena/745dadaf-sdv-sdi-sgm (continuacion aditiva directa sobre R7)
+Commit padre : 294780185617469304df2bee79ee34659638f630 (Revision 7, inmutable)
+Padre de R7  : 68ea16ce87ef0c6a498d017ca8b0dc56719968e5 (Revision 6, inmutable)
+Fecha        : 2026-11-28 (UTC)
+Estado final : PENDIENTE_REVISION_CRIS
+====================================================================================================
+
+1. VERIFICACION DE CONTINUIDAD EN GIT Y TOPOLOGIA DE RAMAS
+----------------------------------------------------------------------------------------------------
+- El commit de Revision 7 (`294780185617469304df2bee79ee34659638f630`, padre
+  `68ea16ce87ef0c6a498d017ca8b0dc56719968e5`, rama `origin/auditoria-6g1-propuesta`, carpeta
+  `AUDITORIA_6G1_2026-11-27/10_revision_7/`) permanece 100 % INTACTO e INMUTABLE.
+- Referencias remotas verificadas antes y despues de publicar:
+    * `origin/main`                    : `b64f15ae8b28e46eef3c024dc62c85fe27c69494` (intacta)
+    * PR #4 (`refs/pull/4/head`, OPEN) : `fcc27923fd41d5fd708543306a0d54ad685bc1b8` (intacto, sin merge)
+    * `origin/auditoria-6g1-propuesta` : `294780185617469304df2bee79ee34659638f630` (R7 intacto)
+    * `origin/arena/745dadaf-sdv-sdi-sgm`: rama activa fija de esta sesion de Arena; se avanzo
+      mediante `--ff-only` hasta `294780185617469304df2bee79ee34659638f630` (su descendiente lineal)
+      y sobre ella se publica la Revision 8 como un unico commit nuevo cuyo padre directo es
+      exactamente `294780185617469304df2bee79ee34659638f630`.
+- Nota de trazabilidad sobre las URLs del encargo: el repositorio oficial en GitHub se denomina
+  `SDV-SDI_SGM` (con guion medio, no `SDV_SDI_SGM`), y en el enlace #7 del encargo figuraba
+  duplicado el segmento `AUDITORIA_6G1_2026-11-27/AUDITORIA_6G1_2026-11-27/`. Todos los enlaces
+  de la Revision 8 se entregan verificados con el nombre real `SDV-SDI_SGM` y sin duplicacion.
+- Los 3 motores (`Hardened`, `EVO`, `MQR`), `lectura_segura_6g1.py`, el inyector y todas las
+  entregas previas (`01_propuesta` .. `10_revision_7`, R1..R7) tienen exactamente `0` bytes
+  modificados en `git diff 294780185617469304df2bee79ee34659638f630`.
+
+
+2. VERIFICACION DE LA FIRMA REAL DE `ndarray.astype` EN EL ENTORNO OBJETIVO (NumPy 1.26.4)
+----------------------------------------------------------------------------------------------------
+- Version objetivo fijada en la evidencia del repositorio: `numpy == 1.26.4`
+  (acreditado en `ETAPA_6G1_CORRECCION_LECTURA_SEGURA/evidence/*.json` y `comun_6g1.py`).
+- Verificacion en fuente primaria oficial `numpy/numpy` etiqueta `v1.26.4`:
+  a) `numpy/core/src/multiarray/methods.c` (`array_astype`, lineas 853-935 y tabla `array_methods`
+     lineas 2962-2964) + `numpy/core/src/common/npy_argparse.h` (lineas 1-96):
+     Registrado con `METH_FASTCALL | METH_KEYWORDS` y parseado mediante `npy_parse_arguments`:
+
+         ndarray.astype(dtype, order='K', casting='unsafe', subok=True, copy=True)
+
+     Ningun parametro lleva el prefijo `$` (keyword-only) en `npy_parse_arguments`, por lo que los
+     5 parametros admiten paso posicional o por keyword con los siguientes indices AST base 0:
+       * indice 0 (1.er parametro, obligatorio): `dtype`   (`PyArray_DTypeOrDescrConverterRequired`)
+       * indice 1 (2.o parametro, opcional)   : `order`   (`PyArray_OrderConverter`: `None` o `{'C','F','A','K'}`)
+       * indice 2 (3.er parametro, opcional)  : `casting` (`PyArray_CastingConverter`: `{'no','equiv','safe','same_kind','unsafe'}`)
+       * indice 3 (4.o parametro, opcional)   : `subok`   (`PyArray_BoolConverter`: `bool`)
+       * indice 4 (5.o parametro, opcional)   : `copy`    (`PyArray_CopyConverter`: `bool`, rechaza `None`)
+     En consecuencia, `copy` es el QUINTO argumento posicional (`args[4]`), NUNCA el tercero
+     (`args[2]`, que corresponde a `casting`).
+  b) Independencia del resultado con `copy=True`:
+     En `methods.c` (lineas 897-927), el retorno reutilizando `self` (`Py_INCREF(self); return (PyObject *)self;`)
+     solo puede ocurrir cuando `forcecopy != NPY_COPY_ALWAYS`. Con `copy=True` (`NPY_COPY_ALWAYS`),
+     `array_astype` crea siempre un `ndarray` nuevo con memoria propia (`.base is None`).
+     Ademas, en `numpy/core/memmap.py` (`memmap.__array_finalize__`, lineas 289-300), cuando el
+     receptor es `np.memmap` e incluso con `subok=True`, NumPy comprueba
+     `np.may_share_memory(self, obj)`: al ser `False` en una copia, ejecuta `self._mmap = None`,
+     por lo que el resultado jamas retiene el objeto `mmap` ni el descriptor subyacente.
+  c) Dominios de conversores en `conversion_utils.c` / `descriptor.c` (NumPy 1.26.4):
+     * `casting=True` o `casting=None` lanzan `TypeError` en `PyArray_CastingConverter` (solo
+       acepta cadenas `'no'`, `'equiv'`, `'safe'`, `'same_kind'`, `'unsafe'`). Por ello, la llamada
+       `astype(np.float32, "C", True)` (caso `P19` de `_t_det8.py` en R7) no solo no pasaba
+       `copy=True`, sino que pasaba `True` al parametro `casting` (invalido en tiempo de ejecucion).
+
+
+3. CORRECCION DE CODIGO EN `pruebas_auditoria_cierre_6g1.PROPUESTA.py` (`_astype_es_copia`)
+----------------------------------------------------------------------------------------------------
+Archivo: `AUDITORIA_6G1_2026-11-27/11_revision_8/01_propuesta/pruebas_auditoria_cierre_6g1.PROPUESTA.py`
+SHA-256: `68eda18b13462c5739a5e6c014566badeb6922b090cb32b16cd616bc5c416cbc` (2024 lineas)
+
+Cambios exactos respecto a R7 (`propuesta_6g1_rev7_a_rev8.patch`):
+1. Enlace completo de la firma real `_ASTYPE_PARAMS = ('dtype', 'order', 'casting', 'subok', 'copy')`:
+   - Rechaza cualquier nodo que no sea `ast.Call`, cualquier expansion `*args` o `**kwargs`
+     (`_tiene_expansion(llamada)`), y cualquier llamada con `len(llamada.args) > 5`.
+   - Liga primero posicionales `0..len(args)-1` sobre `_ASTYPE_PARAMS` y despues `llamada.keywords`:
+     * Si `kw.arg` no pertenece a `_ASTYPE_PARAMS` -> `False` (`NO_CONCLUYENTE`).
+     * Si `kw.arg in ligados` -> `False` (`NO_CONCLUYENTE`), rechazando tanto colisiones
+       posicional+keyword (`astype(dt, 'C', order='F', copy=True)`, `astype(dt, dtype=dt2, copy=True)`,
+       `astype(dt, 'C', 'unsafe', True, False, copy=True)`, etc.) como keywords repetidos en AST.
+   - Exige `'dtype' in ligados` (parametro obligatorio).
+   - Exige `'copy' in ligados` y `_copy_literal_true(ligados['copy'])` (`isinstance(..., ast.Constant)`
+     con `.value is True`), aceptando `copy=True` tanto por keyword como en el indice posicional
+     real `4` (`astype(dtype, 'C', 'unsafe', True, True)`), y rechazando:
+     * ausencia de `copy` (no se admite el default documental);
+     * `copy=False`, `copy=None`, `copy=1`, `copy='True'`;
+     * cualquier valor dinamico (`copy=variable`, llamadas, atributos, expresiones).
+   - Rechaza literales y contenedores incompatibles en los demas slots ligados:
+     * `dtype`: rechaza literales escalares `bool`/`int`/`float`/`complex` y `set`/`lambda`.
+     * `order`: rechaza contenedores/`lambda` y constantes distintas de `None` o `{'C','F','A','K'}`
+       (insensible a mayusculas).
+     * `casting`: rechaza contenedores/`lambda` y cualquier constante que no sea `str` en
+       `{'no','equiv','safe','same_kind','unsafe'}` (nunca interpreta `casting=True` como `copy=True`).
+     * `subok`: rechaza contenedores/`lambda` y cualquier constante no booleana (`not isinstance(v, bool)`).
+2. Criterio conservador de R7 para `out=` en metodos de reduccion (`_POSICION_OUT`, `_analizar_args_out`):
+   - NO se toca la logica en absoluto (0 cambios de comportamiento respecto a R7).
+3. Invariantes frente al original y R1:
+   - `ESCENARIOS`, `CHECKS_F`, `RECURSO_F`, `atribucion_f()`, `args_motor()`, `verificar()`: 6/6 identicos
+     al archivo original (`31f724b3...`).
+   - `adjudicacion_hallazgo_f()`: 1/1 identica a la Entrega 1 (`7b1165e8...`).
+   - `ORIGINAL + propuesta_6g1.patch == R8 PROPUESTA` (identico byte a byte).
+   - `R7 PROPUESTA + propuesta_6g1_rev7_a_rev8.patch == R8 PROPUESTA` (identico byte a byte).
+
+
+4. LIMPIEZA DE DOCSTRINGS Y COMENTARIOS CONTRADICTORIOS DE R7
+----------------------------------------------------------------------------------------------------
+Se corrigieron todas las contradicciones documentales detectadas en R7 sin borrar la trazabilidad:
+- Bloque de comentarios previo a `_copy_literal_true` (antiguas lineas 1106-1126 de R7) y docstring
+  de `_astype_es_copia` (antiguas lineas 1132-1138 de R7): eliminadas las afirmaciones heredadas de
+  R6 que aun decian que `astype(float)` sin `copy` explicito se admitia por default documental.
+- Comentario posicional interno (antigua linea 1153 de R7 `# posicional 2 = copy (0: dtype, 1: order)`):
+  sustituido por la tabla exacta de 5 parametros `0..4` de NumPy 1.26.4 y la explicacion del falso
+  positivo `P19` de `_t_det8.py`.
+- Referencias cruzadas `M18`/`M19`: aclarado que `M18` pertenece a `_t_det7.py` (R6/R7:
+  `astype(np.float32, order="C", casting="unsafe")` sin `copy`) y `M19` pertenece a `_t_det8.py`
+  (R7: `astype(np.float32)` sin `copy`).
+- Comentario de `_POSICION_OUT`: separada la linea documental de `sum/mean/std/var/prod` (indice 2)
+  respecto de `min/max` (indice 1), coincidiendo exactamente con el diccionario `_POSICION_OUT`.
+
+
+5. RESULTADOS DE BANCOS ESTATICOS (BANCO NUEVO `_t_det9.py` + TODOS LOS BANCOS ANTERIORES)
+----------------------------------------------------------------------------------------------------
+Todos los bancos fueron ejecutados contra el MISMO detector comun R8
+(`sha256 = 68eda18b13462c5739a5e6c014566badeb6922b090cb32b16cd616bc5c416cbc`), verificado por
+`_t_integridad.py` (`SALIDA_integridad.txt`). Ningun banco anterior fue alterado en sus expectativas:
+
+  Banco                      Salida en `11_revision_8/03_salidas/`     Resultado
+  -------------------------  ----------------------------------------  -----------------------------------------
+  `_t_det9.py` (NUEVO R8)    `SALIDA_detector_f_r8.txt`                43/43 PASS (34 negativos, 9 positivos)
+  `_t_det8.py` (R7 intacto)  `SALIDA_detector_f_r7.txt`                44/45 PASS (1 FALLO esperado: `P19`*)
+  `_t_det7.py` (R6 intacto)  `SALIDA_detector_f_r6.txt`                30/30 PASS
+  `_t_det6.py` (R5 intacto)  `SALIDA_detector_f_r5.txt`                35/35 PASS
+  `_t_det5.py` (R4 intacto)  `SALIDA_detector_f_r4.txt`                45/45 PASS
+  `_t_det4.py` (R3 intacto)  `SALIDA_detector_f_r3.txt`                16/16 PASS
+  `_t_det3.py` (R2 intacto)  `SALIDA_detector_f_r2.txt`                16/16 PASS
+  `_t_det2.py` (R1 intacto)  `SALIDA_detector_f.txt`                   26/26 PASS
+  `_t_rutas2.py` (intacto)   `SALIDA_rutas2.txt`                       52/52 PASS
+  `_t_rutas.py` (intacto)    `SALIDA_rutas.txt`                        23/23 PASS
+  `_repro_retencion.py`      `SALIDA_lista_blanca_por_resultado.txt`   17/18 (igual que R7: `astype(float)` sin
+                                                                       `copy=True` da `NO_CONCLUYENTE`)
+  `_t_integridad.py`         `SALIDA_integridad.txt`                   OK (8 hashes R1..R8, 15/15 `co_filename`)
+  `_justifica_r8.py`         `SALIDA_justificacion_metodos.txt`        OK (tabla documental NumPy 1.26.4)
+
+  (*) Explicacion transparente de `P19` en `_t_det8.py` (`767c036b96ae...`, intacto sin tocar):
+      En R7, `P19` probaba `arr[lo:hi].astype(np.float32, "C", True)` esperando `CONCLUYENTE_TRUE`
+      bajo la premisa erronea de que el 3.er posicional era `copy`. En R8 esa llamada devuelve
+      `NO_CONCLUYENTE` (porque el 3.er posicional es `casting`, y ademas `True` ni siquiera es un
+      `casting` valido). Siguiendo la instruccion expresa de Cris ("No sobrescribir `_t_det8.py`" y
+      "No alterar las expectativas de bancos anteriores para obtener `PASS` artificial"), `_t_det8.py`
+      se conserva byte a byte identico a R7 y su salida `SALIDA_detector_f_r7.txt` refleja `44/45 PASS`
+      con `P19` rechazado como `NO_CONCLUYENTE`. En `_t_det9.py`, ese mismo caso figura como control
+      negativo `Q06` (`PASS`), mientras que la llamada posicional valida de 5 argumentos
+      `arr[lo:hi].astype(np.float32, "C", "unsafe", True, True)` figura como control positivo `Q04`
+      (`PASS`).
+
+
+6. AUDITORIA ESTATICA DE LOS TRES MOTORES CON EL DETECTOR R8 (`SALIDA_auditoria_motores.txt`)
+----------------------------------------------------------------------------------------------------
+Los tres motores fueron leidos exclusivamente como texto (`git show` + `ast.parse`), verificando que
+sus blobs en R7 (`29478018...`), PR #4 (`fcc27923...`) y el arbol de trabajo son identicos. NO se
+importaron ni se ejecutaron.
+
+Resumen por motor:
+- **Hardened** (`ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py`,
+  SHA-256 `a4c157e7607f52a229cb35506ca9c5a57b86d30a6da179fec59ad7df445c416a`):
+  * Funcion analizada: `run_experiment` (L1494-L2057; `funciones_aplicables=1`, `con_del=['run_experiment']`,
+    `del mm` en L1882).
+  * Numero de aperturas: `6` en `run_experiment` (`8` en total en el modulo).
+  * Referencias al alias `arr`: `7` apariciones en `run_experiment`:
+    - L1861 (`Load` + `Store`) y L1862 (`Load` + `Store`): variable local SOMBREADA en `DictComp`
+      sobre `v_regs.items()` / `i_regs.items()` (no sobre `mm`).
+    - L1880 (`Store` en `for arr in mm.values():`) + L1880 (`Load` propio en `arr.flush()` -> `INOCUO`).
+    - L1881 (`Store` en `arr = None` antes de `del mm` en L1882).
+  * Tratamiento de `flush()`: L1880 `arr.flush()` clasificado como `INOCUO` (llamada directa sin
+    `*args`/`**kwargs`; sincroniza y devuelve `None`, sin retener vista ni memmap).
+  * Resultado de `astype` y demas metodos admitidos: NINGUNO invocado sobre `arr` ni sobre vistas
+    de `arr` en su ambito propio.
+  * Estado global estatico: `CONCLUYENTE_TRUE` (`es_analisis_estatico=True`,
+    `validacion_dinamica='PENDIENTE'`).
+
+- **EVO** (`ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/MOTOR_SEP_SDV-SDI_EVO.py`,
+  SHA-256 `25ababfa4a177e46ce93460d937045795f8f2b0c75241d9b7ba71a8889f0e1e1`):
+  * Funcion analizada: `run_experiment` (L1559-L2168; `funciones_aplicables=1`, `con_del=['run_experiment']`,
+    `del mm` en L1993).
+  * Numero de aperturas: `6` en `run_experiment` (`8` en total en el modulo).
+  * Referencias al alias `arr`: `7` apariciones en `run_experiment`:
+    - L1972 (`Load` + `Store`) y L1973 (`Load` + `Store`): variable SOMBREADA en `DictComp`.
+    - L1991 (`Store` en `for arr in mm.values():`) + L1991 (`Load` propio en `arr.flush()` -> `INOCUO`).
+    - L1992 (`Store` en `arr = None` antes de `del mm` en L1993).
+  * Tratamiento de `flush()`: L1991 `arr.flush()` clasificado como `INOCUO`.
+  * Resultado de `astype` y demas metodos admitidos: NINGUNO invocado sobre `arr` en ambito propio.
+  * Estado global estatico: `CONCLUYENTE_TRUE` (`es_analisis_estatico=True`,
+    `validacion_dinamica='PENDIENTE'`).
+
+- **MQR** (`ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/sdv_sdi_mqr_engine.py`,
+  SHA-256 `0c6a6d32b3702d87c2e5be52edb16a58b9c2fa56aa2dbd39a7c37c2fe789d372`):
+  * Funcion analizada: `_run_core` (L2445-L2847; `funciones_aplicables=1`, `con_del=['_run_core']`,
+    `del mm` en L2718).
+  * Numero de aperturas: `6` en `_run_core` (`9` en total en el modulo).
+  * Referencias al alias `arr`: `11` apariciones en `_run_core`:
+    - L2680, L2681, L2703-L2706 (`4 Load` + `4 Store`): variable SOMBREADA en cuatro `DictComp`
+      sobre `v_regs.items()` / `i_regs.items()` / `last_span_ctx[...].items()`.
+    - L2715 (`Store` en `for arr in mm.values():`), L2716 (`Load` propio en `arr.flush()` -> `INOCUO`),
+      L2717 (`Store` en `arr = None` antes de `del mm` en L2718).
+  * Tratamiento de `flush()`: L2716 `arr.flush()` clasificado como `INOCUO`.
+  * Resultado de `astype` y demas metodos admitidos: NINGUNO invocado sobre `arr` en ambito propio.
+  * Estado global estatico: `CONCLUYENTE_TRUE` (`es_analisis_estatico=True`,
+    `validacion_dinamica='PENDIENTE'`).
+
+
+7. LIMITACIONES VIGENTES Y ADVERTENCIA EXPRESA SOBRE EL HALLAZGO F
+----------------------------------------------------------------------------------------------------
+1. Alcance puramente estatico e intraprocedural: el detector opera exclusivamente sobre el AST de
+   Python de cada funcion analizada; no ejecuta codigo, no resuelve llamadas entre funciones ni
+   inspecciona extensiones C en tiempo de ejecucion.
+2. Sin inferencia dinamica de tipos: la admision de metodos sobre `arr[lo:hi]` (`copy`, `tobytes`,
+   `tolist`, `item`, reducciones sin `out` y `astype` con `copy=True` literal) descansa en el
+   contrato de `numpy.ndarray`/`numpy.memmap` en NumPy 1.26.4; sobre el alias directo `arr` solo
+   se admiten `flush()`/`close()` y metadatos escalares/inmutables (`shape`, `ndim`, `size`,
+   `itemsize`, `nbytes`, `dtype`), degradando incluso `arr.copy()` o `arr.astype(..., copy=True)`
+   directos a `NO_CONCLUYENTE` por conservadurismo estructural heredado desde R5 (`A08`).
+3. Criterio conservador de R7 intacto para `out=`: cualquier presencia de `out` (posicional o
+   keyword, incluso `out=None` o hacia un buffer externo) produce `NO_CONCLUYENTE`.
+4. EL HALLAZGO F NO QUEDA CERRADO DINAMICAMENTE: `validacion_dinamica` sigue en `'PENDIENTE'`.
+   Ninguna verificacion estatica sustituye la corrida dinamica controlada de los 27 escenarios
+   (`A1..E1` sobre `Hardened`, `EVO`, `MQR`) ni la inspeccion real de `/proc/<pid>/fd` y
+   `/proc/<pid>/maps`, las cuales NO han sido ejecutadas en esta Revision 8 por estar expresamente
+   prohibidas sin autorizacion previa de Cris.
+
+
+8. CUMPLIMIENTO DE PROHIBICIONES Y ESTADO FINAL
+----------------------------------------------------------------------------------------------------
+- Motores ejecutados / importados / modificados : NO (0).
+- `main()`, `bateria()`, `ejecutar()`, inyector, `sitecustomize`, bateria de 27 escenarios, audio
+  real, caso historico C5 o pruebas destructivas ejecutadas : NO (0).
+- Dependencias instaladas (NumPy u otras) : NO (0).
+- R7 (`294780185617469304df2bee79ee34659638f630`), R6-R1, `_t_det8.py`, PR #4 o `main` alterados : NO (0).
+- Merge de PR realizado : NO (0).
+- Conversion de `UNKNOWN`/`NO_CONCLUYENTE` en `PASS` : NO (0).
+
+ESTADO FINAL: PENDIENTE_REVISION_CRIS
+====================================================================================================
