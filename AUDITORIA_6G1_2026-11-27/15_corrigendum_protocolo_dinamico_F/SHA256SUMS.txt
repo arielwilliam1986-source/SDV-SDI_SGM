@@ -1,0 +1,23 @@
+# SHA-256 — FASE 6G.1 — CORRIGENDUM DOCUMENTAL DEL PROTOCOLO DINAMICO F (SOLO DOCUMENTACION)
+#
+# Estado de ejecucion dinamica: NOT_EXECUTED (PENDIENTE_REVISION_CRIS)
+# Autorizacion de runner o ejecucion: NO_AUTORIZADO
+# Casos canonicos Serie S (12): S1a, S1b, S2, S3, S4, S5, S6a, S6b, S6c, S7a, S7b, S8
+# Fases canonicas (6): F0_PRE, F1_OPEN_ALIVE, F2_POST_FLUSH_ARR_ALIVE, F3_RETENTION_CHECK, F4_NATURAL_RELEASE, F5_DISK_INTEGRITY
+# Commit documental previo intacto: 4e78e848f9f771123d68db8e489d2f778a8dfa73
+# Commit base inmutable R10: de20e52d3c099d6c3a5e6c14bc7d04ecf4198953
+
+# === Entregables documentales de 15_corrigendum_protocolo_dinamico_F/ ===
+02bf601fd3a003ecf0a017529fcdd145ab70346e9c1c11ab595004d218266582  AUDITORIA_6G1_2026-11-27/15_corrigendum_protocolo_dinamico_F/CORRIGENDUM_CRIS_PROTOCOLO_F.md
+1a5adce60d0186e610fabade499ee66f4b303fdefd6191c9323882144dbca6e8  AUDITORIA_6G1_2026-11-27/15_corrigendum_protocolo_dinamico_F/DECISIONES_D1_D6_CRIS.md
+201dfe9e7efc547f62265578350e79b76996f4beee94c47e069a21467140609e  AUDITORIA_6G1_2026-11-27/15_corrigendum_protocolo_dinamico_F/MATRIZ_CANONICA_SERIE_S.md
+
+# === Ancla criptografica de inmutabilidad de 14_preparacion_validacion_dinamica_F/ (5 ficheros intactos) ===
+07065642213f98997f0d464f68263c51cb51670aeb4630c295bfd087517cd5d3  AUDITORIA_6G1_2026-11-27/14_preparacion_validacion_dinamica_F/ESPECIFICACION_INSTRUMENTACION_F.md
+5d6b28889ee56a8c1cd98f3942d2b598f0716188cb392bb64e965491c801129f  AUDITORIA_6G1_2026-11-27/14_preparacion_validacion_dinamica_F/MATRIZ_SEGURIDAD_Y_RIESGOS_F.md
+745f736aa04cc1b3beeea3bee432e9bc9b79bf6e846984761e29298998d1eb9d  AUDITORIA_6G1_2026-11-27/14_preparacion_validacion_dinamica_F/PROTOCOLO_VALIDACION_DINAMICA_F.md
+c95166a67481661020f941627916b0748b666978172d82559fd1c7c0d4c2c07f  AUDITORIA_6G1_2026-11-27/14_preparacion_validacion_dinamica_F/REVISION_CRIS_PENDIENTE.md
+2a1529f434051b88673cd64053353a88361a6119fab9368150801aa00f4c582c  AUDITORIA_6G1_2026-11-27/14_preparacion_validacion_dinamica_F/SHA256SUMS.txt
+
+# === Ancla criptografica de inmutabilidad R1..R10 (244 ficheros previos intactos) ===
+aaba52837a62a695544f7f763947424b6a4c821ae1720f9a426cffeb57bdb9d5  AUDITORIA_6G1_2026-11-27/13_revision_10/SHA256SUMS.txt
