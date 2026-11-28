@@ -1,0 +1,24 @@
+# SHA-256 — FASE 6G.1 — TERCER CORRIGENDUM TECNICO DOCUMENTAL F (15_corrigendum_tecnico_F/)
+#
+# Nota expresa sobre no circularidad del manifiesto:
+#   Este archivo SHA256SUMS.txt NO se incluye a si mismo dentro de su listado de sumas
+#   porque un digest criptografico SHA-256 calculado sobre los bytes completos del propio
+#   archivo no admite autorreferencia en banda sin circularidad. Su propio SHA-256 se
+#   calcula externamente sobre los bytes finales publicados y se consigna en el informe
+#   tecnico remitido a CRIS.
+#
+# Estado de ejecucion dinamica: NOT_EXECUTED (PENDIENTE_REVISION_CRIS)
+# Autorizacion de runner o ejecucion: NO_AUTORIZADO
+# Commit padre exacto: ef230069504d3a1c23bf049797132330cbd1d7d1
+# Commit base inmutable R10: de20e52d3c099d6c3a5e6c14bc7d04ecf4198953
+
+# === Archivos nuevos de 15_corrigendum_tecnico_F/ (4 documentos Markdown) ===
+7294c56c511a9523625a851277fda4a93a2cff7cf63e05016d6525098ec39b82  AUDITORIA_6G1_2026-11-27/15_corrigendum_tecnico_F/CORRIGENDUM_CRIS_H5_H1C_F4_F5.md
+e4ec83f499ace1af05e9d4671abfb76fbafdd7d433101a202919702f2d31e230  AUDITORIA_6G1_2026-11-27/15_corrigendum_tecnico_F/MATRIZ_ADJUDICACION_H4_H5_H1C.md
+bf5212b1a3a8bb78dcdeaff77d86588bd7fb099399ee580a9636ecdbed11fd64  AUDITORIA_6G1_2026-11-27/15_corrigendum_tecnico_F/REVISION_CRIS_PENDIENTE.md
+4c5d57a73426aa93a1a857092a6ed49126951517491af6582cec100af4703b36  AUDITORIA_6G1_2026-11-27/15_corrigendum_tecnico_F/SECUENCIA_SEGURA_S8.md
+
+# === Ancla de inmutabilidad de entregas previas intactas ===
+ff11086f0053b4f43c1b266a6e2b17821ac638ce53ce133ee2f30282a00f05e0  AUDITORIA_6G1_2026-11-27/15_corrigendum_protocolo_dinamico_F/SHA256SUMS.txt
+2a1529f434051b88673cd64053353a88361a6119fab9368150801aa00f4c582c  AUDITORIA_6G1_2026-11-27/14_preparacion_validacion_dinamica_F/SHA256SUMS.txt
+aaba52837a62a695544f7f763947424b6a4c821ae1720f9a426cffeb57bdb9d5  AUDITORIA_6G1_2026-11-27/13_revision_10/SHA256SUMS.txt
