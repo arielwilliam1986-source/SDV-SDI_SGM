@@ -1,0 +1,208 @@
+{
+  "schema": "segunda-pasada-correctiva-6g1/1",
+  "date_utc": "2026-11-28",
+  "status": "CORRECCIÓN DOCUMENTAL PREPARADA — PENDIENTE DE AUDITORÍA INDEPENDIENTE",
+  "repository": "/home/user/SDV-SDI_SGM",
+  "branch": "arena/745dadaf-sdv-sdi-sgm",
+  "local_head": "c80f7f11651e08267a4929527b3035ae40c39e13",
+  "reference_commit": "4fb51f0a66afe362423d43634d35a6f1b838ca1c",
+  "tracked_files_in_reference_commit": 722,
+  "tracked_files_identical_on_disk": 722,
+  "tracked_files_modified_on_disk": 0,
+  "tracked_files_deleted_on_disk": 0,
+  "python_files_modified": 0,
+  "historical_manifests_modified": 0,
+  "sha256sums_file": {
+    "path": "SHA256SUMS_SEGUNDA_PASADA_CORRECTIVA_6G1.txt",
+    "sha256": "2efe8b5907f93d471df28c26f8a96f756f4af0c947048ef29434d417f00a16d3",
+    "entries": 26
+  },
+  "additive_active_documents": [
+    {
+      "path": "RECTIFICACION_ADITIVA_SEGUNDA_PASADA_6G1.md",
+      "bytes": 47494,
+      "real_lines": 205,
+      "sha256": "fa54fa5f628ec9a6eb6fcf523f184475226315a6ea9466ff4790590fb8c9ff9a",
+      "git_blob_sha": "8e9576162cf73b74d86dc26b3cd54923ddc34b61"
+    },
+    {
+      "path": "PLAN_INTEGRACION_HARDENED_FLOW1_4_6G1_CONSOLIDADO_CDC_v2_4.md",
+      "bytes": 83673,
+      "real_lines": 394,
+      "sha256": "167d6aadbe6b916029b0aac249a31f549b19b43d4019fc56da4ba733c06e4d0c",
+      "git_blob_sha": "f8d43183124e459557539f681f6825b9e4eee607"
+    },
+    {
+      "path": "DISENO_TECNICO_COMPLEMENTARIO_PREINTEGRACION_HARDENED_6G1_CONSOLIDADO_CDC_v6.md",
+      "bytes": 55830,
+      "real_lines": 282,
+      "sha256": "3f7697c42ac87330ccfec6f07ad8a693f1dd0ee5331187b3c91121223ed331be",
+      "git_blob_sha": "f208be2ce9314adceb7508717b07452c68a96244"
+    }
+  ],
+  "restored_historical_documents_matching_reference_commit": [
+    {
+      "path": "INFORME_AUDITORIA_ESTATICA_CORRESPONDENCIA_MOTOR_PLAN_6G1.md",
+      "bytes": 41232,
+      "real_lines": 235,
+      "sha256": "a32b40cc5be87db0d8ff81018d01d1e0397549284227d4b6543175b3135d8eb4",
+      "git_blob_sha": "1a0c8e0d9fd66cc97dbfcf5e89857d46447d9a83"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/MATRIZ_ARTEFACTOS_6G1.md",
+      "bytes": 8884,
+      "real_lines": 50,
+      "sha256": "ffed83e1bf081498914e6f9cc7add20e1844d7b78f35c4816c1f73ad122e75ee",
+      "git_blob_sha": "9f273e578dd546f3eb7964122a52747b01e71ca3"
+    },
+    {
+      "path": "ADJUDICACION_FINAL_DISENO_PREINTEGRACION_HARDENED_6G1.md",
+      "bytes": 17584,
+      "real_lines": 163,
+      "sha256": "8882e45b4d8bd96cbc1ebb03eb01db89d3c8551f69ae5aed8de7482382806c74",
+      "git_blob_sha": "8a5408ea48d5c800b034d908bfdae5e5d36fa28f"
+    },
+    {
+      "path": "PLAN_INTEGRACION_HARDENED_FLOW1_4_6G1.md",
+      "bytes": 67036,
+      "real_lines": 374,
+      "sha256": "39632eae6246a6103f7cc7d71b6c934ceb1cdc41cca54ff0e060ac41863f7af4",
+      "git_blob_sha": "614aaa7e686f3dad5ed107ad45a1c4da28df3bd0"
+    },
+    {
+      "path": "DISENO_TECNICO_COMPLEMENTARIO_PREINTEGRACION_HARDENED_6G1.md",
+      "bytes": 59893,
+      "real_lines": 339,
+      "sha256": "ecb6535725ac75144a5fef2d3693fc0166431233e49204cf1359b42dbd62a00e",
+      "git_blob_sha": "cbf701e975d57b376a7b40af5a9c5bd15d0c6744"
+    },
+    {
+      "path": "COMPLEMENTO_ADJUDICACION_AUDITORIA_MOTOR_PLAN_6G1.md",
+      "bytes": 10223,
+      "real_lines": 85,
+      "sha256": "cce9edacc75b4d7f8f4ef0bb778e143472f758fd049a445c038b829015bad646",
+      "git_blob_sha": "f55f879fc8c85fd2cf411e893da632e19c429a4e"
+    },
+    {
+      "path": "RECTIFICACION_PLAN_INTEGRACION_HARDENED_FLOW1_4_6G1.md",
+      "bytes": 18450,
+      "real_lines": 111,
+      "sha256": "be2389acf8d0727780ac34b2173a2d8b47d8b74a426532bfc7d16b6ff0f2abf9",
+      "git_blob_sha": "739e1c477bf1e89ffd8b8b0c746ca05a203573d8"
+    },
+    {
+      "path": "CONSOLIDACION_DOCUMENTAL_PLAN_HARDENED_FLOW1_4_6G1.md",
+      "bytes": 10612,
+      "real_lines": 81,
+      "sha256": "9b2b243942eeaa95aa4fc84e6b354edddd25b60dc9de619431f2fb4a00defd53",
+      "git_blob_sha": "7211483fff256c76f5123a5fe33f2e01a31434e0"
+    },
+    {
+      "path": "RECTIFICACION_COHERENCIA_PLAN_HARDENED_FLOW1_4_6G1.md",
+      "bytes": 8395,
+      "real_lines": 72,
+      "sha256": "bc247288727d61257fb220bc86d7a46e74d5c1c12619b1cbbbf2671ef2344276",
+      "git_blob_sha": "6201b5367364f8346abd03ffdfc66a58b874b7da"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/DISENO_PUBLICACION_ANCLADA_6G1.md",
+      "bytes": 21223,
+      "real_lines": 199,
+      "sha256": "e894d55311bd2a09536eae6038b9f6fda2ff040fdb3fd9ed19200c56259b7421",
+      "git_blob_sha": "56ec86172095a4f7b7bc7edcdbd96aea7db2d045"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/CICLO_VIDA_6G1.md",
+      "bytes": 15701,
+      "real_lines": 180,
+      "sha256": "b45c6c85af0324be2b7ad29fcf8cb768aed57038b3dc57e369a215cf9f5e7c2e",
+      "git_blob_sha": "0cc261f69c35a5d47ff9482c139158c91027b31e"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/CIERRE_RECURSOS_6G1.md",
+      "bytes": 17366,
+      "real_lines": 215,
+      "sha256": "fc3989db32e0364277dff7fde6aedca7bf34b75eca4fa2ec35fe1526235ee092",
+      "git_blob_sha": "2550e46adc98b81412d69bd2fbd77bb3cab078f4"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/REGISTRO_RIESGOS_6G1.md",
+      "bytes": 11194,
+      "real_lines": 34,
+      "sha256": "b82f599c36b04859573b2fd10263b100b2445cbb016ce5a3466ea44b9d27ef1d",
+      "git_blob_sha": "b5e7eda96d0a20999fd14f53b2134d7f822b5b27"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/INFORME_AUDITORIA_ESTATICA_INTEGRACION_6G1.md",
+      "bytes": 18231,
+      "real_lines": 108,
+      "sha256": "2bc6e12650b9cc26f4c8f6bac1be44ee980e3d237fbe45723d49ee7d4f6b9e6d",
+      "git_blob_sha": "6cba4168424a74d109ddfba9761a6c011f6f4442"
+    },
+    {
+      "path": "AUDITORIA_6G1_2026-11-27/18C_aclaracion_C9_y_exclusividad_UID/ACLARACION_CRIS_C9_Y_EXCLUSIVIDAD_UID.md",
+      "bytes": 9453,
+      "real_lines": 67,
+      "sha256": "e5fcb16841fe4fa6a363ba7ad6904b0b3bf1525d64fcf82b9d6734348e08ce33",
+      "git_blob_sha": "329a129c4b78345802f3109edb596a5e45ed3789"
+    },
+    {
+      "path": "AUDITORIA_6G1_2026-11-27/18D_aclaracion_exclusividad_observada_vs_garantizada/ACLARACION_CRIS_EXCLUSIVIDAD_OBSERVADA_VS_GARANTIZADA.md",
+      "bytes": 4860,
+      "real_lines": 46,
+      "sha256": "74751509148e7e2ebdc9de6e7edd9562e6d92af82cd4e30f98a80d1085136a9a",
+      "git_blob_sha": "b0ee8d9ba5c97435757fe484dcb785c61a28ed41"
+    }
+  ],
+  "verified_python_inventory_matching_reference_commit": [
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py",
+      "bytes": 108714,
+      "real_lines": 2312,
+      "sha256": "a4c157e7607f52a229cb35506ca9c5a57b86d30a6da179fec59ad7df445c416a",
+      "git_blob_sha": "51f99e4523405b237c15e9ec4b2ec45dc8832fb5"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/MOTOR_SEP_SDV-SDI_EVO.py",
+      "bytes": 115079,
+      "real_lines": 2440,
+      "sha256": "25ababfa4a177e46ce93460d937045795f8f2b0c75241d9b7ba71a8889f0e1e1",
+      "git_blob_sha": "49d91918cf4e96a02e249d8379b3e383c9bffc16"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/sdv_sdi_mqr_engine.py",
+      "bytes": 172439,
+      "real_lines": 3840,
+      "sha256": "0c6a6d32b3702d87c2e5be52edb16a58b9c2fa56aa2dbd39a7c37c2fe789d372",
+      "git_blob_sha": "b38d54a67be2282cd99db53c127e89770558c3fe"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/lectura_segura_6g1.py",
+      "bytes": 68652,
+      "real_lines": 1422,
+      "sha256": "b6f7d7eb2646c37fac0a912b777a83369d9e31d8e50d756f36db213a93690caf",
+      "git_blob_sha": "be049048990cc4d3e8c30cd909169c756dc1d0c5"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/atribucion_6f.py",
+      "bytes": 25503,
+      "real_lines": 564,
+      "sha256": "dcc251e35d3c222218694444e640d7ffab3fb963d3e7e7f774434ae5f1b8ca48",
+      "git_blob_sha": "a4308c3c4d9f2b95287f2cd2e2de2c6efa99997d"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/audio_integridad_6g.py",
+      "bytes": 13444,
+      "real_lines": 351,
+      "sha256": "7d97d4545d8f67c099b1d59a38e76199ca658c4a600470afccb5cac545401f76",
+      "git_blob_sha": "057d5c4d1340f04d4c0b46de3eb09cde5399490d"
+    },
+    {
+      "path": "ETAPA_6G1_CORRECCION_LECTURA_SEGURA/motores/wav_integridad_6f.py",
+      "bytes": 15032,
+      "real_lines": 377,
+      "sha256": "3e03930e083fccbd1bfddc88195aa4bc228058ae6827a74011d56606ae1012d1",
+      "git_blob_sha": "c80d061e9e979493795f4501145a69cfdae93f05"
+    }
+  ]
+}
