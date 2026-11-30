@@ -37,7 +37,7 @@ import time
 
 PROBE_ID = "PC-02"
 PROBE_NAME = "soundfile_wav_flac_b1_vs_b2"
-PROBE_VERSION = "1.2.0"
+PROBE_VERSION = "1.2.1"
 
 ST_NOT_ENTERED = "NOT_ENTERED"
 ST_OPEN_OWNED = "OPEN_OWNED"
@@ -409,12 +409,17 @@ class InputAnchorProbe:
         fd = os.open(self.filename, flags, dir_fd=self.dir_fd)
         self.fd = fd
         self.state = ST_OPEN_OWNED
-        stamp, raw_bytes, err = _read_bytes_and_stamp_pread(fd)
-        if err is not None:
-            self.close()
-            raise RuntimeError(f"Sello inicial fallido ({err})")
-        self.stamp0 = stamp
-        return stamp, raw_bytes
+        sealed_ok = False
+        try:
+            stamp, raw_bytes, err = _read_bytes_and_stamp_pread(fd)
+            if err is not None:
+                raise RuntimeError(f"Sello inicial fallido ({err})")
+            self.stamp0 = stamp
+            sealed_ok = True
+            return stamp, raw_bytes
+        finally:
+            if not sealed_ok:
+                self.close()
 
     def verify_final(self):
         if self.state != ST_OPEN_OWNED or self.fd is None:
@@ -502,11 +507,6 @@ class B1PreadVirtualReader:
     """
 
     def __init__(self, sf_mod, np_mod, fd_anchor, locked_size, max_pread_slice=65536):
-        self._sf = sf_mod
-        self._np = np_mod
-        self._ffi = sf_mod._ffi
-        self._snd = sf_mod._snd
-        self.vstate = _PreadVirtualState(fd_anchor, locked_size, max_pread_slice)
         self.lifecycle_state = ST_NOT_ENTERED
         self._sndfile = None
         self._sfinfo = None
@@ -516,6 +516,11 @@ class B1PreadVirtualReader:
         self.channels = 0
         self.samplerate = 0
         self.frames = 0
+        self._sf = sf_mod
+        self._np = np_mod
+        self._ffi = sf_mod._ffi
+        self._snd = sf_mod._snd
+        self.vstate = _PreadVirtualState(fd_anchor, locked_size, max_pread_slice)
 
     def _check_post_c_call(self, context_op):
         if self.vstate.interrupted:
@@ -693,6 +698,11 @@ class B1PreadVirtualReader:
             return self.lifecycle_state
         if self.lifecycle_state == ST_NOT_ENTERED or self._sndfile is None:
             self.vstate.closed = True
+            self.vstate.fd_anchor = -1
+            self._vio = None
+            self._callbacks = None
+            self._userdata = None
+            self._sfinfo = None
             return self.lifecycle_state
 
         self.lifecycle_state = ST_CLOSE_DISPATCHED
@@ -1142,27 +1152,38 @@ def _prepare_independent_pcm_reference(
         }
 
 
-def _safe_close_handle(handle, label, teardown_errors):
+def _safe_close_handle(handle, label, close_errors):
+    if handle is None:
+        return ST_NOT_ENTERED
     try:
-        return handle.close()
+        st = handle.close()
     except Exception as exc:
-        teardown_errors.append(f"close({label}): {type(exc).__name__}: {exc}")
+        close_errors.append(f"close({label}): {type(exc).__name__}: {exc}")
         return ST_CLOSE_ATTEMPTED_UNCONFIRMED
+    if st not in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED):
+        close_errors.append(f"close({label}): estado={st}")
+    return st
 
 
-def _safe_verify_final_anchor(anchor, teardown_errors):
+def _safe_verify_final_anchor(anchor, verify_errors):
+    if anchor is None:
+        return False, "anchor_not_initialized"
     try:
-        return anchor.verify_final()
+        ok, msg = anchor.verify_final()
     except Exception as exc:
         msg = f"verify_final: {type(exc).__name__}: {exc}"
-        teardown_errors.append(msg)
+        verify_errors.append(msg)
         return False, msg
+    if not ok:
+        verify_errors.append(f"verify_final: {msg}")
+    return ok, msg
 
 
 def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag):
     """
-    Evalúa B1 de forma completamente aislada de B2, incluyendo verificación final
-    y cierre dentro de la gestión estructurada de errores (H2).
+    Evalúa B1 de forma completamente aislada de B2, protegiendo bajo una única
+    región `try ... finally` la adquisición del ancla propia, la construcción y
+    apertura de los lectores (`r1`, `r2`, `rt`), la verificación final y los cierres (H2).
     """
     phases = {
         "reference_preparation": ref_diag["status"],
@@ -1186,30 +1207,14 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             "phases": phases,
         }
 
-    teardown_errors = []
-    anchor = InputAnchorProbe(dir_fd, filename)
-    try:
-        anchor.open_and_seal()
-    except Exception as exc:
-        _safe_close_handle(anchor, "anchor_b1_init", teardown_errors)
-        phases["open"] = "ERROR"
-        return {
-            "alternative": "B1_PreadVirtualIO",
-            "status": "UNKNOWN",
-            "error_state": "ERROR",
-            "failure_category": "open",
-            "phase": "open",
-            "detail": f"no se pudo abrir InputAnchor propio de B1 ({type(exc).__name__}: {exc})",
-            "phases": phases,
-        }
-
-    t0 = time.monotonic()
-    r1 = B1PreadVirtualReader(
-        sf_mod, np_mod, anchor.fd, anchor.stamp0["st_size"], max_pread_slice=512
-    )
-    r2 = B1PreadVirtualReader(
-        sf_mod, np_mod, anchor.fd, anchor.stamp0["st_size"], max_pread_slice=1024
-    )
+    close_errors = []
+    verify_errors = []
+    anchor = None
+    anchor_sealed = False
+    anchor_init_failed = False
+    unwinding_signal = True
+    r1 = None
+    r2 = None
     rt = None
     failure_cat = None
     failure_detail = None
@@ -1222,9 +1227,29 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
     ca = ST_NOT_ENTERED
     fin_ok = False
     fin_msg = "NOT_RUN"
+    t0 = time.monotonic()
 
     try:
         try:
+            anchor = InputAnchorProbe(dir_fd, filename)
+            anchor.open_and_seal()
+            anchor_sealed = True
+        except Exception as exc:
+            anchor_init_failed = True
+            phases["open"] = "ERROR"
+            failure_cat = "open"
+            failure_detail = (
+                f"no se pudo abrir InputAnchor propio de B1 ({type(exc).__name__}: {exc})"
+            )
+            raise
+
+        try:
+            r1 = B1PreadVirtualReader(
+                sf_mod, np_mod, anchor.fd, anchor.stamp0["st_size"], max_pread_slice=512
+            )
+            r2 = B1PreadVirtualReader(
+                sf_mod, np_mod, anchor.fd, anchor.stamp0["st_size"], max_pread_slice=1024
+            )
             r1.open()
             r2.open()
             phases["open"] = "OK"
@@ -1289,14 +1314,14 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             raise
 
         trunc_ok = False
-        rt = B1PreadVirtualReader(
-            sf_mod,
-            np_mod,
-            anchor.fd,
-            anchor.stamp0["st_size"] + 64,
-            max_pread_slice=2048,
-        )
         try:
+            rt = B1PreadVirtualReader(
+                sf_mod,
+                np_mod,
+                anchor.fd,
+                anchor.stamp0["st_size"] + 64,
+                max_pread_slice=2048,
+            )
             rt.open()
             _ = rt.read_span(0, SYNTH_FRAMES)
         except LecturaVirtualFallida6G1 as exc_v:
@@ -1333,34 +1358,75 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
                 phases["integrity"] = "ERROR"
                 failure_cat = "integrity"
                 failure_detail = f"diferencia frente a referencia independiente: r1={diff_r1}, r2={diff_r2}"
-    except KeyboardInterrupt:
-        raise
-    except SystemExit:
-        raise
+        unwinding_signal = False
     except Exception as exc_unexp:
+        unwinding_signal = False
         if failure_cat is None:
             failure_cat = "unexpected_body_exception"
             failure_detail = f"{type(exc_unexp).__name__}: {exc_unexp}"
     finally:
-        # Cierre y verificación final incluidos dentro de gestión aislada de errores (H2)
-        c1 = _safe_close_handle(r1, "b1_r1", teardown_errors)
-        c2 = _safe_close_handle(r2, "b1_r2", teardown_errors)
-        ct = (
-            _safe_close_handle(rt, "b1_rt_trunc", teardown_errors)
-            if rt is not None
-            else ST_NOT_ENTERED
-        )
-        fin_ok, fin_msg = _safe_verify_final_anchor(anchor, teardown_errors)
-        ca = _safe_close_handle(anchor, "b1_anchor", teardown_errors)
+        # Cierre protegido de todos los recursos adquiridos (incluyendo fallos de construcción o señales)
+        c1 = _safe_close_handle(r1, "b1_r1", close_errors)
+        c2 = _safe_close_handle(r2, "b1_r2", close_errors)
+        ct = _safe_close_handle(rt, "b1_rt_trunc", close_errors)
+        if anchor_sealed and not unwinding_signal:
+            fin_ok, fin_msg = _safe_verify_final_anchor(anchor, verify_errors)
+        ca = _safe_close_handle(anchor, "b1_anchor", close_errors)
+        if anchor_sealed and ca != ST_CLOSED_CONFIRMED and not any(
+            "close(b1_anchor)" in err_item for err_item in close_errors
+        ):
+            close_errors.append(
+                f"close(b1_anchor): se esperaba CLOSED_CONFIRMED, obtenido {ca}"
+            )
 
     elapsed_ms = round((time.monotonic() - t0) * 1000.0, 3)
+    teardown_errors = verify_errors + close_errors
+
+    if anchor_init_failed:
+        if close_errors or (c1, c2, ct) != (
+            ST_NOT_ENTERED,
+            ST_NOT_ENTERED,
+            ST_NOT_ENTERED,
+        ) or ca not in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED):
+            phases["close"] = "ERROR"
+            detail_msg = (
+                f"{failure_detail} | teardown: {'; '.join(teardown_errors)}"
+                if teardown_errors
+                else failure_detail
+            )
+            return {
+                "alternative": "B1_PreadVirtualIO",
+                "status": "FAIL",
+                "error_state": "ERROR",
+                "failure_category": "close",
+                "phase": "close",
+                "detail": detail_msg,
+                "phases": phases,
+                "teardown_errors": teardown_errors,
+                "close_states": {"r1": c1, "r2": c2, "rt_trunc": ct, "anchor": ca},
+                "elapsed_ms": elapsed_ms,
+            }
+        phases["close"] = "OK" if ca == ST_CLOSED_CONFIRMED else "NOT_RUN"
+        return {
+            "alternative": "B1_PreadVirtualIO",
+            "status": "UNKNOWN",
+            "error_state": "ERROR",
+            "failure_category": "open",
+            "phase": "open",
+            "detail": failure_detail,
+            "phases": phases,
+            "teardown_errors": teardown_errors,
+            "close_states": {"r1": c1, "r2": c2, "rt_trunc": ct, "anchor": ca},
+            "elapsed_ms": elapsed_ms,
+        }
+
     phases["final_verification"] = "OK" if fin_ok else "ERROR"
     expected_closes_ok = (
         c1 in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and c2 in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and ct in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and ca == ST_CLOSED_CONFIRMED
-        and not teardown_errors
+        and not close_errors
     )
     phases["close"] = "OK" if expected_closes_ok else "ERROR"
 
@@ -1370,10 +1436,12 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
     if phases["close"] == "ERROR" and failure_cat is None:
         failure_cat = "close"
         failure_detail = (
-            "; ".join(teardown_errors)
-            if teardown_errors
+            "; ".join(close_errors)
+            if close_errors
             else f"estados de cierre: {[c1, c2, ct, ca]}"
         )
+    elif failure_cat not in (None, "final_verification", "close") and teardown_errors:
+        failure_detail = f"{failure_detail} | teardown: {'; '.join(teardown_errors)}"
 
     if failure_cat is not None:
         status = "FAIL"
@@ -1402,8 +1470,9 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
 
 def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag):
     """
-    Evalúa B2 de forma completamente aislada de B1, incluyendo verificación final
-    y cierre dentro de la gestión estructurada de errores (H2).
+    Evalúa B2 de forma completamente aislada de B1, protegiendo bajo una única
+    región `try ... finally` la adquisición del ancla propia, la construcción y
+    apertura de los lectores (`q1`, `q2`), la verificación final y los cierres (H2).
     """
     phases = {
         "reference_preparation": ref_diag["status"],
@@ -1417,26 +1486,14 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
         "close": "NOT_RUN",
     }
 
-    teardown_errors = []
-    anchor = InputAnchorProbe(dir_fd, filename)
-    try:
-        anchor.open_and_seal()
-    except Exception as exc:
-        _safe_close_handle(anchor, "anchor_b2_init", teardown_errors)
-        phases["open"] = "ERROR"
-        return {
-            "alternative": "B2_ReopenVerifiedFD",
-            "status": "UNKNOWN",
-            "error_state": "ERROR",
-            "failure_category": "open",
-            "phase": "open",
-            "detail": f"no se pudo abrir InputAnchor propio de B2 ({type(exc).__name__}: {exc})",
-            "phases": phases,
-        }
-
-    t0 = time.monotonic()
-    q1 = B2ReopenVerifiedReader(sf_mod, anchor)
-    q2 = B2ReopenVerifiedReader(sf_mod, anchor)
+    close_errors = []
+    verify_errors = []
+    anchor = None
+    anchor_sealed = False
+    anchor_init_failed = False
+    unwinding_signal = True
+    q1 = None
+    q2 = None
     failure_cat = None
     failure_detail = None
     diff_q1 = None
@@ -1446,9 +1503,25 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
     ca = ST_NOT_ENTERED
     fin_ok = False
     fin_msg = "NOT_RUN"
+    t0 = time.monotonic()
 
     try:
         try:
+            anchor = InputAnchorProbe(dir_fd, filename)
+            anchor.open_and_seal()
+            anchor_sealed = True
+        except Exception as exc:
+            anchor_init_failed = True
+            phases["open"] = "ERROR"
+            failure_cat = "open"
+            failure_detail = (
+                f"no se pudo abrir InputAnchor propio de B2 ({type(exc).__name__}: {exc})"
+            )
+            raise
+
+        try:
+            q1 = B2ReopenVerifiedReader(sf_mod, anchor)
+            q2 = B2ReopenVerifiedReader(sf_mod, anchor)
             q1.open()
             q2.open()
             phases["open"] = "OK"
@@ -1522,28 +1595,72 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
                 phases["integrity"] = "ERROR"
                 failure_cat = "integrity"
                 failure_detail = f"diferencia frente a referencia independiente: q1={diff_q1}, q2={diff_q2}"
-    except KeyboardInterrupt:
-        raise
-    except SystemExit:
-        raise
+        unwinding_signal = False
     except Exception as exc_unexp:
+        unwinding_signal = False
         if failure_cat is None:
             failure_cat = "unexpected_body_exception"
             failure_detail = f"{type(exc_unexp).__name__}: {exc_unexp}"
     finally:
-        # Cierre y verificación final incluidos dentro de gestión aislada de errores (H2)
-        cq1 = _safe_close_handle(q1, "b2_q1", teardown_errors)
-        cq2 = _safe_close_handle(q2, "b2_q2", teardown_errors)
-        fin_ok, fin_msg = _safe_verify_final_anchor(anchor, teardown_errors)
-        ca = _safe_close_handle(anchor, "b2_anchor", teardown_errors)
+        # Cierre protegido de todos los recursos adquiridos (incluyendo fallos de construcción o señales)
+        cq1 = _safe_close_handle(q1, "b2_q1", close_errors)
+        cq2 = _safe_close_handle(q2, "b2_q2", close_errors)
+        if anchor_sealed and not unwinding_signal:
+            fin_ok, fin_msg = _safe_verify_final_anchor(anchor, verify_errors)
+        ca = _safe_close_handle(anchor, "b2_anchor", close_errors)
+        if anchor_sealed and ca != ST_CLOSED_CONFIRMED and not any(
+            "close(b2_anchor)" in err_item for err_item in close_errors
+        ):
+            close_errors.append(
+                f"close(b2_anchor): se esperaba CLOSED_CONFIRMED, obtenido {ca}"
+            )
 
     elapsed_ms = round((time.monotonic() - t0) * 1000.0, 3)
+    teardown_errors = verify_errors + close_errors
+
+    if anchor_init_failed:
+        if close_errors or (cq1, cq2) != (
+            ST_NOT_ENTERED,
+            ST_NOT_ENTERED,
+        ) or ca not in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED):
+            phases["close"] = "ERROR"
+            detail_msg = (
+                f"{failure_detail} | teardown: {'; '.join(teardown_errors)}"
+                if teardown_errors
+                else failure_detail
+            )
+            return {
+                "alternative": "B2_ReopenVerifiedFD",
+                "status": "FAIL",
+                "error_state": "ERROR",
+                "failure_category": "close",
+                "phase": "close",
+                "detail": detail_msg,
+                "phases": phases,
+                "teardown_errors": teardown_errors,
+                "close_states": {"q1": cq1, "q2": cq2, "anchor": ca},
+                "elapsed_ms": elapsed_ms,
+            }
+        phases["close"] = "OK" if ca == ST_CLOSED_CONFIRMED else "NOT_RUN"
+        return {
+            "alternative": "B2_ReopenVerifiedFD",
+            "status": "UNKNOWN",
+            "error_state": "ERROR",
+            "failure_category": "open",
+            "phase": "open",
+            "detail": failure_detail,
+            "phases": phases,
+            "teardown_errors": teardown_errors,
+            "close_states": {"q1": cq1, "q2": cq2, "anchor": ca},
+            "elapsed_ms": elapsed_ms,
+        }
+
     phases["final_verification"] = "OK" if fin_ok else "ERROR"
     closes_ok = (
         cq1 in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and cq2 in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and ca == ST_CLOSED_CONFIRMED
-        and not teardown_errors
+        and not close_errors
     )
     phases["close"] = "OK" if closes_ok else "ERROR"
 
@@ -1553,10 +1670,12 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
     if phases["close"] == "ERROR" and failure_cat is None:
         failure_cat = "close"
         failure_detail = (
-            "; ".join(teardown_errors)
-            if teardown_errors
+            "; ".join(close_errors)
+            if close_errors
             else f"estados de cierre: {[cq1, cq2, ca]}"
         )
+    elif failure_cat not in (None, "final_verification", "close") and teardown_errors:
+        failure_detail = f"{failure_detail} | teardown: {'; '.join(teardown_errors)}"
 
     if failure_cat is not None:
         status = "FAIL"
