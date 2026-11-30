@@ -4,27 +4,26 @@
 Sonda independiente PC-02 — Lectura controlada de audio WAV / FLAC (B1 vs B2).
 
 Propósito:
-- Evaluar de forma metodológicamente independiente en Android 16 / HyperOS /
-  Termux ARM64 (`aarch64`), sin declarar ganador por anticipado, las dos
+- Evaluar de forma metodológica y operacionalmente independiente en Android 16 /
+  HyperOS / Termux ARM64 (`aarch64`), sin declarar ganador por anticipado, las dos
   alternativas de lectores con cursores independientes de `6G.1`:
     * B1 — `PreadVirtualIO` (`SF_VIRTUAL_IO` de `libsndfile` sobre `os.pread`).
     * B2 — `ReopenVerifiedFD` (`os.open` independiente + verificación `fstat`
       contra `InputAnchor` vivo + `sf_open_fd(..., closefd=False)`).
-- Obtiene la referencia PCM por una vía independiente tanto de B1 como de B2:
-    * WAV (`FLOAT`): verdad matemática cuantizada `float32 -> float64` verificada
-      contra un parser RIFF/WAVE en Python puro sobre bytes leídos con `os.pread`.
-    * FLAC (`PCM_16`): verdad matemática cuantizada `int16 / 32768.0` verificada
-      contra cabecera RFC 9639 `STREAMINFO` en Python puro + decodificación en
-      memoria `io.BytesIO` independiente de B1 y B2.
-- Un fallo en la referencia marca las comparaciones afectadas como `UNKNOWN` sin
-  favorecer a ninguna alternativa; un fallo de B1 no impide evaluar B2 y viceversa.
-- Conserva todos los archivos sintéticos creados e informa sus rutas e identidades
-  `(st_dev, st_ino)` (cero borrado automático; limpieza manual por el usuario).
+- Obtiene la referencia PCM por una vía independiente tanto de B1 como de B2.
+- Aísla B1 y B2 bajo límites de excepción `Exception` independientes (preservando
+  `KeyboardInterrupt` y `SystemExit`), incluyendo sus fases de verificación final
+  y cierre, sin compartir anclas, descriptores ni estado mutable.
+- Registra inmediatamente cada directorio y archivo creado en `generated_artifacts`
+  (incluyendo fallos parciales y marcando `identity_confirmed = False` sin inventar
+  `(st_dev, st_ino)` si fallara la acreditación de identidad).
+- Valida los directorios destino recorriendo desde `/` cada componente con `dir_fd`,
+  `os.lstat` y `os.open(O_DIRECTORY | O_NOFOLLOW)` y comprobando que estén vacíos.
+- Cero borrado automático (`MANUAL_ONLY_CONSERVED_FOR_INSPECTION`).
 - Sin ejecución automática al importar (`--plan` devuelve `NOT_EXECUTED`).
 """
 
 import argparse
-import errno
 import hashlib
 import io
 import json
@@ -38,7 +37,7 @@ import time
 
 PROBE_ID = "PC-02"
 PROBE_NAME = "soundfile_wav_flac_b1_vs_b2"
-PROBE_VERSION = "1.1.0"
+PROBE_VERSION = "1.2.0"
 
 ST_NOT_ENTERED = "NOT_ENTERED"
 ST_OPEN_OWNED = "OPEN_OWNED"
@@ -107,22 +106,18 @@ def build_plan_description():
             "sintéticos frente a una referencia PCM independiente de ambas alternativas."
         ),
         "operations_if_authorized": [
-            "Validar sin seguir enlaces simbólicos que --dir-privado / --dir-compartido "
-            "sean rutas absolutas canónicas dentro de $HOME/fase0_... o "
-            "/storage/emulated/0/fase0_... y estén vacías.",
+            "Abrir '/' como descriptor de directorio y recorrer componente a componente "
+            "(lstat + open O_DIRECTORY|O_NOFOLLOW + comparación lstat/fstat) toda la raíz "
+            "permitida ($HOME o /storage/emulated/0) y la subruta fase0_..., comprobando "
+            "que el directorio destino esté vacío antes de crear objetos.",
             "Importar numpy y soundfile registrando versiones exactas (incl. libsndfile).",
-            "Crear subdirectorio pc02_run_<utc>_<pid> y dos archivos sintéticos exclusivos "
-            "(sintetico_pc02.wav y sintetico_pc02.flac) de 4096 frames estéreo.",
-            "Construir y verificar la referencia PCM por vía independiente de B1 y B2 "
-            "(parser RIFF/IEEE-754 puro para WAV; STREAMINFO RFC 9639 + BytesIO cruzado "
-            "con señal cuantizada exacta para FLAC).",
-            "Evaluar B1 de forma aislada (apertura, búsqueda, lectura concurrente con "
-            "reensamblado parcial, EOF legítimo, detección no destructiva de truncamiento, "
-            "integridad frente a referencia independiente y cierre en 5 estados).",
-            "Evaluar B2 de forma aislada e independiente de B1 (apertura con verificación "
-            "fstat contra InputAnchor propio, búsqueda, lectura concurrente, EOF legítimo, "
-            "integridad frente a referencia independiente y cierre único closefd=False).",
-            "Conservar todos los archivos sintéticos e informar rutas e identidades (st_dev, st_ino).",
+            "Crear subdirectorio pc02_run_<utc>_<pid> y los archivos sintetico_pc02.wav y "
+            "sintetico_pc02.flac registrando cada objeto inmediatamente al crearlo.",
+            "Construir y verificar la referencia PCM por vía independiente de B1 y B2.",
+            "Ejecutar B1 y B2 bajo límites de excepción Exception independientes (incluyendo "
+            "verificación final y cierre, sin compartir descriptores ni estado mutable y "
+            "preservando KeyboardInterrupt/SystemExit).",
+            "Conservar todos los artefactos sin ningún borrado automático.",
         ],
     }
 
@@ -141,10 +136,12 @@ def _protected_inodes_nofollow():
 def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
     """
     Valida y abre un directorio destino aislado cumpliendo H3:
-    - Ruta absoluta canónica.
-    - Ubicación expresamente permitida ($HOME/fase0_... o /storage/emulated/0/fase0_...).
-    - Cero seguimiento de enlaces simbólicos (O_NOFOLLOW + lstat componente a componente).
-    - Directorio destino demostrado vacío antes de crear cualquier archivo.
+    - Comienza desde '/', abierto como descriptor de directorio (O_RDONLY|O_DIRECTORY|O_NOFOLLOW).
+    - Recorre cada componente de la raíz permitida ($HOME o /storage/emulated/0) y cada
+      componente del subárbol fase0_... usando dir_fd, os.lstat y os.open(O_DIRECTORY|O_NOFOLLOW),
+      comparando (st_dev, st_ino) de lstat contra fstat en cada paso.
+    - No usa realpath(); rechaza enlaces simbólicos, errores de acceso e inconsistencias.
+    - Comprueba que el directorio destino esté vacío antes de crear cualquier archivo.
     """
     if not isinstance(raw_path, str) or not raw_path or raw_path.strip() != raw_path:
         return False, "ruta vacía o con espacios extremos"
@@ -152,37 +149,24 @@ def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
         return False, "se exige ruta absoluta explícita"
 
     cleaned = raw_path[:-1] if (len(raw_path) > 1 and raw_path.endswith("/")) else raw_path
-    if "//" in cleaned or os.path.normpath(cleaned) != cleaned:
-        return False, "se exige ruta canónica normalizada sin '.', '..' ni barras duplicadas"
-
-    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-    protected_inos = _protected_inodes_nofollow()
+    if cleaned == "/" or "//" in cleaned or os.path.normpath(cleaned) != cleaned:
+        return False, "se exige ruta canónica normalizada distinta de '/' sin '.', '..' ni '//'"
 
     if expected_domain == "termux_privado":
         home_raw = os.environ.get("HOME", "")
-        if not home_raw or not home_raw.startswith("/"):
-            return False, "variable HOME ausente o no absoluta"
+        if not home_raw or not home_raw.startswith("/") or home_raw.strip() != home_raw:
+            return False, "variable HOME ausente, con espacios o no absoluta"
         allowed_root = home_raw[:-1] if (len(home_raw) > 1 and home_raw.endswith("/")) else home_raw
-        if os.path.normpath(allowed_root) != allowed_root or allowed_root == "/":
+        if allowed_root == "/" or "//" in allowed_root or os.path.normpath(allowed_root) != allowed_root:
             return False, "raíz HOME inválida o no canónica"
-        try:
-            st_root_l = os.lstat(allowed_root)
-        except OSError as exc:
-            return False, f"no se pudo verificar HOME con lstat ({exc})"
-        if stat.S_ISLNK(st_root_l.st_mode) or not stat.S_ISDIR(st_root_l.st_mode):
-            return False, "HOME no es un directorio real"
     elif expected_domain == "android_compartido":
         allowed_root = "/storage/emulated/0"
-        for anc in ("/storage", "/storage/emulated", "/storage/emulated/0"):
-            try:
-                st_anc = os.lstat(anc)
-            except OSError as exc:
-                return False, f"no se pudo verificar ancestro {anc} sin seguir symlinks ({exc})"
-            if stat.S_ISLNK(st_anc.st_mode) or not stat.S_ISDIR(st_anc.st_mode):
-                return False, f"ancestro {anc} es enlace simbólico o no es directorio real"
-        st_root_l = st_anc
     else:
         return False, f"dominio desconocido: {expected_domain}"
+
+    root_parts = allowed_root[1:].split("/")
+    if any(p in ("", ".", "..") for p in root_parts):
+        return False, "la raíz permitida contiene componentes inválidos"
 
     if not cleaned.startswith(allowed_root + "/"):
         return (
@@ -196,46 +180,55 @@ def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
             False,
             f"el primer subdirectorio bajo {allowed_root} debe comenzar por 'fase0_'",
         )
-
     for seg in rel_parts:
         if seg.lower() in FORBIDDEN_SEGMENTS:
             return False, f"segmento de ruta prohibido o reservado: {seg}"
 
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    protected_inos = _protected_inodes_nofollow()
+
     try:
-        cur_fd = os.open(allowed_root, dir_flags)
+        st_slash_l = os.lstat("/")
     except OSError as exc:
-        return False, f"no se pudo abrir raíz permitida con O_NOFOLLOW ({exc})"
+        return False, f"no se pudo ejecutar lstat('/') ({exc})"
+    if stat.S_ISLNK(st_slash_l.st_mode) or not stat.S_ISDIR(st_slash_l.st_mode):
+        return False, "la raíz '/' no es un directorio real"
 
     try:
-        st_cur_f = os.fstat(cur_fd)
-        if (int(st_cur_f.st_dev), int(st_cur_f.st_ino)) != (
-            int(st_root_l.st_dev),
-            int(st_root_l.st_ino),
-        ):
-            os.close(cur_fd)
-            return False, "cambio concurrente de identidad en raíz permitida"
-        if (int(st_cur_f.st_dev), int(st_cur_f.st_ino)) in protected_inos:
-            os.close(cur_fd)
-            return False, "raíz coincide con directorio protegido"
+        cur_fd = os.open("/", dir_flags)
+    except OSError as exc:
+        return False, f"no se pudo abrir '/' como directorio con O_NOFOLLOW ({exc})"
 
-        for comp in rel_parts:
+    try:
+        st_slash_f = os.fstat(cur_fd)
+        if not stat.S_ISDIR(st_slash_f.st_mode) or (
+            int(st_slash_f.st_dev),
+            int(st_slash_f.st_ino),
+        ) != (int(st_slash_l.st_dev), int(st_slash_l.st_ino)):
+            os.close(cur_fd)
+            return False, "inconsistencia de identidad lstat/fstat al abrir '/'"
+
+        steps = [(comp, "allowed_root", idx == len(root_parts) - 1) for idx, comp in enumerate(root_parts)]
+        steps.extend((comp, "target_subpath", True) for comp in rel_parts)
+
+        for comp, role, check_protected in steps:
             try:
                 st_l = os.lstat(comp, dir_fd=cur_fd)
             except OSError as exc:
                 os.close(cur_fd)
-                return False, f"componente '{comp}' inaccesible o inexistente ({exc})"
+                return False, f"componente '{comp}' ({role}) inaccesible o inexistente ({exc})"
             if stat.S_ISLNK(st_l.st_mode):
                 os.close(cur_fd)
-                return False, f"enlace simbólico rechazado en componente '{comp}'"
+                return False, f"enlace simbólico rechazado en componente '{comp}' ({role})"
             if not stat.S_ISDIR(st_l.st_mode):
                 os.close(cur_fd)
-                return False, f"componente '{comp}' no es directorio real"
+                return False, f"componente '{comp}' ({role}) no es directorio real"
 
             try:
                 next_fd = os.open(comp, dir_flags, dir_fd=cur_fd)
             except OSError as exc:
                 os.close(cur_fd)
-                return False, f"no se pudo abrir '{comp}' con O_NOFOLLOW ({exc})"
+                return False, f"fallo al abrir componente '{comp}' ({role}) con O_DIRECTORY|O_NOFOLLOW ({exc})"
             os.close(cur_fd)
             cur_fd = next_fd
 
@@ -246,10 +239,10 @@ def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
                 int(st_l.st_ino),
             ):
                 os.close(cur_fd)
-                return False, f"identidad inconsistente al abrir componente '{comp}'"
-            if ident_f in protected_inos:
+                return False, f"inconsistencia lstat/fstat en componente '{comp}' ({role})"
+            if check_protected and ident_f in protected_inos:
                 os.close(cur_fd)
-                return False, f"componente '{comp}' coincide con inodo protegido"
+                return False, f"componente '{comp}' ({role}) coincide con inodo protegido"
 
         fd_scan = os.open(".", dir_flags, dir_fd=cur_fd)
         try:
@@ -274,6 +267,8 @@ def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
             os.close(cur_fd)
         except OSError:
             pass
+        if not isinstance(exc, Exception):
+            raise
         return False, f"error validando directorio aislado ({type(exc).__name__}: {exc})"
 
 
@@ -284,6 +279,68 @@ def _validate_isolated_target_dir(raw_path, expected_domain="termux_privado"):
     fd_t, clean_p = res
     os.close(fd_t)
     return True, clean_p
+
+
+def _mkdir_and_register_immediate(parent_fd, name, full_path, dir_flags, artifacts):
+    """
+    Crea un directorio con mkdir(..., dir_fd=...) y lo registra INMEDIATAMENTE en
+    `artifacts`, marcando `identity_confirmed = False` sin inventar `(st_dev, st_ino)`
+    si fallara su acreditación posterior.
+    """
+    os.mkdir(name, 0o700, dir_fd=parent_fd)
+    fd_sub = None
+    try:
+        fd_sub = os.open(name, dir_flags, dir_fd=parent_fd)
+        st_f = os.fstat(fd_sub)
+    except OSError as exc_open:
+        if fd_sub is not None:
+            try:
+                os.close(fd_sub)
+            except OSError:
+                pass
+        try:
+            st_l = os.lstat(name, dir_fd=parent_fd)
+            if stat.S_ISDIR(st_l.st_mode) and not stat.S_ISLNK(st_l.st_mode):
+                entry = {
+                    "kind": "directory",
+                    "path": full_path,
+                    "identity_confirmed": True,
+                    "identity_source": "lstat_fallback",
+                    "st_dev": int(st_l.st_dev),
+                    "st_ino": int(st_l.st_ino),
+                    "limitation": f"directorio creado pero open/fstat falló ({exc_open})",
+                }
+            else:
+                entry = {
+                    "kind": "directory",
+                    "path": full_path,
+                    "identity_confirmed": False,
+                    "st_dev": None,
+                    "st_ino": None,
+                    "limitation": "directorio creado pero lstat no acreditó S_ISDIR sin symlink",
+                }
+        except OSError as exc_l:
+            entry = {
+                "kind": "directory",
+                "path": full_path,
+                "identity_confirmed": False,
+                "st_dev": None,
+                "st_ino": None,
+                "limitation": f"directorio creado pero fstat/lstat fallaron ({exc_open}; {exc_l})",
+            }
+        artifacts.append(entry)
+        raise
+
+    ident = (int(st_f.st_dev), int(st_f.st_ino))
+    entry = {
+        "kind": "directory",
+        "path": full_path,
+        "identity_confirmed": True,
+        "st_dev": ident[0],
+        "st_ino": ident[1],
+    }
+    artifacts.append(entry)
+    return fd_sub, ident, entry
 
 
 def _read_bytes_and_stamp_pread(fd):
@@ -362,10 +419,16 @@ class InputAnchorProbe:
     def verify_final(self):
         if self.state != ST_OPEN_OWNED or self.fd is None:
             return False, f"estado inválido en verify_final: {self.state}"
-        stamp_fin, _, err = _read_bytes_and_stamp_pread(self.fd)
+        try:
+            stamp_fin, _, err = _read_bytes_and_stamp_pread(self.fd)
+        except OSError as exc_r:
+            return False, f"error OSError releyendo descriptor anclado ({exc_r})"
         if err is not None or stamp_fin != self.stamp0:
             return False, f"cambio en descriptor anclado ({err})"
-        st_path = os.lstat(self.filename, dir_fd=self.dir_fd)
+        try:
+            st_path = os.lstat(self.filename, dir_fd=self.dir_fd)
+        except OSError as exc_l:
+            return False, f"error lstat en entrada nominal dir_fd ({exc_l})"
         if stat.S_ISLNK(st_path.st_mode) or not stat.S_ISREG(st_path.st_mode):
             return False, "la entrada dejó de ser archivo regular sin symlinks"
         path_meta = (
@@ -635,7 +698,17 @@ class B1PreadVirtualReader:
         self.lifecycle_state = ST_CLOSE_DISPATCHED
         snd_ptr = self._sndfile
         self._sndfile = None
-        rc = int(self._snd.sf_close(snd_ptr))
+        try:
+            rc = int(self._snd.sf_close(snd_ptr))
+        except Exception:
+            self.vstate.closed = True
+            self.vstate.fd_anchor = -1
+            self._vio = None
+            self._callbacks = None
+            self._userdata = None
+            self.lifecycle_state = ST_CLOSE_ATTEMPTED_UNCONFIRMED
+            return self.lifecycle_state
+
         self.vstate.closed = True
         self.vstate.fd_anchor = -1
         self._vio = None
@@ -747,74 +820,182 @@ def _build_analytic_base_signal(np_mod):
     return np_mod.stack([ch0, ch1], axis=1)
 
 
-def _write_synthetic_containers(sf_mod, np_mod, dir_fd):
+def _write_single_synthetic_container_and_register(
+    sf_mod,
+    dir_fd,
+    run_full_path,
+    filename,
+    fmt,
+    subtype,
+    pcm_data,
+    expected_math_f64,
+    artifacts,
+):
     """
-    Genera WAV (FLOAT IEEE-754) y FLAC (PCM_16 exacto) y devuelve sus identidades,
-    tamaños y verdades matemáticas exactas para verificación independiente (H2).
+    Crea un archivo de audio sintético exclusivo registrándolo INMEDIATAMENTE en
+    `artifacts` nada más crear el inodo con `os.open(O_CREAT|O_EXCL)` y acreditar
+    `fstat`/`lstat` (H1), antes de escribir muestras o pasar al siguiente archivo.
     """
-    sig_base = _build_analytic_base_signal(np_mod)
+    full_path = f"{run_full_path}/{filename}"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    fd_w = os.open(filename, flags, 0o600, dir_fd=dir_fd)
+    writer = None
+    writer_close_unconfirmed = False
+    entry = None
+    try:
+        try:
+            st0 = os.fstat(fd_w)
+            entry = {
+                "kind": "file",
+                "format": fmt,
+                "path": full_path,
+                "identity_confirmed": True,
+                "st_dev": int(st0.st_dev),
+                "st_ino": int(st0.st_ino),
+                "size_bytes": 0,
+                "write_complete": False,
+            }
+        except OSError as exc_st:
+            try:
+                st_l = os.lstat(filename, dir_fd=dir_fd)
+                if stat.S_ISREG(st_l.st_mode) and not stat.S_ISLNK(st_l.st_mode):
+                    entry = {
+                        "kind": "file",
+                        "format": fmt,
+                        "path": full_path,
+                        "identity_confirmed": True,
+                        "identity_source": "lstat_fallback",
+                        "st_dev": int(st_l.st_dev),
+                        "st_ino": int(st_l.st_ino),
+                        "size_bytes": int(st_l.st_size),
+                        "write_complete": False,
+                        "limitation": f"fstat inicial falló ({exc_st})",
+                    }
+                else:
+                    entry = {
+                        "kind": "file",
+                        "format": fmt,
+                        "path": full_path,
+                        "identity_confirmed": False,
+                        "st_dev": None,
+                        "st_ino": None,
+                        "size_bytes": None,
+                        "write_complete": False,
+                        "limitation": f"fstat inicial falló ({exc_st}) y lstat no acreditó regular",
+                    }
+            except OSError as exc_l:
+                entry = {
+                    "kind": "file",
+                    "format": fmt,
+                    "path": full_path,
+                    "identity_confirmed": False,
+                    "st_dev": None,
+                    "st_ino": None,
+                    "size_bytes": None,
+                    "write_complete": False,
+                    "limitation": f"archivo creado pero fstat/lstat fallaron ({exc_st}; {exc_l})",
+                }
+            artifacts.append(entry)
+            raise
 
-    # 1. WAV FLOAT: cuantización explícita float32 -> float64 sin redondeo adicional
+        # Registro inmediato en generated_artifacts antes de codificar audio (H1)
+        artifacts.append(entry)
+
+        try:
+            writer = sf_mod.SoundFile(
+                fd_w,
+                mode="w",
+                samplerate=SYNTH_SR,
+                channels=SYNTH_CHANNELS,
+                format=fmt,
+                subtype=subtype,
+                closefd=False,
+            )
+            writer.write(pcm_data)
+            writer.flush()
+            try:
+                writer.close()
+            except Exception as exc_wc:
+                writer_close_unconfirmed = True
+                raise RuntimeError(
+                    f"SoundFile.close() de escritura falló ({type(exc_wc).__name__}: {exc_wc})"
+                )
+            writer = None
+            os.fsync(fd_w)
+        except Exception as exc_w:
+            try:
+                st_p = os.fstat(fd_w)
+                entry["size_bytes"] = int(st_p.st_size)
+            except OSError:
+                pass
+            entry["limitation"] = f"creado pero escritura de {fmt} incompleta ({type(exc_w).__name__}: {exc_w})"
+            raise
+
+        try:
+            st_end = os.fstat(fd_w)
+            entry["size_bytes"] = int(st_end.st_size)
+            if (int(st_end.st_dev), int(st_end.st_ino)) != (entry["st_dev"], entry["st_ino"]):
+                entry["identity_confirmed"] = False
+                entry["st_dev"] = None
+                entry["st_ino"] = None
+                entry["limitation"] = "discrepancia de (st_dev, st_ino) tras escritura"
+        except OSError as exc_end:
+            entry["limitation"] = f"escritura completada pero fstat final falló ({exc_end})"
+
+        entry["write_complete"] = True
+        return {
+            "filename": filename,
+            "st_dev": entry["st_dev"],
+            "st_ino": entry["st_ino"],
+            "size_bytes": entry["size_bytes"],
+            "expected_math_f64": expected_math_f64,
+        }
+    finally:
+        if writer is not None and not writer_close_unconfirmed:
+            try:
+                writer.close()
+            except Exception:
+                writer_close_unconfirmed = True
+        if not writer_close_unconfirmed:
+            try:
+                os.close(fd_w)
+            except OSError:
+                pass
+
+
+def _write_synthetic_containers(sf_mod, np_mod, dir_fd, run_full_path, artifacts):
+    """Genera WAV y FLAC registrando cada archivo inmediatamente al crearlo (H1)."""
+    sig_base = _build_analytic_base_signal(np_mod)
+
     sig_wav_f32 = sig_base.astype(np_mod.float32)
     expected_wav_f64 = sig_wav_f32.astype(np_mod.float64)
-    fd_wav = os.open("sintetico_pc02.wav", flags, 0o600, dir_fd=dir_fd)
-    try:
-        writer_w = sf_mod.SoundFile(
-            fd_wav,
-            mode="w",
-            samplerate=SYNTH_SR,
-            channels=SYNTH_CHANNELS,
-            format="WAV",
-            subtype="FLOAT",
-            closefd=False,
-        )
-        writer_w.write(sig_wav_f32)
-        writer_w.flush()
-        writer_w.close()
-        os.fsync(fd_wav)
-        st_wav = os.fstat(fd_wav)
-    finally:
-        os.close(fd_wav)
+    wav_meta = _write_single_synthetic_container_and_register(
+        sf_mod,
+        dir_fd,
+        run_full_path,
+        "sintetico_pc02.wav",
+        "WAV",
+        "FLOAT",
+        sig_wav_f32,
+        expected_wav_f64,
+        artifacts,
+    )
 
-    # 2. FLAC PCM_16: enteros int16 exactos -> escala exacta 2^-15 en float64
     sig_flac_i16 = np_mod.round(sig_base * 16384.0).astype(np_mod.int16)
     expected_flac_f64 = sig_flac_i16.astype(np_mod.float64) / 32768.0
-    fd_flac = os.open("sintetico_pc02.flac", flags, 0o600, dir_fd=dir_fd)
-    try:
-        writer_f = sf_mod.SoundFile(
-            fd_flac,
-            mode="w",
-            samplerate=SYNTH_SR,
-            channels=SYNTH_CHANNELS,
-            format="FLAC",
-            subtype="PCM_16",
-            closefd=False,
-        )
-        writer_f.write(sig_flac_i16)
-        writer_f.flush()
-        writer_f.close()
-        os.fsync(fd_flac)
-        st_flac = os.fstat(fd_flac)
-    finally:
-        os.close(fd_flac)
+    flac_meta = _write_single_synthetic_container_and_register(
+        sf_mod,
+        dir_fd,
+        run_full_path,
+        "sintetico_pc02.flac",
+        "FLAC",
+        "PCM_16",
+        sig_flac_i16,
+        expected_flac_f64,
+        artifacts,
+    )
 
-    return {
-        "WAV": {
-            "filename": "sintetico_pc02.wav",
-            "st_dev": int(st_wav.st_dev),
-            "st_ino": int(st_wav.st_ino),
-            "size_bytes": int(st_wav.st_size),
-            "expected_math_f64": expected_wav_f64,
-        },
-        "FLAC": {
-            "filename": "sintetico_pc02.flac",
-            "st_dev": int(st_flac.st_dev),
-            "st_ino": int(st_flac.st_ino),
-            "size_bytes": int(st_flac.st_size),
-            "expected_math_f64": expected_flac_f64,
-        },
-    }
+    return {"WAV": wav_meta, "FLAC": flac_meta}
 
 
 def _parse_wav_float32_pure_python(raw_bytes, np_mod):
@@ -900,14 +1081,25 @@ def _prepare_independent_pcm_reference(
     try:
         stamp, raw_bytes = anchor_ref.open_and_seal()
     except Exception as exc:
-        anchor_ref.close()
+        try:
+            anchor_ref.close()
+        except Exception:
+            pass
         return None, {
             "status": "ERROR",
             "phase": "reference_preparation",
             "method": "independent_pread_and_math_cross_check",
             "error": f"fallo al leer bytes sellados para referencia ({type(exc).__name__}: {exc})",
         }
-    close_st = anchor_ref.close()
+
+    try:
+        close_st = anchor_ref.close()
+    except Exception as exc_c:
+        return None, {
+            "status": "ERROR",
+            "phase": "reference_preparation",
+            "error": f"excepción cerrando ancla de referencia ({type(exc_c).__name__}: {exc_c})",
+        }
     if close_st != ST_CLOSED_CONFIRMED:
         return None, {
             "status": "ERROR",
@@ -950,8 +1142,28 @@ def _prepare_independent_pcm_reference(
         }
 
 
+def _safe_close_handle(handle, label, teardown_errors):
+    try:
+        return handle.close()
+    except Exception as exc:
+        teardown_errors.append(f"close({label}): {type(exc).__name__}: {exc}")
+        return ST_CLOSE_ATTEMPTED_UNCONFIRMED
+
+
+def _safe_verify_final_anchor(anchor, teardown_errors):
+    try:
+        return anchor.verify_final()
+    except Exception as exc:
+        msg = f"verify_final: {type(exc).__name__}: {exc}"
+        teardown_errors.append(msg)
+        return False, msg
+
+
 def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag):
-    """Evalúa B1 de forma completamente aislada de B2, diferenciando fases de fallo."""
+    """
+    Evalúa B1 de forma completamente aislada de B2, incluyendo verificación final
+    y cierre dentro de la gestión estructurada de errores (H2).
+    """
     phases = {
         "reference_preparation": ref_diag["status"],
         "open": "NOT_RUN",
@@ -960,6 +1172,7 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
         "eof_handling": "NOT_RUN",
         "truncation_detection": "NOT_RUN",
         "integrity": "NOT_RUN",
+        "final_verification": "NOT_RUN",
         "close": "NOT_RUN",
     }
 
@@ -968,20 +1181,25 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             "alternative": "B1_PreadVirtualIO",
             "status": "UNKNOWN",
             "failure_category": "open",
-            "reason": "soundfile no expone _ffi/_snd para SF_VIRTUAL_IO directo",
+            "phase": "open",
+            "detail": "soundfile no expone _ffi/_snd para SF_VIRTUAL_IO directo",
             "phases": phases,
         }
 
+    teardown_errors = []
     anchor = InputAnchorProbe(dir_fd, filename)
     try:
         anchor.open_and_seal()
     except Exception as exc:
-        anchor.close()
+        _safe_close_handle(anchor, "anchor_b1_init", teardown_errors)
+        phases["open"] = "ERROR"
         return {
             "alternative": "B1_PreadVirtualIO",
             "status": "UNKNOWN",
+            "error_state": "ERROR",
             "failure_category": "open",
-            "reason": f"no se pudo abrir InputAnchor propio de B1 ({type(exc).__name__}: {exc})",
+            "phase": "open",
+            "detail": f"no se pudo abrir InputAnchor propio de B1 ({type(exc).__name__}: {exc})",
             "phases": phases,
         }
 
@@ -998,9 +1216,14 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
     diff_r1 = None
     diff_r2 = None
     partial_reassembly_ok = False
+    c1 = ST_NOT_ENTERED
+    c2 = ST_NOT_ENTERED
+    ct = ST_NOT_ENTERED
+    ca = ST_NOT_ENTERED
+    fin_ok = False
+    fin_msg = "NOT_RUN"
 
     try:
-        # 1. Apertura
         try:
             r1.open()
             r2.open()
@@ -1011,7 +1234,6 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             failure_detail = f"{type(exc).__name__}: {exc}"
             raise
 
-        # 2. Búsqueda explícita (adelante y atrás)
         try:
             pos_a = r1.seek_frame(2048)
             pos_b = r1.seek_frame(0)
@@ -1025,7 +1247,6 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             failure_detail = f"{type(exc).__name__}: {exc}"
             raise
 
-        # 3. Lectura concurrente intercalada y reensamblado de lecturas parciales
         try:
             a1 = r1.read_span(0, 1024)
             b1 = r2.read_span(2048, 1024)
@@ -1053,7 +1274,6 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
                 failure_detail = f"{type(exc).__name__}: {exc}"
             raise
 
-        # 4. Manejo de EOF legítimo (lectura atravesando SYNTH_FRAMES y en EOF exacto)
         try:
             tail = r1.read_span(SYNTH_FRAMES - 196, 300)
             at_eof = r1.read_frames(64)
@@ -1068,7 +1288,6 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             failure_detail = f"{type(exc).__name__}: {exc}"
             raise
 
-        # 5. Detección no destructiva de truncamiento (locked_size = st_size + 64)
         trunc_ok = False
         rt = B1PreadVirtualReader(
             sf_mod,
@@ -1085,7 +1304,9 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
         except Exception as exc_other:
             phases["truncation_detection"] = "ERROR"
             failure_cat = "truncation_detection"
-            failure_detail = f"excepción inesperada en prueba de truncamiento ({type(exc_other).__name__}: {exc_other})"
+            failure_detail = (
+                f"excepción inesperada en prueba de truncamiento ({type(exc_other).__name__}: {exc_other})"
+            )
             raise
         if not trunc_ok:
             phases["truncation_detection"] = "ERROR"
@@ -1094,7 +1315,6 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             raise RuntimeError(failure_detail)
         phases["truncation_detection"] = "OK"
 
-        # 6. Integridad contra referencia independiente y consistencia entre cursores
         internal_consistency_diff = float(np_mod.max(np_mod.abs(cat_r1 - cat_r2)))
         if internal_consistency_diff != 0.0:
             phases["integrity"] = "ERROR"
@@ -1115,26 +1335,45 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
                 failure_detail = f"diferencia frente a referencia independiente: r1={diff_r1}, r2={diff_r2}"
     except KeyboardInterrupt:
         raise
-    except Exception:
-        pass
+    except SystemExit:
+        raise
+    except Exception as exc_unexp:
+        if failure_cat is None:
+            failure_cat = "unexpected_body_exception"
+            failure_detail = f"{type(exc_unexp).__name__}: {exc_unexp}"
     finally:
-        c1 = r1.close()
-        c2 = r2.close()
-        ct = rt.close() if rt is not None else ST_NOT_ENTERED
-        fin_ok, fin_msg = anchor.verify_final()
-        ca = anchor.close()
+        # Cierre y verificación final incluidos dentro de gestión aislada de errores (H2)
+        c1 = _safe_close_handle(r1, "b1_r1", teardown_errors)
+        c2 = _safe_close_handle(r2, "b1_r2", teardown_errors)
+        ct = (
+            _safe_close_handle(rt, "b1_rt_trunc", teardown_errors)
+            if rt is not None
+            else ST_NOT_ENTERED
+        )
+        fin_ok, fin_msg = _safe_verify_final_anchor(anchor, teardown_errors)
+        ca = _safe_close_handle(anchor, "b1_anchor", teardown_errors)
 
     elapsed_ms = round((time.monotonic() - t0) * 1000.0, 3)
+    phases["final_verification"] = "OK" if fin_ok else "ERROR"
     expected_closes_ok = (
         c1 in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and c2 in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and ct in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and ca == ST_CLOSED_CONFIRMED
+        and not teardown_errors
     )
-    phases["close"] = "OK" if (expected_closes_ok and fin_ok) else "ERROR"
+    phases["close"] = "OK" if expected_closes_ok else "ERROR"
+
+    if not fin_ok and failure_cat is None:
+        failure_cat = "final_verification"
+        failure_detail = fin_msg
     if phases["close"] == "ERROR" and failure_cat is None:
-        failure_cat = "integrity" if not fin_ok else "close"
-        failure_detail = fin_msg if not fin_ok else f"estados de cierre: {[c1, c2, ct, ca]}"
+        failure_cat = "close"
+        failure_detail = (
+            "; ".join(teardown_errors)
+            if teardown_errors
+            else f"estados de cierre: {[c1, c2, ct, ca]}"
+        )
 
     if failure_cat is not None:
         status = "FAIL"
@@ -1149,8 +1388,10 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
         "alternative": "B1_PreadVirtualIO",
         "status": status,
         "failure_category": failure_cat,
+        "phase": failure_cat,
         "detail": failure_detail,
         "phases": phases,
+        "teardown_errors": teardown_errors,
         "max_abs_diff_reader1": diff_r1,
         "max_abs_diff_reader2": diff_r2,
         "partial_read_reassembly_exercised": partial_reassembly_ok,
@@ -1160,7 +1401,10 @@ def _evaluate_b1_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
 
 
 def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag):
-    """Evalúa B2 de forma completamente aislada de B1, diferenciando fases de fallo."""
+    """
+    Evalúa B2 de forma completamente aislada de B1, incluyendo verificación final
+    y cierre dentro de la gestión estructurada de errores (H2).
+    """
     phases = {
         "reference_preparation": ref_diag["status"],
         "open": "NOT_RUN",
@@ -1169,19 +1413,24 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
         "eof_handling": "NOT_RUN",
         "truncation_detection": "VALIDATED_BY_ANCHOR_STAMP_WINDOW",
         "integrity": "NOT_RUN",
+        "final_verification": "NOT_RUN",
         "close": "NOT_RUN",
     }
 
+    teardown_errors = []
     anchor = InputAnchorProbe(dir_fd, filename)
     try:
         anchor.open_and_seal()
     except Exception as exc:
-        anchor.close()
+        _safe_close_handle(anchor, "anchor_b2_init", teardown_errors)
+        phases["open"] = "ERROR"
         return {
             "alternative": "B2_ReopenVerifiedFD",
             "status": "UNKNOWN",
+            "error_state": "ERROR",
             "failure_category": "open",
-            "reason": f"no se pudo abrir InputAnchor propio de B2 ({type(exc).__name__}: {exc})",
+            "phase": "open",
+            "detail": f"no se pudo abrir InputAnchor propio de B2 ({type(exc).__name__}: {exc})",
             "phases": phases,
         }
 
@@ -1192,9 +1441,13 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
     failure_detail = None
     diff_q1 = None
     diff_q2 = None
+    cq1 = ST_NOT_ENTERED
+    cq2 = ST_NOT_ENTERED
+    ca = ST_NOT_ENTERED
+    fin_ok = False
+    fin_msg = "NOT_RUN"
 
     try:
-        # 1. Apertura verificada por (st_dev, st_ino)
         try:
             q1.open()
             q2.open()
@@ -1205,7 +1458,6 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             failure_detail = f"{type(exc).__name__}: {exc}"
             raise
 
-        # 2. Búsqueda explícita
         try:
             p1 = q1.seek_frame(1500)
             p2 = q1.seek_frame(0)
@@ -1219,7 +1471,6 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             failure_detail = f"{type(exc).__name__}: {exc}"
             raise
 
-        # 3. Lectura concurrente intercalada
         try:
             x1 = q1.read_span(0, 1500)
             y1 = q2.read_span(2500, 1596)
@@ -1239,7 +1490,6 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             failure_detail = f"{type(exc).__name__}: {exc}"
             raise
 
-        # 4. Manejo de EOF legítimo
         try:
             tail = q1.read_span(SYNTH_FRAMES - 196, 300)
             at_eof = q1.read_frames(64)
@@ -1254,7 +1504,6 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
             failure_detail = f"{type(exc).__name__}: {exc}"
             raise
 
-        # 5. Integridad contra referencia independiente y consistencia entre cursores
         internal_diff = float(np_mod.max(np_mod.abs(cat_q1 - cat_q2)))
         if internal_diff != 0.0:
             phases["integrity"] = "ERROR"
@@ -1275,24 +1524,39 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
                 failure_detail = f"diferencia frente a referencia independiente: q1={diff_q1}, q2={diff_q2}"
     except KeyboardInterrupt:
         raise
-    except Exception:
-        pass
+    except SystemExit:
+        raise
+    except Exception as exc_unexp:
+        if failure_cat is None:
+            failure_cat = "unexpected_body_exception"
+            failure_detail = f"{type(exc_unexp).__name__}: {exc_unexp}"
     finally:
-        cq1 = q1.close()
-        cq2 = q2.close()
-        fin_ok, fin_msg = anchor.verify_final()
-        ca = anchor.close()
+        # Cierre y verificación final incluidos dentro de gestión aislada de errores (H2)
+        cq1 = _safe_close_handle(q1, "b2_q1", teardown_errors)
+        cq2 = _safe_close_handle(q2, "b2_q2", teardown_errors)
+        fin_ok, fin_msg = _safe_verify_final_anchor(anchor, teardown_errors)
+        ca = _safe_close_handle(anchor, "b2_anchor", teardown_errors)
 
     elapsed_ms = round((time.monotonic() - t0) * 1000.0, 3)
+    phases["final_verification"] = "OK" if fin_ok else "ERROR"
     closes_ok = (
         cq1 in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and cq2 in (ST_CLOSED_CONFIRMED, ST_NOT_ENTERED)
         and ca == ST_CLOSED_CONFIRMED
+        and not teardown_errors
     )
-    phases["close"] = "OK" if (closes_ok and fin_ok) else "ERROR"
+    phases["close"] = "OK" if closes_ok else "ERROR"
+
+    if not fin_ok and failure_cat is None:
+        failure_cat = "final_verification"
+        failure_detail = fin_msg
     if phases["close"] == "ERROR" and failure_cat is None:
-        failure_cat = "integrity" if not fin_ok else "close"
-        failure_detail = fin_msg if not fin_ok else f"estados de cierre: {[cq1, cq2, ca]}"
+        failure_cat = "close"
+        failure_detail = (
+            "; ".join(teardown_errors)
+            if teardown_errors
+            else f"estados de cierre: {[cq1, cq2, ca]}"
+        )
 
     if failure_cat is not None:
         status = "FAIL"
@@ -1307,8 +1571,10 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
         "alternative": "B2_ReopenVerifiedFD",
         "status": status,
         "failure_category": failure_cat,
+        "phase": failure_cat,
         "detail": failure_detail,
         "phases": phases,
+        "teardown_errors": teardown_errors,
         "max_abs_diff_reader1": diff_q1,
         "max_abs_diff_reader2": diff_q2,
         "close_states": {"q1": cq1, "q2": cq2, "anchor": ca},
@@ -1316,8 +1582,43 @@ def _evaluate_b2_independent(sf_mod, np_mod, dir_fd, filename, ref_pcm, ref_diag
     }
 
 
+def _run_isolated_alternative_boundary(alt_label, evaluator_fn, *args):
+    """
+    Límite de excepción independiente en el coordinador (H2):
+    - Captura exclusivamente `Exception` (preservando `KeyboardInterrupt`,
+      `SystemExit` y demás señales de interrupción del proceso).
+    - Cualquier excepción ordinaria escapada produce resultado explícito
+      `UNKNOWN` / `error_state = 'ERROR'` con fase y detalle identificables;
+      jamás produce `PASS` ni impide ejecutar la otra alternativa.
+    """
+    try:
+        res = evaluator_fn(*args)
+    except Exception as exc:
+        return {
+            "alternative": alt_label,
+            "status": "UNKNOWN",
+            "error_state": "ERROR",
+            "escaped_exception": True,
+            "failure_category": "escaped_unexpected_exception",
+            "phase": "coordinator_exception_boundary",
+            "detail": f"{type(exc).__name__}: {exc}",
+        }
+
+    if not isinstance(res, dict) or res.get("status") not in ("PASS", "FAIL", "UNKNOWN"):
+        return {
+            "alternative": alt_label,
+            "status": "UNKNOWN",
+            "error_state": "ERROR",
+            "escaped_exception": False,
+            "failure_category": "invalid_evaluator_return",
+            "phase": "coordinator_exception_boundary",
+            "detail": f"retorno inválido del evaluador: {res!r}",
+        }
+    return res
+
+
 def _aggregate_statuses(statuses):
-    if "FAIL" in statuses:
+    if "ERROR" in statuses or "FAIL" in statuses:
         return "FAIL"
     if "UNKNOWN" in statuses:
         return "UNKNOWN"
@@ -1328,12 +1629,29 @@ def _evaluate_container_independently(sf_mod, np_mod, fd_run, container_label, m
     ref_pcm, ref_diag = _prepare_independent_pcm_reference(
         sf_mod, np_mod, fd_run, container_label, meta_entry
     )
-    # B1 y B2 se ejecutan de forma independiente pase lo que pase en el otro
-    b1_res = _evaluate_b1_independent(
-        sf_mod, np_mod, fd_run, meta_entry["filename"], ref_pcm, ref_diag
+    # Copias desacopladas + límites de excepción independientes (H2)
+    ref_for_b1 = ref_pcm.copy() if ref_pcm is not None else None
+    ref_for_b2 = ref_pcm.copy() if ref_pcm is not None else None
+
+    b1_res = _run_isolated_alternative_boundary(
+        "B1_PreadVirtualIO",
+        _evaluate_b1_independent,
+        sf_mod,
+        np_mod,
+        fd_run,
+        meta_entry["filename"],
+        ref_for_b1,
+        dict(ref_diag),
     )
-    b2_res = _evaluate_b2_independent(
-        sf_mod, np_mod, fd_run, meta_entry["filename"], ref_pcm, ref_diag
+    b2_res = _run_isolated_alternative_boundary(
+        "B2_ReopenVerifiedFD",
+        _evaluate_b2_independent,
+        sf_mod,
+        np_mod,
+        fd_run,
+        meta_entry["filename"],
+        ref_for_b2,
+        dict(ref_diag),
     )
     return {
         "container": container_label,
@@ -1362,31 +1680,13 @@ def _run_pc02_on_location(label, raw_dir, sf_mod, np_mod):
     fd_run = None
 
     try:
-        os.mkdir(run_name, 0o700, dir_fd=fd_base)
-        fd_run = os.open(run_name, dir_flags, dir_fd=fd_base)
-        st_run = os.fstat(fd_run)
-        artifacts.append(
-            {
-                "kind": "directory",
-                "path": run_full_path,
-                "st_dev": int(st_run.st_dev),
-                "st_ino": int(st_run.st_ino),
-            }
+        fd_run, _run_ident, _run_art = _mkdir_and_register_immediate(
+            fd_base, run_name, run_full_path, dir_flags, artifacts
         )
 
-        synth_meta = _write_synthetic_containers(sf_mod, np_mod, fd_run)
-        for fmt_key in ("WAV", "FLAC"):
-            m = synth_meta[fmt_key]
-            artifacts.append(
-                {
-                    "kind": "file",
-                    "format": fmt_key,
-                    "path": f"{run_full_path}/{m['filename']}",
-                    "st_dev": m["st_dev"],
-                    "st_ino": m["st_ino"],
-                    "size_bytes": m["size_bytes"],
-                }
-            )
+        synth_meta = _write_synthetic_containers(
+            sf_mod, np_mod, fd_run, run_full_path, artifacts
+        )
 
         wav_res = _evaluate_container_independently(
             sf_mod, np_mod, fd_run, "WAV", synth_meta["WAV"]
@@ -1412,6 +1712,10 @@ def _run_pc02_on_location(label, raw_dir, sf_mod, np_mod):
         overall = _aggregate_statuses(
             [b1_summary["overall_status"], b2_summary["overall_status"]]
         )
+        if overall == "PASS" and not all(
+            a.get("identity_confirmed") is True for a in artifacts
+        ):
+            overall = "UNKNOWN"
 
         return {
             "location_label": label,
@@ -1442,7 +1746,10 @@ def _run_pc02_on_location(label, raw_dir, sf_mod, np_mod):
                 os.close(fd_run)
             except OSError:
                 pass
-        os.close(fd_base)
+        try:
+            os.close(fd_base)
+        except OSError:
+            pass
 
 
 def build_arg_parser():
@@ -1562,7 +1869,7 @@ def main(argv=None):
             "libsndfile_version": getattr(sf_mod, "__libsndfile_version__", None),
             "cffi_exposed": bool(hasattr(sf_mod, "_ffi") and hasattr(sf_mod, "_snd")),
         },
-        "cleanup_policy": "MANUAL_ONLY_NO_AUTOMATIC_DELETION",
+        "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
         "locations": {},
     }
 

@@ -5,16 +5,18 @@ Sonda independiente PC-01 — Evaluación de renameat2(RENAME_NOREPLACE) en Andr
 
 Propósito:
 - Evaluar en un directorio aislado, permitido y previamente vacío (privado de Termux
-  bajo `$HOME/fase0_...` y/o compartido de Android bajo `/storage/emulated/0/fase0_...`)
-  la disponibilidad real y semántica de `renameat2(..., RENAME_NOREPLACE)` anclado a `dir_fd`.
+  bajo `$HOME/fase0_...` y/o compartido de Android bajo `/storage/emulated/0/fase0_...`,
+  recorridos componente a componente desde `/` con `O_DIRECTORY | O_NOFOLLOW`) la
+  disponibilidad real y semántica de `renameat2(..., RENAME_NOREPLACE)` anclado a `dir_fd`.
 - Comprobar: (1) resolución del símbolo en Bionic/libc (`aarch64`), (2) metadatos
   `fstat` del directorio padre (`st_uid`, permisos `0o022`), (3) publicación cuando
   el destino no existe, (4) rechazo `EEXIST` cuando el destino existe, (5) ausencia
   total de sobrescritura del destino existente y (6) adjunción atómica entre dos
   `dir_fd` (`stage -> subdirectorio`).
-- Conserva íntegramente todos los archivos y directorios sintéticos generados e
-  informa sus rutas e identidades `(st_dev, st_ino)` (cero borrado automático;
-  la limpieza posterior de Fase 0 es estrictamente manual bajo decisión del usuario).
+- Registra inmediatamente cada directorio y archivo creado en `generated_artifacts`
+  (incluyendo fallos parciales y marcando `identity_confirmed = False` sin inventar
+  `(st_dev, st_ino)` si la acreditación de identidad posterior a la creación fallara).
+- Cero borrado automático (`MANUAL_ONLY_CONSERVED_FOR_INSPECTION`).
 - Prohibido cualquier fallback silencioso al renombrado estándar de Python/POSIX.
 - Sin ejecución automática al importar; por defecto (`--plan`) devuelve `NOT_EXECUTED`.
 """
@@ -32,7 +34,7 @@ import time
 
 PROBE_ID = "PC-01"
 PROBE_NAME = "renameat2_noreplace_android_termux"
-PROBE_VERSION = "1.1.0"
+PROBE_VERSION = "1.2.0"
 
 RENAME_NOREPLACE = 1
 NR_RENAMEAT2_BY_ARCH = {
@@ -93,27 +95,24 @@ def build_plan_description():
             "relativo a dir_fd en almacenamiento privado Termux y compartido Android."
         ),
         "operations_if_authorized": [
-            "Validar sin seguir enlaces simbólicos que cada directorio destino sea ruta "
-            "absoluta canónica, directorio real dentro de una ubicación expresamente "
-            "permitida ($HOME/fase0_... o /storage/emulated/0/fase0_...) y esté vacío.",
-            "Abrir el directorio validado con O_RDONLY|O_DIRECTORY|O_NOFOLLOW y registrar fstat.",
-            "Crear subdirectorio único pc01_run_<utc>_<pid> con mkdir(..., dir_fd=...).",
-            "Crear directorios sintéticos prov_dir y rival_dir con marcadores exclusivos.",
-            "Invocar renameat2(fd_run, 'prov_dir', fd_run, 'final_dir', RENAME_NOREPLACE) "
-            "cuando 'final_dir' no existe.",
-            "Invocar renameat2(fd_run, 'rival_dir', fd_run, 'final_dir', RENAME_NOREPLACE) "
-            "cuando 'final_dir' ya existe y verificar EEXIST e integridad intacta.",
-            "Invocar renameat2 entre dos dir_fd (stage_sub -> final_dir/sub_anclado).",
-            "Conservar todos los archivos sintéticos creados e informar sus rutas e "
-            "identidades (st_dev, st_ino) sin ejecutar ningún borrado automático.",
+            "Abrir '/' como descriptor de directorio y recorrer componente a componente "
+            "(lstat + open O_DIRECTORY|O_NOFOLLOW + comparación lstat/fstat) toda la raíz "
+            "permitida ($HOME o /storage/emulated/0) y la subruta fase0_..., comprobando "
+            "que el directorio destino esté vacío antes de crear objetos.",
+            "Crear subdirectorio pc01_run_<utc>_<pid> y registrarlo de inmediato en "
+            "generated_artifacts tras acreditar su identidad.",
+            "Crear prov_dir, rival_dir y stage_sub con sus archivos sintéticos registrando "
+            "cada objeto inmediatamente al crearlo (conservando registro ante fallos parciales).",
+            "Evaluar publicación sin destino, rechazo EEXIST sin sobrescritura y adjunción "
+            "atómica entre dos dir_fd mediante renameat2(..., RENAME_NOREPLACE).",
+            "Conservar todos los artefactos sin ningún borrado automático.",
         ],
     }
 
 
 def _protected_inodes_nofollow():
     inodes = set()
-    candidates = [".", os.path.dirname(__file__) or "."]
-    for c in candidates:
+    for c in (".", os.path.dirname(__file__) or "."):
         try:
             st = os.lstat(c)
             inodes.add((int(st.st_dev), int(st.st_ino)))
@@ -125,13 +124,12 @@ def _protected_inodes_nofollow():
 def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
     """
     Valida y abre un directorio destino aislado cumpliendo H3:
-    - Ruta absoluta canónica (sin '.', '..' ni segmentos vacíos).
-    - Ubicación expresamente permitida:
-        * termux_privado: $HOME/fase0_<...>
-        * android_compartido: /storage/emulated/0/fase0_<...>
-    - Recorrido componente a componente con O_RDONLY|O_DIRECTORY|O_NOFOLLOW y lstat
-      sin seguir enlaces simbólicos en ningún tramo.
-    - Comprobación demostrada de que el directorio destino está vacío antes de crear archivos.
+    - Comienza desde '/', abierto como descriptor de directorio (O_RDONLY|O_DIRECTORY|O_NOFOLLOW).
+    - Recorre cada componente de la raíz permitida ($HOME o /storage/emulated/0) y cada
+      componente del subárbol fase0_... usando dir_fd, os.lstat y os.open(O_DIRECTORY|O_NOFOLLOW),
+      comparando (st_dev, st_ino) de lstat contra fstat en cada paso.
+    - No usa realpath(); rechaza enlaces simbólicos, errores de acceso e inconsistencias.
+    - Comprueba que el directorio destino esté vacío antes de crear cualquier archivo.
     Devuelve (True, (fd_target, canonical_path)) o (False, motivo).
     """
     if not isinstance(raw_path, str) or not raw_path or raw_path.strip() != raw_path:
@@ -140,37 +138,24 @@ def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
         return False, "se exige ruta absoluta explícita"
 
     cleaned = raw_path[:-1] if (len(raw_path) > 1 and raw_path.endswith("/")) else raw_path
-    if "//" in cleaned or os.path.normpath(cleaned) != cleaned:
-        return False, "se exige ruta canónica normalizada sin '.', '..' ni barras duplicadas"
-
-    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-    protected_inos = _protected_inodes_nofollow()
+    if cleaned == "/" or "//" in cleaned or os.path.normpath(cleaned) != cleaned:
+        return False, "se exige ruta canónica normalizada distinta de '/' sin '.', '..' ni '//'"
 
     if expected_domain == "termux_privado":
         home_raw = os.environ.get("HOME", "")
-        if not home_raw or not home_raw.startswith("/"):
-            return False, "variable HOME ausente o no absoluta para validar ubicación privada"
+        if not home_raw or not home_raw.startswith("/") or home_raw.strip() != home_raw:
+            return False, "variable HOME ausente, con espacios o no absoluta"
         allowed_root = home_raw[:-1] if (len(home_raw) > 1 and home_raw.endswith("/")) else home_raw
-        if os.path.normpath(allowed_root) != allowed_root or allowed_root == "/":
+        if allowed_root == "/" or "//" in allowed_root or os.path.normpath(allowed_root) != allowed_root:
             return False, "raíz HOME inválida o no canónica"
-        try:
-            st_root_l = os.lstat(allowed_root)
-        except OSError as exc:
-            return False, f"no se pudo verificar HOME con lstat ({exc})"
-        if stat.S_ISLNK(st_root_l.st_mode) or not stat.S_ISDIR(st_root_l.st_mode):
-            return False, "HOME no es un directorio real (enlace simbólico o tipo inválido)"
     elif expected_domain == "android_compartido":
         allowed_root = "/storage/emulated/0"
-        for anc in ("/storage", "/storage/emulated", "/storage/emulated/0"):
-            try:
-                st_anc = os.lstat(anc)
-            except OSError as exc:
-                return False, f"no se pudo verificar ancestro {anc} sin seguir symlinks ({exc})"
-            if stat.S_ISLNK(st_anc.st_mode) or not stat.S_ISDIR(st_anc.st_mode):
-                return False, f"ancestro {anc} es enlace simbólico o no es directorio real"
-        st_root_l = st_anc
     else:
         return False, f"dominio de almacenamiento desconocido: {expected_domain}"
+
+    root_parts = allowed_root[1:].split("/")
+    if any(p in ("", ".", "..") for p in root_parts):
+        return False, "la raíz permitida contiene componentes inválidos"
 
     if not cleaned.startswith(allowed_root + "/"):
         return (
@@ -178,54 +163,62 @@ def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
             f"la ruta no está dentro de la ubicación expresamente permitida ({allowed_root}/fase0_...)",
         )
 
-    rel_sub = cleaned[len(allowed_root) + 1 :]
-    rel_parts = rel_sub.split("/")
+    rel_parts = cleaned[len(allowed_root) + 1 :].split("/")
     if not rel_parts or not rel_parts[0].lower().startswith("fase0_"):
         return (
             False,
-            f"el primer subdirectorio bajo {allowed_root} debe comenzar por 'fase0_' "
-            "(ubicación dedicada de Fase 0 obligatoria)",
+            f"el primer subdirectorio bajo {allowed_root} debe comenzar por 'fase0_'",
         )
-
     for seg in rel_parts:
         if seg.lower() in FORBIDDEN_SEGMENTS:
             return False, f"segmento de ruta prohibido o reservado: {seg}"
 
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    protected_inos = _protected_inodes_nofollow()
+
+    # Paso inicial obligatorio en '/'
     try:
-        cur_fd = os.open(allowed_root, dir_flags)
+        st_slash_l = os.lstat("/")
     except OSError as exc:
-        return False, f"no se pudo abrir raíz permitida con O_NOFOLLOW ({exc})"
+        return False, f"no se pudo ejecutar lstat('/') ({exc})"
+    if stat.S_ISLNK(st_slash_l.st_mode) or not stat.S_ISDIR(st_slash_l.st_mode):
+        return False, "la raíz '/' no es un directorio real"
 
     try:
-        st_cur_f = os.fstat(cur_fd)
-        if (int(st_cur_f.st_dev), int(st_cur_f.st_ino)) != (
-            int(st_root_l.st_dev),
-            int(st_root_l.st_ino),
-        ):
-            os.close(cur_fd)
-            return False, "cambio concurrente de identidad en raíz permitida"
-        if (int(st_cur_f.st_dev), int(st_cur_f.st_ino)) in protected_inos:
-            os.close(cur_fd)
-            return False, "raíz coincide con directorio protegido de trabajo/repositorio"
+        cur_fd = os.open("/", dir_flags)
+    except OSError as exc:
+        return False, f"no se pudo abrir '/' como directorio con O_NOFOLLOW ({exc})"
 
-        for comp in rel_parts:
+    try:
+        st_slash_f = os.fstat(cur_fd)
+        if not stat.S_ISDIR(st_slash_f.st_mode) or (
+            int(st_slash_f.st_dev),
+            int(st_slash_f.st_ino),
+        ) != (int(st_slash_l.st_dev), int(st_slash_l.st_ino)):
+            os.close(cur_fd)
+            return False, "inconsistencia de identidad lstat/fstat al abrir '/'"
+
+        steps = [(comp, "allowed_root", idx == len(root_parts) - 1) for idx, comp in enumerate(root_parts)]
+        steps.extend((comp, "target_subpath", True) for comp in rel_parts)
+
+        for comp, role, check_protected in steps:
             try:
                 st_l = os.lstat(comp, dir_fd=cur_fd)
             except OSError as exc:
                 os.close(cur_fd)
-                return False, f"componente '{comp}' inaccesible o inexistente ({exc})"
+                return False, f"componente '{comp}' ({role}) inaccesible o inexistente ({exc})"
             if stat.S_ISLNK(st_l.st_mode):
                 os.close(cur_fd)
-                return False, f"enlace simbólico rechazado en componente '{comp}'"
+                return False, f"enlace simbólico rechazado en componente '{comp}' ({role})"
             if not stat.S_ISDIR(st_l.st_mode):
                 os.close(cur_fd)
-                return False, f"componente '{comp}' no es un directorio real"
+                return False, f"componente '{comp}' ({role}) no es un directorio real"
 
             try:
                 next_fd = os.open(comp, dir_flags, dir_fd=cur_fd)
             except OSError as exc:
                 os.close(cur_fd)
-                return False, f"no se pudo abrir '{comp}' con O_NOFOLLOW ({exc})"
+                return False, f"fallo al abrir componente '{comp}' ({role}) con O_DIRECTORY|O_NOFOLLOW ({exc})"
             os.close(cur_fd)
             cur_fd = next_fd
 
@@ -236,12 +229,12 @@ def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
                 int(st_l.st_ino),
             ):
                 os.close(cur_fd)
-                return False, f"identidad inconsistente al abrir componente '{comp}'"
-            if ident_f in protected_inos:
+                return False, f"inconsistencia lstat/fstat en componente '{comp}' ({role})"
+            if check_protected and ident_f in protected_inos:
                 os.close(cur_fd)
-                return False, f"componente '{comp}' coincide con inodo protegido del proyecto"
+                return False, f"componente '{comp}' ({role}) coincide con inodo protegido del repositorio/trabajo"
 
-        # Demostrar que el directorio destino está vacío sin modificar nada
+        # Demostrar que el directorio destino está vacío antes de crear cualquier archivo
         fd_scan = os.open(".", dir_flags, dir_fd=cur_fd)
         try:
             st_scan = os.fstat(fd_scan)
@@ -253,13 +246,9 @@ def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
                 os.close(cur_fd)
                 return False, "inconsistencia de inodo al verificar directorio vacío"
             with os.scandir(fd_scan) as it:
-                first_entry = next(it, None)
-                if first_entry is not None:
+                if next(it, None) is not None:
                     os.close(cur_fd)
-                    return (
-                        False,
-                        "el directorio destino NO está vacío (se exige directorio vacío)",
-                    )
+                    return False, "el directorio destino NO está vacío (se exige directorio vacío)"
         finally:
             os.close(fd_scan)
 
@@ -269,17 +258,184 @@ def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
             os.close(cur_fd)
         except OSError:
             pass
+        if not isinstance(exc, Exception):
+            raise
         return False, f"error inesperado validando directorio aislado ({type(exc).__name__}: {exc})"
 
 
 def _validate_isolated_target_dir(raw_path, expected_domain="termux_privado"):
-    """Envoltura de validación H3 que cierra el descriptor si sólo se consulta validez."""
     ok, res = _validate_and_open_isolated_empty_dir(raw_path, expected_domain)
     if not ok:
         return False, res
     fd_t, clean_p = res
     os.close(fd_t)
     return True, clean_p
+
+
+def _mkdir_and_register_immediate(parent_fd, name, full_path, dir_flags, artifacts):
+    """
+    Crea un directorio con mkdir(..., dir_fd=...) y lo registra INMEDIATAMENTE en
+    `artifacts`. Si la creación tuvo éxito pero fallara la acreditación de identidad,
+    registra `identity_confirmed = False` con `st_dev = None, st_ino = None`.
+    """
+    os.mkdir(name, 0o700, dir_fd=parent_fd)
+    fd_sub = None
+    try:
+        fd_sub = os.open(name, dir_flags, dir_fd=parent_fd)
+        st_f = os.fstat(fd_sub)
+    except OSError as exc_open:
+        if fd_sub is not None:
+            try:
+                os.close(fd_sub)
+            except OSError:
+                pass
+        try:
+            st_l = os.lstat(name, dir_fd=parent_fd)
+            if stat.S_ISDIR(st_l.st_mode) and not stat.S_ISLNK(st_l.st_mode):
+                entry = {
+                    "kind": "directory",
+                    "path": full_path,
+                    "identity_confirmed": True,
+                    "identity_source": "lstat_fallback",
+                    "st_dev": int(st_l.st_dev),
+                    "st_ino": int(st_l.st_ino),
+                    "limitation": f"directorio creado pero open/fstat falló ({type(exc_open).__name__}: {exc_open})",
+                }
+            else:
+                entry = {
+                    "kind": "directory",
+                    "path": full_path,
+                    "identity_confirmed": False,
+                    "st_dev": None,
+                    "st_ino": None,
+                    "limitation": "directorio creado pero lstat posterior no acreditó S_ISDIR sin symlink",
+                }
+        except OSError as exc_l:
+            entry = {
+                "kind": "directory",
+                "path": full_path,
+                "identity_confirmed": False,
+                "st_dev": None,
+                "st_ino": None,
+                "limitation": (
+                    f"directorio creado por mkdir pero no se pudo acreditar identidad "
+                    f"fstat/lstat ({exc_open}; {exc_l})"
+                ),
+            }
+        artifacts.append(entry)
+        raise
+
+    ident = (int(st_f.st_dev), int(st_f.st_ino))
+    entry = {
+        "kind": "directory",
+        "path": full_path,
+        "identity_confirmed": True,
+        "st_dev": ident[0],
+        "st_ino": ident[1],
+    }
+    artifacts.append(entry)
+    return fd_sub, ident, entry
+
+
+def _write_exclusive_marker_and_register(dir_fd, name, full_path, payload_bytes, artifacts):
+    """
+    Crea un archivo exclusivo con O_CREAT|O_EXCL|O_NOFOLLOW, registra de inmediato su
+    existencia e identidad en `artifacts` antes de escribir el contenido, y actualiza
+    `size_bytes` / `write_complete` al concluir o ante fallo parcial.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    fd = os.open(name, flags, 0o600, dir_fd=dir_fd)
+    entry = None
+    try:
+        try:
+            st0 = os.fstat(fd)
+            entry = {
+                "kind": "file",
+                "path": full_path,
+                "identity_confirmed": True,
+                "st_dev": int(st0.st_dev),
+                "st_ino": int(st0.st_ino),
+                "size_bytes": 0,
+                "write_complete": False,
+            }
+        except OSError as exc_st:
+            try:
+                st_l = os.lstat(name, dir_fd=dir_fd)
+                if stat.S_ISREG(st_l.st_mode) and not stat.S_ISLNK(st_l.st_mode):
+                    entry = {
+                        "kind": "file",
+                        "path": full_path,
+                        "identity_confirmed": True,
+                        "identity_source": "lstat_fallback",
+                        "st_dev": int(st_l.st_dev),
+                        "st_ino": int(st_l.st_ino),
+                        "size_bytes": int(st_l.st_size),
+                        "write_complete": False,
+                        "limitation": f"fstat inicial falló ({exc_st})",
+                    }
+                else:
+                    entry = {
+                        "kind": "file",
+                        "path": full_path,
+                        "identity_confirmed": False,
+                        "st_dev": None,
+                        "st_ino": None,
+                        "size_bytes": None,
+                        "write_complete": False,
+                        "limitation": f"fstat inicial falló ({exc_st}) y lstat no acreditó archivo regular",
+                    }
+            except OSError as exc_l:
+                entry = {
+                    "kind": "file",
+                    "path": full_path,
+                    "identity_confirmed": False,
+                    "st_dev": None,
+                    "st_ino": None,
+                    "size_bytes": None,
+                    "write_complete": False,
+                    "limitation": f"archivo creado pero fstat/lstat fallaron ({exc_st}; {exc_l})",
+                }
+            artifacts.append(entry)
+            raise
+
+        artifacts.append(entry)
+
+        mv = memoryview(payload_bytes)
+        written = 0
+        try:
+            while written < len(mv):
+                n = os.write(fd, mv[written:])
+                if n <= 0:
+                    raise OSError(errno.EIO, "escritura corta cero en marcador")
+                written += n
+            os.fsync(fd)
+        except OSError as exc_w:
+            entry["size_bytes"] = written
+            entry["limitation"] = f"escritura parcial o fallo en fsync ({type(exc_w).__name__}: {exc_w})"
+            raise
+
+        try:
+            st_end = os.fstat(fd)
+            entry["size_bytes"] = int(st_end.st_size)
+            if (int(st_end.st_dev), int(st_end.st_ino)) != (entry["st_dev"], entry["st_ino"]):
+                entry["identity_confirmed"] = False
+                entry["st_dev"] = None
+                entry["st_ino"] = None
+                entry["limitation"] = "discrepancia de (st_dev, st_ino) entre apertura y post-fsync"
+        except OSError as exc_end:
+            entry["size_bytes"] = written
+            entry["limitation"] = f"escritura completada pero fstat final falló ({exc_end})"
+
+        entry["write_complete"] = True
+        return (
+            entry["st_dev"],
+            entry["st_ino"],
+            entry["size_bytes"],
+            hashlib.sha256(payload_bytes).hexdigest(),
+            entry,
+        )
+    finally:
+        os.close(fd)
 
 
 def _resolve_renameat2_callable():
@@ -361,29 +517,6 @@ def _resolve_renameat2_callable():
     }
 
 
-def _write_exclusive_marker(dir_fd, name, payload_bytes):
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-    fd = os.open(name, flags, 0o600, dir_fd=dir_fd)
-    try:
-        st = os.fstat(fd)
-        mv = memoryview(payload_bytes)
-        written = 0
-        while written < len(mv):
-            n = os.write(fd, mv[written:])
-            if n <= 0:
-                raise OSError(errno.EIO, "escritura corta cero en marcador")
-            written += n
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-    return (
-        int(st.st_dev),
-        int(st.st_ino),
-        len(payload_bytes),
-        hashlib.sha256(payload_bytes).hexdigest(),
-    )
-
-
 def _read_verified_marker(dir_fd, name):
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
     fd = os.open(name, flags, dir_fd=dir_fd)
@@ -427,6 +560,22 @@ def _read_verified_marker(dir_fd, name):
         os.close(fd)
 
 
+def _update_renamed_artifact_entry(entry, new_path, obs_ident):
+    if "previous_path" not in entry:
+        entry["previous_path"] = entry["path"]
+    entry["path"] = new_path
+    if obs_ident is None:
+        entry["identity_confirmed"] = False
+        entry["st_dev"] = None
+        entry["st_ino"] = None
+        entry["limitation"] = "renombrado completado pero no se pudo re-acreditar identidad en el destino"
+    elif (entry["st_dev"], entry["st_ino"]) != obs_ident:
+        entry["pre_rename_identity"] = {"st_dev": entry["st_dev"], "st_ino": entry["st_ino"]}
+        entry["st_dev"] = obs_ident[0]
+        entry["st_ino"] = obs_ident[1]
+        entry["limitation"] = "el sistema de archivos reportó un par (st_dev, st_ino) distinto tras renameat2"
+
+
 def _run_probe_on_location(label, raw_dir, renameat2_fn):
     ok_path, open_res = _validate_and_open_isolated_empty_dir(raw_dir, label)
     if not ok_path:
@@ -462,26 +611,23 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn):
             ),
         }
 
-        os.mkdir(run_name, 0o700, dir_fd=fd_base)
-        fd_run = os.open(run_name, dir_flags, dir_fd=fd_base)
-        st_run = os.fstat(fd_run)
-        artifacts.append(
-            {
-                "kind": "directory",
-                "path": run_full_path,
-                "st_dev": int(st_run.st_dev),
-                "st_ino": int(st_run.st_ino),
-            }
+        fd_run, _run_ident, _run_art = _mkdir_and_register_immediate(
+            fd_base, run_name, run_full_path, dir_flags, artifacts
         )
 
-        # 1. Crear prov_dir y marcador original
-        os.mkdir("prov_dir", 0o700, dir_fd=fd_run)
-        fd_prov = os.open("prov_dir", dir_flags, dir_fd=fd_run)
+        # 1. Crear prov_dir y marcador original con registro inmediato (H1)
+        fd_prov, prov_ident, prov_art = _mkdir_and_register_immediate(
+            fd_run, "prov_dir", f"{run_full_path}/prov_dir", dir_flags, artifacts
+        )
         try:
-            st_prov = os.fstat(fd_prov)
-            prov_ident = (int(st_prov.st_dev), int(st_prov.st_ino))
-            orig_dev, orig_ino, orig_sz, orig_sha = _write_exclusive_marker(
-                fd_prov, "marcador.txt", b"PC01_ORIGINAL_PAYLOAD\n"
+            _orig_dev, _orig_ino, _orig_sz, orig_sha, orig_marker_art = (
+                _write_exclusive_marker_and_register(
+                    fd_prov,
+                    "marcador.txt",
+                    f"{run_full_path}/prov_dir/marcador.txt",
+                    b"PC01_ORIGINAL_PAYLOAD\n",
+                    artifacts,
+                )
             )
         finally:
             os.close(fd_prov)
@@ -491,23 +637,6 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn):
             fd_run, b"prov_dir", fd_run, b"final_dir", RENAME_NOREPLACE
         )
         if rc_pub != 0:
-            artifacts.extend(
-                [
-                    {
-                        "kind": "directory",
-                        "path": f"{run_full_path}/prov_dir",
-                        "st_dev": prov_ident[0],
-                        "st_ino": prov_ident[1],
-                    },
-                    {
-                        "kind": "file",
-                        "path": f"{run_full_path}/prov_dir/marcador.txt",
-                        "st_dev": orig_dev,
-                        "st_ino": orig_ino,
-                        "size_bytes": orig_sz,
-                    },
-                ]
-            )
             err_name = errno.errorcode.get(err_pub, str(err_pub))
             verdict = (
                 "FAIL"
@@ -529,6 +658,12 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn):
                 "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
             }
 
+        # El renombrado tuvo éxito: actualizar rutas en el registro antes de siguientes operaciones
+        prov_art["previous_path"] = prov_art["path"]
+        prov_art["path"] = f"{run_full_path}/final_dir"
+        orig_marker_art["previous_path"] = orig_marker_art["path"]
+        orig_marker_art["path"] = f"{run_full_path}/final_dir/marcador.txt"
+
         prov_gone = False
         try:
             os.lstat("prov_dir", dir_fd=fd_run)
@@ -539,25 +674,21 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn):
         try:
             st_final = os.fstat(fd_final)
             final_ident = (int(st_final.st_dev), int(st_final.st_ino))
-            marker_after_pub, m_err = _read_verified_marker(fd_final, "marcador.txt")
-            ino_preserved = final_ident == prov_ident
-            artifacts.extend(
-                [
-                    {
-                        "kind": "directory",
-                        "path": f"{run_full_path}/final_dir",
-                        "st_dev": final_ident[0],
-                        "st_ino": final_ident[1],
-                    },
-                    {
-                        "kind": "file",
-                        "path": f"{run_full_path}/final_dir/marcador.txt",
-                        "st_dev": orig_dev if marker_after_pub is None else marker_after_pub["dev"],
-                        "st_ino": orig_ino if marker_after_pub is None else marker_after_pub["ino"],
-                        "size_bytes": orig_sz,
-                    },
-                ]
+            _update_renamed_artifact_entry(
+                prov_art, f"{run_full_path}/final_dir", final_ident
             )
+            marker_after_pub, m_err = _read_verified_marker(fd_final, "marcador.txt")
+            obs_m_ident = (
+                (marker_after_pub["dev"], marker_after_pub["ino"])
+                if marker_after_pub is not None
+                else None
+            )
+            _update_renamed_artifact_entry(
+                orig_marker_art,
+                f"{run_full_path}/final_dir/marcador.txt",
+                obs_m_ident,
+            )
+            ino_preserved = final_ident == prov_ident
             checks["publish_nonexistent_dest"] = {
                 "status": "PASS"
                 if (
@@ -575,34 +706,20 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn):
                 ),
             }
 
-            # 3. Colisión contra destino existente: rival_dir -> final_dir
-            os.mkdir("rival_dir", 0o700, dir_fd=fd_run)
-            fd_rival = os.open("rival_dir", dir_flags, dir_fd=fd_run)
+            # 3. Colisión contra destino existente: rival_dir -> final_dir (registro inmediato H1)
+            fd_rival, _rival_ident, _rival_art = _mkdir_and_register_immediate(
+                fd_run, "rival_dir", f"{run_full_path}/rival_dir", dir_flags, artifacts
+            )
             try:
-                st_rival = os.fstat(fd_rival)
-                rival_ident = (int(st_rival.st_dev), int(st_rival.st_ino))
-                riv_dev, riv_ino, riv_sz, _ = _write_exclusive_marker(
-                    fd_rival, "marcador.txt", b"PC01_RIVAL_DO_NOT_OVERWRITE\n"
+                _write_exclusive_marker_and_register(
+                    fd_rival,
+                    "marcador.txt",
+                    f"{run_full_path}/rival_dir/marcador.txt",
+                    b"PC01_RIVAL_DO_NOT_OVERWRITE\n",
+                    artifacts,
                 )
             finally:
                 os.close(fd_rival)
-            artifacts.extend(
-                [
-                    {
-                        "kind": "directory",
-                        "path": f"{run_full_path}/rival_dir",
-                        "st_dev": rival_ident[0],
-                        "st_ino": rival_ident[1],
-                    },
-                    {
-                        "kind": "file",
-                        "path": f"{run_full_path}/rival_dir/marcador.txt",
-                        "st_dev": riv_dev,
-                        "st_ino": riv_ino,
-                        "size_bytes": riv_sz,
-                    },
-                ]
-            )
 
             rc_col, err_col = renameat2_fn(
                 fd_run, b"rival_dir", fd_run, b"final_dir", RENAME_NOREPLACE
@@ -626,14 +743,19 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn):
                 ),
             }
 
-            # 4. Adjunción atómica entre dos dir_fd: stage_sub -> final_dir/sub_anclado
-            os.mkdir("stage_sub", 0o700, dir_fd=fd_run)
-            fd_stage = os.open("stage_sub", dir_flags, dir_fd=fd_run)
+            # 4. Adjunción atómica entre dos dir_fd: stage_sub -> final_dir/sub_anclado (registro inmediato H1)
+            fd_stage, stage_ident, stage_art = _mkdir_and_register_immediate(
+                fd_run, "stage_sub", f"{run_full_path}/stage_sub", dir_flags, artifacts
+            )
             try:
-                st_stage = os.fstat(fd_stage)
-                stage_ident = (int(st_stage.st_dev), int(st_stage.st_ino))
-                sub_f_dev, sub_f_ino, sub_sz, sub_sha = _write_exclusive_marker(
-                    fd_stage, "item.bin", b"\x89PNG\r\n\x1a\nSYNTH_STAGE"
+                _sf_dev, _sf_ino, _sf_sz, sub_sha, sub_item_art = (
+                    _write_exclusive_marker_and_register(
+                        fd_stage,
+                        "item.bin",
+                        f"{run_full_path}/stage_sub/item.bin",
+                        b"\x89PNG\r\n\x1a\nSYNTH_STAGE",
+                        artifacts,
+                    )
                 )
             finally:
                 os.close(fd_stage)
@@ -642,64 +764,60 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn):
                 fd_run, b"stage_sub", fd_final, b"sub_anclado", RENAME_NOREPLACE
             )
             sub_ok = False
+            sub_ino_preserved = False
             if rc_sub == 0:
+                stage_art["previous_path"] = stage_art["path"]
+                stage_art["path"] = f"{run_full_path}/final_dir/sub_anclado"
+                sub_item_art["previous_path"] = sub_item_art["path"]
+                sub_item_art["path"] = f"{run_full_path}/final_dir/sub_anclado/item.bin"
+
                 fd_sub_fin = os.open("sub_anclado", dir_flags, dir_fd=fd_final)
                 try:
                     st_sf = os.fstat(fd_sub_fin)
                     sub_ident = (int(st_sf.st_dev), int(st_sf.st_ino))
+                    sub_ino_preserved = sub_ident == stage_ident
+                    _update_renamed_artifact_entry(
+                        stage_art, f"{run_full_path}/final_dir/sub_anclado", sub_ident
+                    )
                     item_obs, item_err = _read_verified_marker(fd_sub_fin, "item.bin")
-                    sub_ok = item_err is None and item_obs["sha256"] == sub_sha
+                    obs_item_ident = (
+                        (item_obs["dev"], item_obs["ino"]) if item_obs is not None else None
+                    )
+                    _update_renamed_artifact_entry(
+                        sub_item_art,
+                        f"{run_full_path}/final_dir/sub_anclado/item.bin",
+                        obs_item_ident,
+                    )
+                    sub_ok = (
+                        item_err is None
+                        and item_obs["sha256"] == sub_sha
+                        and item_obs["read_window_stable"]
+                    )
                 finally:
                     os.close(fd_sub_fin)
-                artifacts.extend(
-                    [
-                        {
-                            "kind": "directory",
-                            "path": f"{run_full_path}/final_dir/sub_anclado",
-                            "st_dev": sub_ident[0],
-                            "st_ino": sub_ident[1],
-                        },
-                        {
-                            "kind": "file",
-                            "path": f"{run_full_path}/final_dir/sub_anclado/item.bin",
-                            "st_dev": sub_f_dev if item_obs is None else item_obs["dev"],
-                            "st_ino": sub_f_ino if item_obs is None else item_obs["ino"],
-                            "size_bytes": sub_sz,
-                        },
-                    ]
-                )
+
+            if rc_sub == 0 and sub_ok and sub_ino_preserved:
+                sub_status = "PASS"
+            elif rc_sub == 0 and sub_ok and not sub_ino_preserved:
+                sub_status = "UNKNOWN"
             else:
-                artifacts.extend(
-                    [
-                        {
-                            "kind": "directory",
-                            "path": f"{run_full_path}/stage_sub",
-                            "st_dev": stage_ident[0],
-                            "st_ino": stage_ident[1],
-                        },
-                        {
-                            "kind": "file",
-                            "path": f"{run_full_path}/stage_sub/item.bin",
-                            "st_dev": sub_f_dev,
-                            "st_ino": sub_f_ino,
-                            "size_bytes": sub_sz,
-                        },
-                    ]
-                )
+                sub_status = "FAIL"
 
             checks["cross_dirfd_atomic_attach"] = {
-                "status": "PASS" if (rc_sub == 0 and sub_ok) else "FAIL",
+                "status": sub_status,
                 "rc": rc_sub,
                 "errno": err_sub,
                 "errno_name": errno.errorcode.get(err_sub, str(err_sub)) if rc_sub != 0 else "OK",
+                "dir_inode_preserved_across_rename": sub_ino_preserved if rc_sub == 0 else None,
             }
         finally:
             os.close(fd_final)
 
         statuses = [c["status"] for c in checks.values() if "status" in c]
+        all_ident_confirmed = all(a.get("identity_confirmed") is True for a in artifacts)
         if "FAIL" in statuses:
             overall = "FAIL"
-        elif "UNKNOWN" in statuses:
+        elif "UNKNOWN" in statuses or not all_ident_confirmed:
             overall = "UNKNOWN"
         else:
             overall = "PASS"
@@ -728,7 +846,10 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn):
                 os.close(fd_run)
             except OSError:
                 pass
-        os.close(fd_base)
+        try:
+            os.close(fd_base)
+        except OSError:
+            pass
 
 
 def build_arg_parser():
@@ -828,7 +949,7 @@ def main(argv=None):
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "platform": _platform_metadata(),
         "symbol_resolution": sym_info,
-        "cleanup_policy": "MANUAL_ONLY_NO_AUTOMATIC_DELETION",
+        "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
         "locations": {},
     }
 
