@@ -14,16 +14,16 @@
   "historical_manifests_modified": 0,
   "sha256sums_file": {
     "path": "SHA256SUMS_SEGUNDA_PASADA_CORRECTIVA_6G1.txt",
-    "sha256": "2f5e8f740613c563c8d0bc16a673b2b0b16a1937972d721c24571ca1d7145924",
+    "sha256": "2976d74c1ab2ef1cc2606cbb2b2ffd9f51a39a63f94529037bf1c375946373c6",
     "entries": 26
   },
   "additive_active_documents": [
     {
       "path": "RECTIFICACION_ADITIVA_SEGUNDA_PASADA_6G1.md",
-      "bytes": 48303,
+      "bytes": 48662,
       "real_lines": 205,
-      "sha256": "7471b998cbaeef42eaa7e43d97abae5672d73cd8d3dbaf7259473a33b70993d6",
-      "git_blob_sha": "23954cccfa302ad586befbddc6fb317ac4f86a87"
+      "sha256": "192d13e969ac590d8ea80574cbd6ca51fa96e4bfd111adbb8e420bfc9edceac5",
+      "git_blob_sha": "6af67eee476948a4f25f23e509a0fbe819e2e136"
     },
     {
       "path": "PLAN_INTEGRACION_HARDENED_FLOW1_4_6G1_CONSOLIDADO_CDC_v2_4.md",
