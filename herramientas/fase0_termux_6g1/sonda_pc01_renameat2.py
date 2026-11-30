@@ -4,14 +4,17 @@
 Sonda independiente PC-01 — Evaluación de renameat2(RENAME_NOREPLACE) en Android/Termux.
 
 Propósito:
-- Evaluar en un directorio temporal aislado (privado de Termux y/o compartido
-  de Android `/storage/emulated/0/<carpeta_dedicada>`) la disponibilidad real y
-  semántica de `renameat2(..., RENAME_NOREPLACE)` anclado a `dir_fd`.
+- Evaluar en un directorio aislado, permitido y previamente vacío (privado de Termux
+  bajo `$HOME/fase0_...` y/o compartido de Android bajo `/storage/emulated/0/fase0_...`)
+  la disponibilidad real y semántica de `renameat2(..., RENAME_NOREPLACE)` anclado a `dir_fd`.
 - Comprobar: (1) resolución del símbolo en Bionic/libc (`aarch64`), (2) metadatos
   `fstat` del directorio padre (`st_uid`, permisos `0o022`), (3) publicación cuando
   el destino no existe, (4) rechazo `EEXIST` cuando el destino existe, (5) ausencia
   total de sobrescritura del destino existente y (6) adjunción atómica entre dos
   `dir_fd` (`stage -> subdirectorio`).
+- Conserva íntegramente todos los archivos y directorios sintéticos generados e
+  informa sus rutas e identidades `(st_dev, st_ino)` (cero borrado automático;
+  la limpieza posterior de Fase 0 es estrictamente manual bajo decisión del usuario).
 - Prohibido cualquier fallback silencioso al renombrado estándar de Python/POSIX.
 - Sin ejecución automática al importar; por defecto (`--plan`) devuelve `NOT_EXECUTED`.
 """
@@ -29,7 +32,7 @@ import time
 
 PROBE_ID = "PC-01"
 PROBE_NAME = "renameat2_noreplace_android_termux"
-PROBE_VERSION = "1.0.0"
+PROBE_VERSION = "1.1.0"
 
 RENAME_NOREPLACE = 1
 NR_RENAMEAT2_BY_ARCH = {
@@ -38,10 +41,11 @@ NR_RENAMEAT2_BY_ARCH = {
     "x86_64": 316,
 }
 
-FORBIDDEN_BASENAMES = frozenset(
+FORBIDDEN_SEGMENTS = frozenset(
     {
         "",
-        "/",
+        ".",
+        "..",
         "storage",
         "emulated",
         "0",
@@ -55,8 +59,10 @@ FORBIDDEN_BASENAMES = frozenset(
         "movies",
         "whatsapp",
         "telegram",
+        "sdv-sdi_sgm",
         "proyecto sdv-sdi_sgm",
         "etapa_6g1_correccion_lectura_segura",
+        "herramientas",
         ".git",
     }
 )
@@ -71,9 +77,7 @@ def _platform_metadata():
         "system": uname.system,
         "release": uname.release,
         "termux_version": os.environ.get("TERMUX_VERSION"),
-        "has_termux_prefix": bool(
-            "com.termux" in os.environ.get("PREFIX", "")
-        ),
+        "has_termux_prefix": bool("com.termux" in os.environ.get("PREFIX", "")),
     }
 
 
@@ -89,80 +93,193 @@ def build_plan_description():
             "relativo a dir_fd en almacenamiento privado Termux y compartido Android."
         ),
         "operations_if_authorized": [
-            "Validar que cada ruta de prueba sea una carpeta dedicada y aislada "
-            "(nunca raíz de HOME, raíz de /storage/emulated/0, carpetas personales ni del proyecto).",
-            "Abrir el directorio base con O_RDONLY|O_DIRECTORY|O_NOFOLLOW y registrar fstat.",
+            "Validar sin seguir enlaces simbólicos que cada directorio destino sea ruta "
+            "absoluta canónica, directorio real dentro de una ubicación expresamente "
+            "permitida ($HOME/fase0_... o /storage/emulated/0/fase0_...) y esté vacío.",
+            "Abrir el directorio validado con O_RDONLY|O_DIRECTORY|O_NOFOLLOW y registrar fstat.",
             "Crear subdirectorio único pc01_run_<utc>_<pid> con mkdir(..., dir_fd=...).",
-            "Crear directorios sintéticos prov_dir y rival_dir con marcadores de 24 bytes.",
+            "Crear directorios sintéticos prov_dir y rival_dir con marcadores exclusivos.",
             "Invocar renameat2(fd_run, 'prov_dir', fd_run, 'final_dir', RENAME_NOREPLACE) "
             "cuando 'final_dir' no existe.",
             "Invocar renameat2(fd_run, 'rival_dir', fd_run, 'final_dir', RENAME_NOREPLACE) "
             "cuando 'final_dir' ya existe y verificar EEXIST e integridad intacta.",
             "Invocar renameat2 entre dos dir_fd (stage_sub -> final_dir/sub_anclado).",
-            "Conservar artefactos sintéticos por defecto o limpiar sólo inodos propios "
-            "verificados si se pasa --limpiar-propios-verificados.",
+            "Conservar todos los archivos sintéticos creados e informar sus rutas e "
+            "identidades (st_dev, st_ino) sin ejecutar ningún borrado automático.",
         ],
     }
 
 
-def _validate_isolated_target_dir(raw_path):
-    """Rechaza rutas del repositorio, raíces de usuario o carpetas personales."""
-    if not raw_path or not raw_path.strip():
-        return False, "ruta vacía"
-    norm = os.path.normpath(raw_path)
-    if not os.path.isabs(norm):
-        return False, "se exige ruta absoluta explícita para evitar ambigüedad de cwd"
+def _protected_inodes_nofollow():
+    inodes = set()
+    candidates = [".", os.path.dirname(__file__) or "."]
+    for c in candidates:
+        try:
+            st = os.lstat(c)
+            inodes.add((int(st.st_dev), int(st.st_ino)))
+        except OSError:
+            pass
+    return inodes
 
-    try:
-        st_l = os.lstat(norm)
-    except OSError as exc:
-        return False, f"el directorio dedicado debe existir previamente ({exc})"
 
-    if stat.S_ISLNK(st_l.st_mode):
-        return False, "la ruta indicada es un enlace simbólico (rechazado)"
-    if not stat.S_ISDIR(st_l.st_mode):
-        return False, "la ruta indicada no es un directorio"
+def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
+    """
+    Valida y abre un directorio destino aislado cumpliendo H3:
+    - Ruta absoluta canónica (sin '.', '..' ni segmentos vacíos).
+    - Ubicación expresamente permitida:
+        * termux_privado: $HOME/fase0_<...>
+        * android_compartido: /storage/emulated/0/fase0_<...>
+    - Recorrido componente a componente con O_RDONLY|O_DIRECTORY|O_NOFOLLOW y lstat
+      sin seguir enlaces simbólicos en ningún tramo.
+    - Comprobación demostrada de que el directorio destino está vacío antes de crear archivos.
+    Devuelve (True, (fd_target, canonical_path)) o (False, motivo).
+    """
+    if not isinstance(raw_path, str) or not raw_path or raw_path.strip() != raw_path:
+        return False, "ruta vacía o con espacios extremos"
+    if not raw_path.startswith("/"):
+        return False, "se exige ruta absoluta explícita"
 
-    real_target = os.path.realpath(norm)
-    script_repo = os.path.realpath(
-        os.path.join(os.path.dirname(__file__), "..", "..")
-    )
-    if real_target == script_repo or real_target.startswith(script_repo + os.sep):
-        return False, "prohibido usar rutas dentro del árbol del repositorio"
+    cleaned = raw_path[:-1] if (len(raw_path) > 1 and raw_path.endswith("/")) else raw_path
+    if "//" in cleaned or os.path.normpath(cleaned) != cleaned:
+        return False, "se exige ruta canónica normalizada sin '.', '..' ni barras duplicadas"
 
-    home_real = os.path.realpath(os.path.expanduser("~"))
-    prefix_real = os.path.realpath(os.environ.get("PREFIX", "/nonexistent_prefix"))
-    forbidden_exact = {
-        "/",
-        "/sdcard",
-        "/storage",
-        "/storage/emulated",
-        "/storage/emulated/0",
-        home_real,
-        prefix_real,
-    }
-    if real_target in forbidden_exact or norm in forbidden_exact:
+    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    protected_inos = _protected_inodes_nofollow()
+
+    if expected_domain == "termux_privado":
+        home_raw = os.environ.get("HOME", "")
+        if not home_raw or not home_raw.startswith("/"):
+            return False, "variable HOME ausente o no absoluta para validar ubicación privada"
+        allowed_root = home_raw[:-1] if (len(home_raw) > 1 and home_raw.endswith("/")) else home_raw
+        if os.path.normpath(allowed_root) != allowed_root or allowed_root == "/":
+            return False, "raíz HOME inválida o no canónica"
+        try:
+            st_root_l = os.lstat(allowed_root)
+        except OSError as exc:
+            return False, f"no se pudo verificar HOME con lstat ({exc})"
+        if stat.S_ISLNK(st_root_l.st_mode) or not stat.S_ISDIR(st_root_l.st_mode):
+            return False, "HOME no es un directorio real (enlace simbólico o tipo inválido)"
+    elif expected_domain == "android_compartido":
+        allowed_root = "/storage/emulated/0"
+        for anc in ("/storage", "/storage/emulated", "/storage/emulated/0"):
+            try:
+                st_anc = os.lstat(anc)
+            except OSError as exc:
+                return False, f"no se pudo verificar ancestro {anc} sin seguir symlinks ({exc})"
+            if stat.S_ISLNK(st_anc.st_mode) or not stat.S_ISDIR(st_anc.st_mode):
+                return False, f"ancestro {anc} es enlace simbólico o no es directorio real"
+        st_root_l = st_anc
+    else:
+        return False, f"dominio de almacenamiento desconocido: {expected_domain}"
+
+    if not cleaned.startswith(allowed_root + "/"):
         return (
             False,
-            "prohibido usar directamente la raíz de HOME, PREFIX o /storage/emulated/0; "
-            "cree primero una subcarpeta vacía dedicada (ej. ~/fase0_pc01_test)",
+            f"la ruta no está dentro de la ubicación expresamente permitida ({allowed_root}/fase0_...)",
         )
 
-    parts_lower = [p.lower() for p in real_target.split(os.sep) if p]
-    if parts_lower and parts_lower[-1] in FORBIDDEN_BASENAMES:
-        return False, f"nombre final de carpeta reservado o personal no permitido: {parts_lower[-1]}"
-    for seg in parts_lower:
-        if seg in {
-            "dcim",
-            "music",
-            "whatsapp",
-            "telegram",
-            "proyecto sdv-sdi_sgm",
-            "etapa_6g1_correccion_lectura_segura",
-        }:
-            return False, f"prohibido operar dentro de carpeta protegida: {seg}"
+    rel_sub = cleaned[len(allowed_root) + 1 :]
+    rel_parts = rel_sub.split("/")
+    if not rel_parts or not rel_parts[0].lower().startswith("fase0_"):
+        return (
+            False,
+            f"el primer subdirectorio bajo {allowed_root} debe comenzar por 'fase0_' "
+            "(ubicación dedicada de Fase 0 obligatoria)",
+        )
 
-    return True, real_target
+    for seg in rel_parts:
+        if seg.lower() in FORBIDDEN_SEGMENTS:
+            return False, f"segmento de ruta prohibido o reservado: {seg}"
+
+    try:
+        cur_fd = os.open(allowed_root, dir_flags)
+    except OSError as exc:
+        return False, f"no se pudo abrir raíz permitida con O_NOFOLLOW ({exc})"
+
+    try:
+        st_cur_f = os.fstat(cur_fd)
+        if (int(st_cur_f.st_dev), int(st_cur_f.st_ino)) != (
+            int(st_root_l.st_dev),
+            int(st_root_l.st_ino),
+        ):
+            os.close(cur_fd)
+            return False, "cambio concurrente de identidad en raíz permitida"
+        if (int(st_cur_f.st_dev), int(st_cur_f.st_ino)) in protected_inos:
+            os.close(cur_fd)
+            return False, "raíz coincide con directorio protegido de trabajo/repositorio"
+
+        for comp in rel_parts:
+            try:
+                st_l = os.lstat(comp, dir_fd=cur_fd)
+            except OSError as exc:
+                os.close(cur_fd)
+                return False, f"componente '{comp}' inaccesible o inexistente ({exc})"
+            if stat.S_ISLNK(st_l.st_mode):
+                os.close(cur_fd)
+                return False, f"enlace simbólico rechazado en componente '{comp}'"
+            if not stat.S_ISDIR(st_l.st_mode):
+                os.close(cur_fd)
+                return False, f"componente '{comp}' no es un directorio real"
+
+            try:
+                next_fd = os.open(comp, dir_flags, dir_fd=cur_fd)
+            except OSError as exc:
+                os.close(cur_fd)
+                return False, f"no se pudo abrir '{comp}' con O_NOFOLLOW ({exc})"
+            os.close(cur_fd)
+            cur_fd = next_fd
+
+            st_f = os.fstat(cur_fd)
+            ident_f = (int(st_f.st_dev), int(st_f.st_ino))
+            if not stat.S_ISDIR(st_f.st_mode) or ident_f != (
+                int(st_l.st_dev),
+                int(st_l.st_ino),
+            ):
+                os.close(cur_fd)
+                return False, f"identidad inconsistente al abrir componente '{comp}'"
+            if ident_f in protected_inos:
+                os.close(cur_fd)
+                return False, f"componente '{comp}' coincide con inodo protegido del proyecto"
+
+        # Demostrar que el directorio destino está vacío sin modificar nada
+        fd_scan = os.open(".", dir_flags, dir_fd=cur_fd)
+        try:
+            st_scan = os.fstat(fd_scan)
+            st_target = os.fstat(cur_fd)
+            if (int(st_scan.st_dev), int(st_scan.st_ino)) != (
+                int(st_target.st_dev),
+                int(st_target.st_ino),
+            ):
+                os.close(cur_fd)
+                return False, "inconsistencia de inodo al verificar directorio vacío"
+            with os.scandir(fd_scan) as it:
+                first_entry = next(it, None)
+                if first_entry is not None:
+                    os.close(cur_fd)
+                    return (
+                        False,
+                        "el directorio destino NO está vacío (se exige directorio vacío)",
+                    )
+        finally:
+            os.close(fd_scan)
+
+        return True, (cur_fd, cleaned)
+    except BaseException as exc:
+        try:
+            os.close(cur_fd)
+        except OSError:
+            pass
+        return False, f"error inesperado validando directorio aislado ({type(exc).__name__}: {exc})"
+
+
+def _validate_isolated_target_dir(raw_path, expected_domain="termux_privado"):
+    """Envoltura de validación H3 que cierra el descriptor si sólo se consulta validez."""
+    ok, res = _validate_and_open_isolated_empty_dir(raw_path, expected_domain)
+    if not ok:
+        return False, res
+    fd_t, clean_p = res
+    os.close(fd_t)
+    return True, clean_p
 
 
 def _resolve_renameat2_callable():
@@ -244,7 +361,7 @@ def _resolve_renameat2_callable():
     }
 
 
-def _write_exclusive_marker(dir_fd, name, payload_bytes, ledger):
+def _write_exclusive_marker(dir_fd, name, payload_bytes):
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
     fd = os.open(name, flags, 0o600, dir_fd=dir_fd)
     try:
@@ -259,8 +376,12 @@ def _write_exclusive_marker(dir_fd, name, payload_bytes, ledger):
         os.fsync(fd)
     finally:
         os.close(fd)
-    ledger.append({"kind": "file", "parent_fd_role": name, "dev": int(st.st_dev), "ino": int(st.st_ino)})
-    return int(st.st_dev), int(st.st_ino), hashlib.sha256(payload_bytes).hexdigest()
+    return (
+        int(st.st_dev),
+        int(st.st_ino),
+        len(payload_bytes),
+        hashlib.sha256(payload_bytes).hexdigest(),
+    )
 
 
 def _read_verified_marker(dir_fd, name):
@@ -306,77 +427,23 @@ def _read_verified_marker(dir_fd, name):
         os.close(fd)
 
 
-def _conservative_cleanup_run_dir(fd_base, run_name, fd_run, expected_tree):
-    """
-    Elimina exclusivamente los archivos y subdirectorios sintéticos creados en
-    esta corrida si y sólo si su (st_dev, st_ino) actual coincide con el
-    registrado en el momento de su creación exclusiva. Cero uso de rmtree.
-    """
-    log_actions = []
-    # Orden hojas -> raíz
-    for rel_dir, files_in_dir, dir_ident in expected_tree:
-        fd_sub = fd_run if rel_dir == "." else os.open(
-            rel_dir,
-            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
-            dir_fd=fd_run,
-        )
-        try:
-            st_d = os.fstat(fd_sub)
-            if (int(st_d.st_dev), int(st_d.st_ino)) != dir_ident:
-                log_actions.append(f"SKIP_DIR_MISMATCH:{rel_dir}")
-                continue
-            for fname, f_ident in files_in_dir:
-                try:
-                    st_f = os.lstat(fname, dir_fd=fd_sub)
-                except FileNotFoundError:
-                    continue
-                if not stat.S_ISREG(st_f.st_mode) or (
-                    int(st_f.st_dev),
-                    int(st_f.st_ino),
-                ) != f_ident:
-                    log_actions.append(f"SKIP_FILE_MISMATCH:{rel_dir}/{fname}")
-                    continue
-                os.unlink(fname, dir_fd=fd_sub)
-                log_actions.append(f"UNLINK_OK:{rel_dir}/{fname}")
-        finally:
-            if fd_sub != fd_run:
-                os.close(fd_sub)
-
-        if rel_dir != ".":
-            st_sub_l = os.lstat(rel_dir, dir_fd=fd_run)
-            if stat.S_ISDIR(st_sub_l.st_mode) and (
-                int(st_sub_l.st_dev),
-                int(st_sub_l.st_ino),
-            ) == dir_ident:
-                os.rmdir(rel_dir, dir_fd=fd_run)
-                log_actions.append(f"RMDIR_OK:{rel_dir}")
-
-    st_run_l = os.lstat(run_name, dir_fd=fd_base)
-    st_run_f = os.fstat(fd_run)
-    if (int(st_run_l.st_dev), int(st_run_l.st_ino)) == (
-        int(st_run_f.st_dev),
-        int(st_run_f.st_ino),
-    ):
-        os.rmdir(run_name, dir_fd=fd_base)
-        log_actions.append(f"RMDIR_RUN_OK:{run_name}")
-    return log_actions
-
-
-def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
-    ok_path, validated_or_msg = _validate_isolated_target_dir(raw_dir)
+def _run_probe_on_location(label, raw_dir, renameat2_fn):
+    ok_path, open_res = _validate_and_open_isolated_empty_dir(raw_dir, label)
     if not ok_path:
         return {
             "location_label": label,
             "status": "FAIL",
-            "reason": f"Ruta rechazada por guarda de seguridad: {validated_or_msg}",
+            "reason": f"Ruta rechazada por validación de directorio aislado (H3): {open_res}",
+            "generated_artifacts": [],
         }
 
+    fd_base, base_clean = open_res
     dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
     run_name = f"pc01_run_{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}_{os.getpid()}"
-    ledger = []
+    run_full_path = f"{base_clean}/{run_name}"
+    artifacts = []
     checks = {}
 
-    fd_base = os.open(validated_or_msg, dir_flags)
     fd_run = None
     try:
         st_base = os.fstat(fd_base)
@@ -398,7 +465,14 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
         os.mkdir(run_name, 0o700, dir_fd=fd_base)
         fd_run = os.open(run_name, dir_flags, dir_fd=fd_base)
         st_run = os.fstat(fd_run)
-        run_ident = (int(st_run.st_dev), int(st_run.st_ino))
+        artifacts.append(
+            {
+                "kind": "directory",
+                "path": run_full_path,
+                "st_dev": int(st_run.st_dev),
+                "st_ino": int(st_run.st_ino),
+            }
+        )
 
         # 1. Crear prov_dir y marcador original
         os.mkdir("prov_dir", 0o700, dir_fd=fd_run)
@@ -406,8 +480,8 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
         try:
             st_prov = os.fstat(fd_prov)
             prov_ident = (int(st_prov.st_dev), int(st_prov.st_ino))
-            orig_dev, orig_ino, orig_sha = _write_exclusive_marker(
-                fd_prov, "marcador.txt", b"PC01_ORIGINAL_PAYLOAD\n", ledger
+            orig_dev, orig_ino, orig_sz, orig_sha = _write_exclusive_marker(
+                fd_prov, "marcador.txt", b"PC01_ORIGINAL_PAYLOAD\n"
             )
         finally:
             os.close(fd_prov)
@@ -417,8 +491,29 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
             fd_run, b"prov_dir", fd_run, b"final_dir", RENAME_NOREPLACE
         )
         if rc_pub != 0:
+            artifacts.extend(
+                [
+                    {
+                        "kind": "directory",
+                        "path": f"{run_full_path}/prov_dir",
+                        "st_dev": prov_ident[0],
+                        "st_ino": prov_ident[1],
+                    },
+                    {
+                        "kind": "file",
+                        "path": f"{run_full_path}/prov_dir/marcador.txt",
+                        "st_dev": orig_dev,
+                        "st_ino": orig_ino,
+                        "size_bytes": orig_sz,
+                    },
+                ]
+            )
             err_name = errno.errorcode.get(err_pub, str(err_pub))
-            verdict = "FAIL" if err_pub in (errno.ENOSYS, errno.EINVAL, errno.EPERM, errno.EACCES) else "UNKNOWN"
+            verdict = (
+                "FAIL"
+                if err_pub in (errno.ENOSYS, errno.EINVAL, errno.EPERM, errno.EACCES)
+                else "UNKNOWN"
+            )
             checks["publish_nonexistent_dest"] = {
                 "status": verdict,
                 "rc": rc_pub,
@@ -427,13 +522,13 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
             }
             return {
                 "location_label": label,
-                "run_subdir": run_name,
+                "run_dir_path": run_full_path,
                 "status": verdict,
                 "checks": checks,
-                "cleanup": "CONSERVED_ON_FAILURE",
+                "generated_artifacts": artifacts,
+                "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
             }
 
-        # Verificar ausencia de prov_dir y presencia/identidad de final_dir
         prov_gone = False
         try:
             os.lstat("prov_dir", dir_fd=fd_run)
@@ -446,6 +541,23 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
             final_ident = (int(st_final.st_dev), int(st_final.st_ino))
             marker_after_pub, m_err = _read_verified_marker(fd_final, "marcador.txt")
             ino_preserved = final_ident == prov_ident
+            artifacts.extend(
+                [
+                    {
+                        "kind": "directory",
+                        "path": f"{run_full_path}/final_dir",
+                        "st_dev": final_ident[0],
+                        "st_ino": final_ident[1],
+                    },
+                    {
+                        "kind": "file",
+                        "path": f"{run_full_path}/final_dir/marcador.txt",
+                        "st_dev": orig_dev if marker_after_pub is None else marker_after_pub["dev"],
+                        "st_ino": orig_ino if marker_after_pub is None else marker_after_pub["ino"],
+                        "size_bytes": orig_sz,
+                    },
+                ]
+            )
             checks["publish_nonexistent_dest"] = {
                 "status": "PASS"
                 if (
@@ -469,11 +581,28 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
             try:
                 st_rival = os.fstat(fd_rival)
                 rival_ident = (int(st_rival.st_dev), int(st_rival.st_ino))
-                riv_dev, riv_ino, _ = _write_exclusive_marker(
-                    fd_rival, "marcador.txt", b"PC01_RIVAL_DO_NOT_OVERWRITE\n", ledger
+                riv_dev, riv_ino, riv_sz, _ = _write_exclusive_marker(
+                    fd_rival, "marcador.txt", b"PC01_RIVAL_DO_NOT_OVERWRITE\n"
                 )
             finally:
                 os.close(fd_rival)
+            artifacts.extend(
+                [
+                    {
+                        "kind": "directory",
+                        "path": f"{run_full_path}/rival_dir",
+                        "st_dev": rival_ident[0],
+                        "st_ino": rival_ident[1],
+                    },
+                    {
+                        "kind": "file",
+                        "path": f"{run_full_path}/rival_dir/marcador.txt",
+                        "st_dev": riv_dev,
+                        "st_ino": riv_ino,
+                        "size_bytes": riv_sz,
+                    },
+                ]
+            )
 
             rc_col, err_col = renameat2_fn(
                 fd_run, b"rival_dir", fd_run, b"final_dir", RENAME_NOREPLACE
@@ -501,8 +630,10 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
             os.mkdir("stage_sub", 0o700, dir_fd=fd_run)
             fd_stage = os.open("stage_sub", dir_flags, dir_fd=fd_run)
             try:
-                sub_f_dev, sub_f_ino, sub_sha = _write_exclusive_marker(
-                    fd_stage, "item.bin", b"\x89PNG\r\n\x1a\nSYNTH_STAGE", ledger
+                st_stage = os.fstat(fd_stage)
+                stage_ident = (int(st_stage.st_dev), int(st_stage.st_ino))
+                sub_f_dev, sub_f_ino, sub_sz, sub_sha = _write_exclusive_marker(
+                    fd_stage, "item.bin", b"\x89PNG\r\n\x1a\nSYNTH_STAGE"
                 )
             finally:
                 os.close(fd_stage)
@@ -510,7 +641,6 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
             rc_sub, err_sub = renameat2_fn(
                 fd_run, b"stage_sub", fd_final, b"sub_anclado", RENAME_NOREPLACE
             )
-            sub_ident = None
             sub_ok = False
             if rc_sub == 0:
                 fd_sub_fin = os.open("sub_anclado", dir_flags, dir_fd=fd_final)
@@ -521,6 +651,41 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
                     sub_ok = item_err is None and item_obs["sha256"] == sub_sha
                 finally:
                     os.close(fd_sub_fin)
+                artifacts.extend(
+                    [
+                        {
+                            "kind": "directory",
+                            "path": f"{run_full_path}/final_dir/sub_anclado",
+                            "st_dev": sub_ident[0],
+                            "st_ino": sub_ident[1],
+                        },
+                        {
+                            "kind": "file",
+                            "path": f"{run_full_path}/final_dir/sub_anclado/item.bin",
+                            "st_dev": sub_f_dev if item_obs is None else item_obs["dev"],
+                            "st_ino": sub_f_ino if item_obs is None else item_obs["ino"],
+                            "size_bytes": sub_sz,
+                        },
+                    ]
+                )
+            else:
+                artifacts.extend(
+                    [
+                        {
+                            "kind": "directory",
+                            "path": f"{run_full_path}/stage_sub",
+                            "st_dev": stage_ident[0],
+                            "st_ino": stage_ident[1],
+                        },
+                        {
+                            "kind": "file",
+                            "path": f"{run_full_path}/stage_sub/item.bin",
+                            "st_dev": sub_f_dev,
+                            "st_ino": sub_f_ino,
+                            "size_bytes": sub_sz,
+                        },
+                    ]
+                )
 
             checks["cross_dirfd_atomic_attach"] = {
                 "status": "PASS" if (rc_sub == 0 and sub_ok) else "FAIL",
@@ -539,33 +704,23 @@ def _run_probe_on_location(label, raw_dir, renameat2_fn, clean_verified):
         else:
             overall = "PASS"
 
-        cleanup_summary = "CONSERVED_FOR_AUDIT"
-        if clean_verified and overall == "PASS" and sub_ident is not None:
-            expected_tree = [
-                ("final_dir/sub_anclado", [("item.bin", (sub_f_dev, sub_f_ino))], sub_ident),
-                ("final_dir", [("marcador.txt", (orig_dev, orig_ino))], final_ident),
-                ("rival_dir", [("marcador.txt", (riv_dev, riv_ino))], rival_ident),
-                (".", [], run_ident),
-            ]
-            cleanup_summary = _conservative_cleanup_run_dir(
-                fd_base, run_name, fd_run, expected_tree
-            )
-
         return {
             "location_label": label,
-            "run_subdir": run_name,
+            "run_dir_path": run_full_path,
             "status": overall,
             "checks": checks,
-            "cleanup": cleanup_summary,
+            "generated_artifacts": artifacts,
+            "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
         }
     except Exception as exc:
         return {
             "location_label": label,
-            "run_subdir": run_name,
+            "run_dir_path": run_full_path,
             "status": "UNKNOWN",
             "error": f"{type(exc).__name__}: {exc}",
             "checks": checks,
-            "cleanup": "CONSERVED_ON_EXCEPTION",
+            "generated_artifacts": artifacts,
+            "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
         }
     finally:
         if fd_run is not None:
@@ -594,38 +749,54 @@ def build_arg_parser():
     p.add_argument(
         "--dir-privado",
         default=None,
-        help="Ruta absoluta de carpeta dedicada vacía en almacenamiento privado Termux.",
+        help="Ruta absoluta de carpeta dedicada vacía bajo $HOME/fase0_... en Termux.",
     )
     p.add_argument(
         "--dir-compartido",
         default=None,
-        help="Ruta absoluta de carpeta dedicada vacía en almacenamiento compartido Android.",
+        help="Ruta absoluta de carpeta dedicada vacía bajo /storage/emulated/0/fase0_...",
     )
     p.add_argument(
         "--json-out",
         default=None,
-        help="Ruta opcional de archivo nuevo (O_CREAT|O_EXCL) donde guardar el JSON de salida.",
-    )
-    p.add_argument(
-        "--limpiar-propios-verificados",
-        action="store_true",
-        help="Limpia únicamente los inodos sintéticos creados y verificados en esta corrida.",
+        help=(
+            "Ruta absoluta opcional de archivo .json nuevo dentro de un directorio "
+            "vacío permitido bajo $HOME/fase0_... o /storage/emulated/0/fase0_..."
+        ),
     )
     return p
 
 
 def _write_json_exclusive(out_path, payload):
-    data = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
-    fd = os.open(out_path, flags, 0o600)
+    if not isinstance(out_path, str) or not out_path.startswith("/") or not out_path.endswith(".json"):
+        raise ValueError("--json-out exige ruta absoluta terminada en .json")
+    if "//" in out_path or os.path.normpath(out_path) != out_path:
+        raise ValueError("--json-out exige ruta canónica sin '.' ni '..'")
+    parent_dir = os.path.dirname(out_path)
+    base_name = os.path.basename(out_path)
+    domain = (
+        "android_compartido"
+        if out_path.startswith("/storage/emulated/0/")
+        else "termux_privado"
+    )
+    ok_d, res_d = _validate_and_open_isolated_empty_dir(parent_dir, domain)
+    if not ok_d:
+        raise RuntimeError(f"Directorio de --json-out rechazado (H3): {res_d}")
+    fd_parent, _ = res_d
     try:
-        mv = memoryview(data)
-        off = 0
-        while off < len(mv):
-            off += os.write(fd, mv[off:])
-        os.fsync(fd)
+        data = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+        fd = os.open(base_name, flags, 0o600, dir_fd=fd_parent)
+        try:
+            mv = memoryview(data)
+            off = 0
+            while off < len(mv):
+                off += os.write(fd, mv[off:])
+            os.fsync(fd)
+        finally:
+            os.close(fd)
     finally:
-        os.close(fd)
+        os.close(fd_parent)
 
 
 def main(argv=None):
@@ -643,7 +814,7 @@ def main(argv=None):
             "status": "NOT_EXECUTED",
             "reason": (
                 "Debe indicar al menos --dir-privado o --dir-compartido con una carpeta "
-                "aislada dedicada creada para Fase 0."
+                "aislada vacía bajo una ubicación permitida de Fase 0."
             ),
         }
         print(json.dumps(err_out, indent=2, ensure_ascii=False))
@@ -657,6 +828,7 @@ def main(argv=None):
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "platform": _platform_metadata(),
         "symbol_resolution": sym_info,
+        "cleanup_policy": "MANUAL_ONLY_NO_AUTOMATIC_DELETION",
         "locations": {},
     }
 
@@ -668,7 +840,6 @@ def main(argv=None):
                 "termux_privado",
                 args.dir_privado,
                 renameat2_fn,
-                args.limpiar_propios_verificados,
             )
         else:
             report["locations"]["termux_privado"] = {"status": "NOT_EXECUTED"}
@@ -678,7 +849,6 @@ def main(argv=None):
                 "android_compartido",
                 args.dir_compartido,
                 renameat2_fn,
-                args.limpiar_propios_verificados,
             )
         else:
             report["locations"]["android_compartido"] = {"status": "NOT_EXECUTED"}
