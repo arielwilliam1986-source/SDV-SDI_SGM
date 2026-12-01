@@ -1,0 +1,101 @@
+test_h1_01_frozen_declaration_is_rejected_by_api_mode_ffi (test_h1_cffi.TestH1CFFI.test_h1_01_frozen_declaration_is_rejected_by_api_mode_ffi) ... ok
+test_h1_02_resolver_prefers_binding_typedef (test_h1_cffi.TestH1CFFI.test_h1_02_resolver_prefers_binding_typedef) ... ok
+test_h1_03_resolver_fallback_without_typedefs (test_h1_cffi.TestH1CFFI.test_h1_03_resolver_fallback_without_typedefs) ... ok
+test_h1_04_b1_reads_bit_exact_with_real_libsndfile (test_h1_cffi.TestH1CFFI.test_h1_04_b1_reads_bit_exact_with_real_libsndfile) ... ok
+test_h1_05_write_callback_never_dereferences_pointer (test_h1_cffi.TestH1CFFI.test_h1_05_write_callback_never_dereferences_pointer) ... ok
+test_h1_06_b1_reports_signature_failure_without_pass (test_h1_cffi.TestH1CFFI.test_h1_06_b1_reports_signature_failure_without_pass) ... ok
+test_h2_01_ordinary_exception_in_callback_preserves_identity (test_h2_exceptions.TestH2Callbacks.test_h2_01_ordinary_exception_in_callback_preserves_identity) ... ok
+test_h2_02_keyboardinterrupt_in_callback_propagates_and_cleans (test_h2_exceptions.TestH2Callbacks.test_h2_02_keyboardinterrupt_in_callback_propagates_and_cleans) ... ok
+test_h2_03_systemexit_in_callback_propagates_not_converted (test_h2_exceptions.TestH2Callbacks.test_h2_03_systemexit_in_callback_propagates_not_converted) ... ok
+test_h2_04_keyboardinterrupt_outside_callback_propagates_after_cleanup (test_h2_exceptions.TestH2Callbacks.test_h2_04_keyboardinterrupt_outside_callback_propagates_after_cleanup) ... ok
+test_h2_05_systemexit_outside_callbacks_propagates_after_cleanup (test_h2_exceptions.TestH2Callbacks.test_h2_05_systemexit_outside_callbacks_propagates_after_cleanup) ... ok
+test_h2_06_interruption_during_close_propagates_and_frees_fd (test_h2_exceptions.TestH2Callbacks.test_h2_06_interruption_during_close_propagates_and_frees_fd) ... ok
+test_h2_07_close_failure_is_fail_never_pass (test_h2_exceptions.TestH2Callbacks.test_h2_07_close_failure_is_fail_never_pass) ... ok
+test_h2_08_teardown_interruption_never_replaces_original_signal (test_h2_exceptions.TestH2PropagationPolicy.test_h2_08_teardown_interruption_never_replaces_original_signal) ... ok
+test_h2_09_static_boundary_contract (test_h2_exceptions.TestH2PropagationPolicy.test_h2_09_static_boundary_contract) ... ok
+test_h2_10_truncation_detection_preserved (test_h2_exceptions.TestH2PropagationPolicy.test_h2_10_truncation_detection_preserved) ... ok
+test_h3_01_libsndfile_does_not_close_fd_r_with_closefd_false (test_h3_ownership.TestH3Ownership.test_h3_01_libsndfile_does_not_close_fd_r_with_closefd_false) ... ok
+test_h3_02_sf_close_failure_still_closes_fd_r (test_h3_ownership.TestH3Ownership.test_h3_02_sf_close_failure_still_closes_fd_r) ... ok
+test_h3_03_no_double_close (test_h3_ownership.TestH3Ownership.test_h3_03_no_double_close) ... ok
+test_h3_04_refuses_to_close_recycled_descriptor (test_h3_ownership.TestH3Ownership.test_h3_04_refuses_to_close_recycled_descriptor) ... ok
+test_h3_05_externally_closed_fd_is_not_closed_twice (test_h3_ownership.TestH3Ownership.test_h3_05_externally_closed_fd_is_not_closed_twice) ... ok
+test_h3_06_open_failure_rollback_frees_fd (test_h3_ownership.TestH3Ownership.test_h3_06_open_failure_rollback_frees_fd) ... ok
+test_h3_07_canonical_five_states_only (test_h3_ownership.TestH3Ownership.test_h3_07_canonical_five_states_only) ... ok
+test_h3_08_anchor_refuses_close_on_identity_mismatch (test_h3_ownership.TestH3Ownership.test_h3_08_anchor_refuses_close_on_identity_mismatch) ... ok
+test_h3_09_handle_is_neutralized_before_fd_release (test_h3_ownership.TestH3Ownership.test_h3_09_handle_is_neutralized_before_fd_release)
+AT-01-R3: un fallo en `flush()` ya no deja el `SNDFILE*` sin liberar. ... ok
+test_h3_10_rollback_closes_fresh_fd_without_identity_seal (test_h3_ownership.TestH3Ownership.test_h3_10_rollback_closes_fresh_fd_without_identity_seal) ... ok
+test_r3_a01_normal_close_releases_native_handle (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a01_normal_close_releases_native_handle) ... ok
+test_r3_a02_exception_before_sf_close_is_compensated (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a02_exception_before_sf_close_is_compensated) ... ok
+test_r3_a03_exception_after_sf_close_is_not_retried (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a03_exception_after_sf_close_is_not_retried) ... ok
+test_r3_a03b_unclassifiable_handle_is_not_released_blindly (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a03b_unclassifiable_handle_is_not_released_blindly) ... ok
+test_r3_a04_no_native_action_after_close (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a04_no_native_action_after_close) ... ok
+test_r3_a05_no_double_release (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a05_no_double_release) ... ok
+test_r3_a06_confirmation_requires_demonstrated_release (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a06_confirmation_requires_demonstrated_release) ... ok
+test_r3_a07_release_failure_never_leaks_the_descriptor (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a07_release_failure_never_leaks_the_descriptor) ... ok
+test_r3_b01_reused_fd_number_with_other_inode_is_refused (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b01_reused_fd_number_with_other_inode_is_refused) ... ok
+test_r3_b02_reused_fd_number_with_same_inode_is_closed_limitation (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b02_reused_fd_number_with_same_inode_is_closed_limitation) ... ok
+test_r3_b03_external_close_leaves_state_unconfirmed (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b03_external_close_leaves_state_unconfirmed) ... ok
+test_r3_b04_second_close_is_idempotent (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b04_second_close_is_idempotent) ... ok
+test_r3_b05_foreign_descriptor_is_never_closed (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b05_foreign_descriptor_is_never_closed) ... ok
+test_x_01_independence_of_anchors_descriptors_and_state (test_shared_contract.TestSharedContract.test_x_01_independence_of_anchors_descriptors_and_state) ... ok
+test_x_02_b2_runs_after_ordinary_b1_failure (test_shared_contract.TestSharedContract.test_x_02_b2_runs_after_ordinary_b1_failure) ... ok
+test_x_03_frozen_source_and_traceability (test_shared_contract.TestSharedContract.test_x_03_frozen_source_and_traceability) ... ok
+test_x_04_baseline_pass_of_both_alternatives (test_shared_contract.TestSharedContract.test_x_04_baseline_pass_of_both_alternatives) ... ok
+
+----------------------------------------------------------------------
+Ran 43 tests in 0.136s
+
+OK
+
+== RESUMEN ==
+{
+  "total": 43,
+  "pass": 43,
+  "fail": 0,
+  "error": 0,
+  "not_run": 0
+}
+[PASS] R2-H1-01 (REAL_CFFI (soundfile._ffi = FFI en modo API)) test_h1_cffi.TestH1CFFI.test_h1_01_frozen_declaration_is_rejected_by_api_mode_ffi 0.000182s
+[PASS] R2-H1-02 (REAL_CFFI) test_h1_cffi.TestH1CFFI.test_h1_02_resolver_prefers_binding_typedef 7.4e-05s
+[PASS] R2-H1-03 (FAKE_CFFI (ffi simulado sin typedefs)) test_h1_cffi.TestH1CFFI.test_h1_03_resolver_fallback_without_typedefs 0.000118s
+[PASS] R2-H1-04 (REAL_LIBSNDFILE) test_h1_cffi.TestH1CFFI.test_h1_04_b1_reads_bit_exact_with_real_libsndfile 0.002515s
+[PASS] R2-H1-05 (ESTÁTICO (AST) + REAL_LIBSNDFILE) test_h1_cffi.TestH1CFFI.test_h1_05_write_callback_never_dereferences_pointer 0.030663s
+[PASS] R2-H1-06 (REAL_LIBSNDFILE + inyección) test_h1_cffi.TestH1CFFI.test_h1_06_b1_reports_signature_failure_without_pass 0.001861s
+[PASS] R2-H2-01 (REAL_LIBSNDFILE + inyección en os.pread (callbacks reales)) test_h2_exceptions.TestH2Callbacks.test_h2_01_ordinary_exception_in_callback_preserves_identity 0.00153s
+[PASS] R2-H2-02 (REAL_LIBSNDFILE + inyección) test_h2_exceptions.TestH2Callbacks.test_h2_02_keyboardinterrupt_in_callback_propagates_and_cleans 0.001315s
+[PASS] R2-H2-03 (REAL_LIBSNDFILE + inyección) test_h2_exceptions.TestH2Callbacks.test_h2_03_systemexit_in_callback_propagates_not_converted 0.001206s
+[PASS] R2-H2-04 (REAL_LIBSNDFILE + inyección) test_h2_exceptions.TestH2Callbacks.test_h2_04_keyboardinterrupt_outside_callback_propagates_after_cleanup 0.001489s
+[PASS] R2-H2-05 (REAL_LIBSNDFILE + inyección en B2) test_h2_exceptions.TestH2Callbacks.test_h2_05_systemexit_outside_callbacks_propagates_after_cleanup 0.001313s
+[PASS] R2-H2-06 (REAL_LIBSNDFILE + inyección en SoundFile.close) test_h2_exceptions.TestH2Callbacks.test_h2_06_interruption_during_close_propagates_and_frees_fd 0.001223s
+[PASS] R2-H2-07 (REAL_LIBSNDFILE + inyección) test_h2_exceptions.TestH2Callbacks.test_h2_07_close_failure_is_fail_never_pass 0.001754s
+[PASS] R2-H2-08 (UNITARIO (helper de propagación)) test_h2_exceptions.TestH2PropagationPolicy.test_h2_08_teardown_interruption_never_replaces_original_signal 5.8e-05s
+[PASS] R2-H2-09 (ESTÁTICO (AST)) test_h2_exceptions.TestH2PropagationPolicy.test_h2_09_static_boundary_contract 0.027672s
+[PASS] R2-H2-10 (REAL_LIBSNDFILE) test_h2_exceptions.TestH2PropagationPolicy.test_h2_10_truncation_detection_preserved 0.002365s
+[PASS] R2-H3-01 (REAL_LIBSNDFILE (kernel)) test_h3_ownership.TestH3Ownership.test_h3_01_libsndfile_does_not_close_fd_r_with_closefd_false 0.001584s
+[PASS] R2-H3-02 (REAL_LIBSNDFILE + inyección (hallazgo F1)) test_h3_ownership.TestH3Ownership.test_h3_02_sf_close_failure_still_closes_fd_r 0.001323s
+[PASS] R2-H3-03 (REAL_LIBSNDFILE + seam _os_close) test_h3_ownership.TestH3Ownership.test_h3_03_no_double_close 0.00111s
+[PASS] R2-H3-04 (REAL_LIBSNDFILE + dup2 (kernel)) test_h3_ownership.TestH3Ownership.test_h3_04_refuses_to_close_recycled_descriptor 0.001289s
+[PASS] R2-H3-05 (REAL_LIBSNDFILE (EBADF)) test_h3_ownership.TestH3Ownership.test_h3_05_externally_closed_fd_is_not_closed_twice 0.001135s
+[PASS] R2-H3-06 (REAL_LIBSNDFILE + inyección) test_h3_ownership.TestH3Ownership.test_h3_06_open_failure_rollback_frees_fd 0.001245s
+[PASS] R2-H3-07 (ESTÁTICO + REAL_LIBSNDFILE) test_h3_ownership.TestH3Ownership.test_h3_07_canonical_five_states_only 0.001222s
+[PASS] R2-H3-08 (REAL_LIBSNDFILE + seam _os_fstat) test_h3_ownership.TestH3Ownership.test_h3_08_anchor_refuses_close_on_identity_mismatch 0.00114s
+[PASS] R2-H3-09 (REAL_LIBSNDFILE + inyección (fallo antes de desvincular)) test_h3_ownership.TestH3Ownership.test_h3_09_handle_is_neutralized_before_fd_release 0.001162s
+[PASS] R2-H3-10 (REAL_LIBSNDFILE + seam _os_fstat (fallo inmediato)) test_h3_ownership.TestH3Ownership.test_h3_10_rollback_closes_fresh_fd_without_identity_seal 0.001582s
+[PASS] H3-A-01 (REAL_LIBSNDFILE + REAL_SOUNDFILE + SndSpy (conteo)) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a01_normal_close_releases_native_handle 0.001155s
+[PASS] H3-A-02 (REAL_LIBSNDFILE + inyección en sf_write_sync (flush)) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a02_exception_before_sf_close_is_compensated 0.001107s
+[PASS] H3-A-03 (REAL_LIBSNDFILE + sf_close devuelve error (uso después de liberar)) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a03_exception_after_sf_close_is_not_retried 0.001147s
+[PASS] H3-A-03b (injección: el binding sf_close falla sin liberar) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a03b_unclassifiable_handle_is_not_released_blindly 0.001178s
+[PASS] H3-A-04 (REAL_LIBSNDFILE + REAL_SOUNDFILE + SndSpy (conteo)) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a04_no_native_action_after_close 0.001069s
+[PASS] H3-A-05 (REAL_LIBSNDFILE + doble cierre (propio y de soundfile)) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a05_no_double_release 0.001213s
+[PASS] H3-A-06 (ESTÁTICO (función pura _native_release_confirmed)) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a06_confirmation_requires_demonstrated_release 3.4e-05s
+[PASS] H3-A-07 (injección sobre _release_native_sndfile (fallo y BaseException)) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a07_release_failure_never_leaks_the_descriptor 0.002363s
+[PASS] H3-B-01 (REAL_LIBSNDFILE + dup2 (kernel), inodo distinto) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b01_reused_fd_number_with_other_inode_is_refused 0.001301s
+[PASS] H3-B-02 (REAL_LIBSNDFILE + dup2 (kernel), mismo inodo) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b02_reused_fd_number_with_same_inode_is_closed_limitation 0.001153s
+[PASS] H3-B-03 (REAL_LIBSNDFILE + cierre externo controlado (EBADF)) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b03_external_close_leaves_state_unconfirmed 0.001105s
+[PASS] H3-B-04 (REAL_LIBSNDFILE + segundo close() de la clase) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b04_second_close_is_idempotent 0.001191s
+[PASS] H3-B-05 (REAL_LIBSNDFILE (kernel), descriptor ajeno vivo) test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b05_foreign_descriptor_is_never_closed 0.001168s
+[PASS] R2-X-01 (REAL_LIBSNDFILE (kernel)) test_shared_contract.TestSharedContract.test_x_01_independence_of_anchors_descriptors_and_state 0.001489s
+[PASS] R2-X-02 (REAL_LIBSNDFILE + límite de excepción real) test_shared_contract.TestSharedContract.test_x_02_b2_runs_after_ordinary_b1_failure 0.001576s
+[PASS] R2-X-03 (ESTÁTICO (SHA-256 / AST)) test_shared_contract.TestSharedContract.test_x_03_frozen_source_and_traceability 0.025026s
+[PASS] R2-X-04 (REAL_LIBSNDFILE) test_shared_contract.TestSharedContract.test_x_04_baseline_pass_of_both_alternatives 0.003142s

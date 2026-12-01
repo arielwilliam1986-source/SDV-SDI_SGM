@@ -1,0 +1,149 @@
+# AT-01-R3 / H3-A — retención de heap al cerrar B2 con fallo inyectado
+# fecha UTC: 2026-12-01T10:37:20Z
+# comando base: python3 -B AT01_R3/tests/leak_probe_h3a.py --iters 300 --module <candidata> --mode <modo>
+# R2 no expone native_release: para esa candidata el campo se omite (last policy: None).
+
+==================================================================
+# intérprete: /home/user/.venv20  (Python 3.11.2)
+  module            : AT01_R2/candidata/sonda_pc02_soundfile_io_at01r2.py
+  probe_version     : 1.3.0-at01r2
+  soundfile         : 0.12.1 (libsndfile 1.2.0)
+  mode              : flush_fail
+  iterations        : 300
+  close states      : {'CLOSE_ATTEMPTED_UNCONFIRMED': 300}
+  sf_close calls    : 0
+  last policy       : None
+  heap delta        : 3274240 bytes (10914.1 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv20  (Python 3.11.2)
+  module            : AT01_R3/candidata/sonda_pc02_soundfile_io_at01r3.py
+  probe_version     : 1.4.0-at01r3
+  soundfile         : 0.12.1 (libsndfile 1.2.0)
+  mode              : flush_fail
+  iterations        : 300
+  close states      : {'CLOSED_CONFIRMED': 300}
+  sf_close calls    : 300
+  last policy       : sf_close_por_propietario_python
+  heap delta        : 3824 bytes (12.7 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv20  (Python 3.11.2)
+  module            : AT01_R2/candidata/sonda_pc02_soundfile_io_at01r2.py
+  probe_version     : 1.3.0-at01r2
+  soundfile         : 0.12.1 (libsndfile 1.2.0)
+  mode              : close_raise
+  iterations        : 300
+  close states      : {'CLOSE_ATTEMPTED_UNCONFIRMED': 300}
+  sf_close calls    : 300
+  last policy       : None
+  heap delta        : 3274240 bytes (10914.1 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv20  (Python 3.11.2)
+  module            : AT01_R3/candidata/sonda_pc02_soundfile_io_at01r3.py
+  probe_version     : 1.4.0-at01r3
+  soundfile         : 0.12.1 (libsndfile 1.2.0)
+  mode              : close_raise
+  iterations        : 300
+  close states      : {'CLOSE_ATTEMPTED_UNCONFIRMED': 300}
+  sf_close calls    : 300
+  last policy       : sf_close_no_atribuible_sin_reintento
+  heap delta        : 3274320 bytes (10914.4 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv210  (Python 3.11.2)
+  module            : AT01_R2/candidata/sonda_pc02_soundfile_io_at01r2.py
+  probe_version     : 1.3.0-at01r2
+  soundfile         : 0.14.0 (libsndfile 1.2.2)
+  mode              : flush_fail
+  iterations        : 300
+  close states      : {'CLOSE_ATTEMPTED_UNCONFIRMED': 300}
+  sf_close calls    : 0
+  last policy       : None
+  heap delta        : 3274000 bytes (10913.3 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv210  (Python 3.11.2)
+  module            : AT01_R3/candidata/sonda_pc02_soundfile_io_at01r3.py
+  probe_version     : 1.4.0-at01r3
+  soundfile         : 0.14.0 (libsndfile 1.2.2)
+  mode              : flush_fail
+  iterations        : 300
+  close states      : {'CLOSED_CONFIRMED': 300}
+  sf_close calls    : 300
+  last policy       : sf_close_por_propietario_python
+  heap delta        : 2704 bytes (9.0 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv210  (Python 3.11.2)
+  module            : AT01_R2/candidata/sonda_pc02_soundfile_io_at01r2.py
+  probe_version     : 1.3.0-at01r2
+  soundfile         : 0.14.0 (libsndfile 1.2.2)
+  mode              : close_raise
+  iterations        : 300
+  close states      : {'CLOSE_ATTEMPTED_UNCONFIRMED': 300}
+  sf_close calls    : 300
+  last policy       : None
+  heap delta        : 3274000 bytes (10913.3 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv210  (Python 3.11.2)
+  module            : AT01_R3/candidata/sonda_pc02_soundfile_io_at01r3.py
+  probe_version     : 1.4.0-at01r3
+  soundfile         : 0.14.0 (libsndfile 1.2.2)
+  mode              : close_raise
+  iterations        : 300
+  close states      : {'CLOSE_ATTEMPTED_UNCONFIRMED': 300}
+  sf_close calls    : 300
+  last policy       : sf_close_no_atribuible_sin_reintento
+  heap delta        : 3274176 bytes (10913.9 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv  (Python 3.11.2)
+  module            : AT01_R2/candidata/sonda_pc02_soundfile_io_at01r2.py
+  probe_version     : 1.3.0-at01r2
+  soundfile         : 0.12.1 (libsndfile 1.2.0)
+  mode              : flush_fail
+  iterations        : 300
+  close states      : {'CLOSE_ATTEMPTED_UNCONFIRMED': 300}
+  sf_close calls    : 0
+  last policy       : None
+  heap delta        : 3274048 bytes (10913.5 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv  (Python 3.11.2)
+  module            : AT01_R3/candidata/sonda_pc02_soundfile_io_at01r3.py
+  probe_version     : 1.4.0-at01r3
+  soundfile         : 0.12.1 (libsndfile 1.2.0)
+  mode              : flush_fail
+  iterations        : 300
+  close states      : {'CLOSED_CONFIRMED': 300}
+  sf_close calls    : 300
+  last policy       : sf_close_por_propietario_python
+  heap delta        : 2896 bytes (9.7 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv  (Python 3.11.2)
+  module            : AT01_R2/candidata/sonda_pc02_soundfile_io_at01r2.py
+  probe_version     : 1.3.0-at01r2
+  soundfile         : 0.12.1 (libsndfile 1.2.0)
+  mode              : close_raise
+  iterations        : 300
+  close states      : {'CLOSE_ATTEMPTED_UNCONFIRMED': 300}
+  sf_close calls    : 300
+  last policy       : None
+  heap delta        : 3274048 bytes (10913.5 B/iter)
+
+==================================================================
+# intérprete: /home/user/.venv  (Python 3.11.2)
+  module            : AT01_R3/candidata/sonda_pc02_soundfile_io_at01r3.py
+  probe_version     : 1.4.0-at01r3
+  soundfile         : 0.12.1 (libsndfile 1.2.0)
+  mode              : close_raise
+  iterations        : 300
+  close states      : {'CLOSE_ATTEMPTED_UNCONFIRMED': 300}
+  sf_close calls    : 300
+  last policy       : sf_close_no_atribuible_sin_reintento
+  heap delta        : 3274000 bytes (10913.3 B/iter)
+
