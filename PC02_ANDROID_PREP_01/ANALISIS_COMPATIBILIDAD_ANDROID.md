@@ -49,7 +49,8 @@ cuando exista autorización para ejecutar la prueba.
 | syscalls | `open/openat`, `mkdirat`, `fstat`, `lstat`, `pread`, `write`, `fsync`, `scandir`, `getdents64` | `DOCUMENTED_FACT` (código) |
 | Privilegios | ninguno especial: ni root, ni `sudo`, ni permisos del sistema | `DOCUMENTED_FACT` |
 | Variables | `HOME` (dominio `termux_privado`); `TERMUX_VERSION`/`PREFIX` sólo se **leen** para el informe | `DOCUMENTED_FACT` |
-| Rutas | destino absoluto, canónico, vacío y bajo `$HOME/fase0_*` o `/storage/emulated/0/fase0_*`; sin enlaces simbólicos en ningún componente | `DOCUMENTED_FACT` (`_validate_and_open_isolated_empty_dir`) |
+| Rutas | destino absoluto, canónico, vacío y **hijo directo** de `$HOME` o `/storage/emulated/0`, con nombre `fase0_*`; sin enlaces simbólicos en ningún componente | `DOCUMENTED_FACT` (`_validate_and_open_isolated_empty_dir`) |
+| Rutas del protocolo | **ninguna** ruta local se asume: la candidata, la fuente congelada y la raíz las declara el usuario (`$HOME/.pc02_rutas.env`) | `DOCUMENTED_FACT` (C0) |
 | Escritura | `O_CREAT|O_EXCL`, modo 0600, sin sobrescritura; JSON con `O_EXCL` en directorio vacío | `DOCUMENTED_FACT` |
 
 **Conclusión estática:** la candidata no depende de ninguna API específica de Linux-glibc ni de
@@ -215,6 +216,32 @@ del código de la candidata. Cualquier propuesta de mejora se documenta abajo **
 Ninguna de estas propuestas se implementa en esta misión ni modifica la candidata.
 
 ---
+
+### 6.2. Contrato de invocación de la candidata (C-04)
+
+La candidata tiene **cuatro modos** que no deben confundirse, y sólo los dos últimos ejecutan
+`main()`:
+
+| Modo | Cómo se produce | Qué se ejecuta | Efectos | Uso en el protocolo |
+| --- | --- | --- | --- | --- |
+| Importación del módulo | `import sonda_pc02_…` | cuerpo del módulo | ninguno en disco; **no** se usa | prohibido |
+| Interfaz CLI | `python -B <candidata> [args]` | `main(argv)` | según argumentos | — |
+| Modo planificación (`--plan`) | CLI **sin** `--ejecutar-sonda-fase0` | `main()` → `print(build_plan_description()); return 0` | sólo `stdout` | C5 (acreditado estáticamente) |
+| Ejecución real | CLI con `--ejecutar-sonda-fase0` y `--dir-*` | imports, fixtures, B1/B2, JSON | escritura en el destino | C6 (prohibido en esta misión) |
+
+`DOCUMENTED_FACT` (código de `main()`):
+
+- la rama del plan es **la primera** de `main()`, antes de los `import numpy/soundfile` y antes de
+  cualquier `os.open`/`os.mkdir`;
+- `build_plan_description()` sólo construye un diccionario con constantes y `_platform_metadata()`
+  (lectura de `platform`, `sys` y `os.environ`);
+- con `--ejecutar-sonda-fase0` y sin `--dir-*`, la sonda devuelve `2` sin tocar disco;
+- si al ejecutar de verdad falla el `import` de dependencias, la sonda devuelve `1` y **escribe** un
+  JSON con `status: UNKNOWN` cuando se pasó `--json-out` (evidencia útil, no un `PASS`).
+
+**Consecuencia:** el modo planificación es apto para C5 siempre que la candidata sea exactamente la
+acreditada por SHA-256; en caso contrario C5 queda `NOT_RUN`. Detalle operativo en
+`COMANDOS_TERMUX_PROPUESTOS.md` §B.
 
 ## 7. Riesgos específicos del dispositivo (declarados, no verificados)
 

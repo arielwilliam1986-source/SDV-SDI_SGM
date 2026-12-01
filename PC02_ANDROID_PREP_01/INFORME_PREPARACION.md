@@ -4,7 +4,10 @@
 PC-02 para su validación **futura** en Poco X6 Pro (Android 16 / HyperOS 3, Termux ARM64, `aarch64`).
 **Naturaleza:** preparación. **No** se ejecutó la sonda, **no** se ejecutaron pruebas, **no** se
 accedió al teléfono, **no** se instaló nada.
-**Estado global de los ocho entregables:** `NOT_RUN` en lo dinámico; `COMPLETADO` en lo documental.
+**Estado global de los ocho entregables:** `NOT_RUN` en lo dinámico (salvo M-13, `UNKNOWN` por
+limitación de plataforma); `COMPLETADO` en lo documental.
+**Revisión vigente:** PC-02-ANDROID-PREP-02 — corrige los hallazgos C-01…C-05 de la revisión
+independiente de Cris sobre la entrega anterior (commit base `d60babe…`).
 
 ---
 
@@ -49,6 +52,16 @@ accedió al teléfono, **no** se instaló nada.
 
 ---
 
+## 2bis. Correcciones de esta revisión (C-01…C-05)
+
+| Hallazgo de Cris | Defecto | Corrección aplicada | Documentos |
+| --- | --- | --- | --- |
+| **C-01** | el protocolo usaba una ruta local no acreditada (`~/SDV-SDI_SGM`) | se elimina toda ruta inventada; C0-PREP crea un fichero de rutas que **el usuario** rellena (`PC02_CAND`, `PC02_BASE`, `PC02_CONGELADA` opcional); C0 valida tipo, ausencia de enlaces, versión `1.5.0-at01r4`, SHA-256 y blob de la candidata, y SHA-256 + blob de la congelada si está; candidata ausente ⇒ **`NOT_READY`** sin descargar nada; la carpeta de documentación **no** se presume repositorio | `COMANDOS_TERMUX_PROPUESTOS.md` (A.2, C0-PREP, C0), `PROTOCOLO_TERMUX.md` §1–§3, `ANALISIS_COMPATIBILIDAD_ANDROID.md` §2, `RIESGOS_Y_CONDICIONES_ABORTO.md` (R-21, A-15, U-09) |
+| **C-02** | C7 sólo sellaba `privado/` y `json/` | C7 sella `privado/ json/ logs/ registro/`, detecta entradas inesperadas y **aborta**, prohíbe `\|\| true`, registra el fallo en `registro/sellado_estado.txt`, no sobrescribe, dos pasadas con `diff`, exclusiones explícitas y justificadas (`hashes_1/2.txt`, `sellado_estado.txt`) | `COMANDOS_TERMUX_PROPUESTOS.md` C7, `PROTOCOLO_TERMUX.md` §2/§3/§7, `RIESGOS_Y_CONDICIONES_ABORTO.md` (R-22, A-17, A-18) |
+| **C-03** | la matriz decía «todas `NOT_RUN`» pero el JSON daba `UNKNOWN` en M-12/M-13 | semántica explícita `UNKNOWN` (evaluado, sin evidencia suficiente o limitación acreditada) frente a `NOT_RUN` (no intentado); M-12 pasa a `NOT_RUN` (medible, no intentado) y M-13 queda `UNKNOWN` con clase `LIMITACION_CONOCIDA_DE_PLATAFORMA`; nueva §2bis como espejo exacto del JSON | `MATRIZ_PASS_FAIL_UNKNOWN.md` §0/§2/§2bis/§6, `RESULTADOS.json` |
+| **C-04** | se afirmaba que ningún bloque invoca `main()`, pero C5 ejecuta `--plan` | §B distingue importación, CLI, `--plan` y ejecución real; C5 declara que **entra en `main()`** por su primera rama, con acreditación estática y comprobaciones posteriores (`privado/`/`json/` vacíos, versión y estado); si no se acredita, C5 queda `NOT_RUN` | `COMANDOS_TERMUX_PROPUESTOS.md` §B y C5, `PROTOCOLO_TERMUX.md` §3/§8, `ANALISIS_COMPATIBILIDAD_ANDROID.md` §6.2, `RIESGOS_Y_CONDICIONES_ABORTO.md` (R-23) |
+| **C-05** | C6 no verificaba precondiciones de forma explícita | C6 comprueba nombre de sesión, resolución sin enlaces, existencia y tipo de `privado/ json/ logs/ registro/`, resolución interna de `privado/` y `json/`, presencia/SHA-256/versión de la candidata y ausencia de `resultado.json`/`run.txt`; **no crea ni corrige nada**; si falta algo, aborta antes de invocar | `COMANDOS_TERMUX_PROPUESTOS.md` C6, `RIESGOS_Y_CONDICIONES_ABORTO.md` (A-16) |
+
 ## 3. Hallazgos
 
 Clase: `DOCUMENTED_FACT` (D), `EXPERIMENTAL_RESULT` (E), `THEORETICAL_DEDUCTION` (T),
@@ -85,7 +98,8 @@ Clase: `DOCUMENTED_FACT` (D), `EXPERIMENTAL_RESULT` (E), `THEORETICAL_DEDUCTION`
 4. **Evidencia sellada:** hashes estables en dos pasadas, listado del árbol, árbol intacto.
 5. **Criterios `UNKNOWN` enumerados** con la evidencia que falta (fugas, idempotencia,
    interrupciones), sin convertirlos en aprobados.
-6. **Adjudicación de Cris** con el usuario.
+6. **Sellado completo** (C7) sin entradas inesperadas ni inestabilidad de hashes.
+7. **Adjudicación de Cris** con el usuario.
 
 Sin los seis puntos, el estado máximo es `UNKNOWN`.
 
@@ -99,7 +113,8 @@ Sin los seis puntos, el estado máximo es `UNKNOWN`.
 | --- | --- |
 | Repositorio | `arielwilliam1986-source/SDV-SDI_SGM` |
 | Rama | `arena/745dadaf-sdv-sdi-sgm` |
-| Commit base | `359bc06a591b4c142f4ea54c0979778f093817c5` |
+| Commit base (AT-01-R4) | `359bc06a591b4c142f4ea54c0979778f093817c5` |
+| Commit base de esta revisión | `d60babe51a962fd019c98b860ed3701750f1e4f7` (PC-02-ANDROID-PREP-01) |
 | Candidata revisada | `AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py`, `1.5.0-at01r4`, SHA-256 `a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266` |
 | Fuente congelada | `herramientas/fase0_termux_6g1/sonda_pc02_soundfile_io.py`, SHA-256 `428f43e669471504a7e53d2ca57869c300f23659e113fc3f5f49479c7105081f`, blob `6a07dbdc…8618` — **intacta** |
 | Artefactos históricos | `AT01_R2/`, `AT01_R3/`, `AT01_R4/` — **no modificados** |
@@ -147,16 +162,20 @@ anteriores.
 ## 6. Límites de la preparación
 
 1. **Sin ejecución:** no se ejecutó la candidata, ni su `main()`, ni `--plan`, ni la suite, ni el
-   `leak_probe`. Los bloques C0–C8 son propuestas no probadas.
+   `leak_probe`. Los bloques C0-PREP–C8 son propuestas no probadas (sólo `bash -n`).
 2. **Sin dispositivo:** modelo, sistema, ABI y versiones reales son `UNKNOWN`.
 3. **Sin instalaciones:** no se verificó que `cffi` compile en Termux ni que la rueda pura de
    `soundfile` localice libsndfile.
-4. **Sin medición de fugas:** el criterio queda `UNKNOWN` por ausencia de `mallinfo2` en Bionic.
+4. **Sin medición de fugas:** el criterio M-13 queda `UNKNOWN` por ausencia de `mallinfo2` en Bionic.
 5. **Sin pruebas de interrupción en el dispositivo:** `KeyboardInterrupt`/`SystemExit` quedan
    `NOT_RUN` hasta una prueba autorizada.
 6. **Los comandos de `COMANDOS_TERMUX_PROPUESTOS.md` no se han ejecutado en Android.** Sólo se
-   verificó su sintaxis con `bash -n` (y la compilación del script Python del bloque C4), lo que no
+   verificó su sintaxis con `bash -n` (y la compilación de los scripts Python de C0 y C4), lo que no
    demuestra comportamiento.
+7. **Sin rutas acreditadas:** la ruta real de la candidata en el dispositivo la declara el usuario;
+   hasta entonces C0 no puede ejecutarse y el protocolo queda en `NOT_READY`.
+8. **Sellado no ejercitado:** C7 se ha diseñado y revisado, pero no se ejecutó sobre ninguna sesión;
+   su salida `OK` no está demostrada.
 
 ---
 

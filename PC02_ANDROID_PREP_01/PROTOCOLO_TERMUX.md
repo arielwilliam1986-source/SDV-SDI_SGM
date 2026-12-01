@@ -4,7 +4,9 @@
 probada en Android ni en Termux; los comandos están en `COMANDOS_TERMUX_PROPUESTOS.md`.
 **Candidata:** `AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py`, versión `1.5.0-at01r4`,
 SHA-256 `a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266`.
-**Base:** commit `359bc06a591b4c142f4ea54c0979778f093817c5`.
+**Base:** commit `359bc06a591b4c142f4ea54c0979778f093817c5` (AT-01-R4);
+preparación revisada en `d60babe51a962fd019c98b860ed3701750f1e4f7` (PC-02-ANDROID-PREP-01).
+**Revisión vigente:** PC-02-ANDROID-PREP-02 (correcciones C-01…C-05 de la revisión de Cris).
 **Prohibido en esta misión:** ejecutar la sonda, su `main()`, pruebas, instalaciones o cualquier
 acción sobre el teléfono. Este documento describe **lo que se hará después**, con autorización.
 
@@ -34,29 +36,43 @@ acción sobre el teléfono. Este documento describe **lo que se hará después**
 
 | Rol | Responsabilidad |
 | --- | --- |
-| Usuario (dueño del Poco X6 Pro) | ejecuta los comandos en Termux, decide continuar o detener, custodia los artefactos |
+| Usuario (dueño del Poco X6 Pro) | declara las **rutas reales** en `$HOME/.pc02_rutas.env` (candidata y raíz), ejecuta los comandos en Termux, decide continuar o detener, custodia los artefactos |
 | Cris | adjudica el resultado final; autoriza ejecución real, instalaciones y cualquier repetición |
 | Arena | prepara y documenta; no ejecuta nada en el dispositivo |
 
 **Autorización mínima para ejecutar:** aprobación explícita de Cris para (a) ejecutar la sonda y
 (b) instalar dependencias, si hicieran falta. Sin (a) el protocolo se detiene tras el preflight.
 
+**Rutas:** el protocolo **no asume ninguna ruta local**. La ubicación de la candidata, de la fuente
+congelada (opcional) y la raíz de la sesión las declara el usuario en `$HOME/.pc02_rutas.env`
+(`PC02_CAND`, `PC02_CONGELADA`, `PC02_BASE`). La carpeta de documentación registrada por el usuario
+**no** se presume repositorio Git ni contenedora de la candidata. Si la candidata no está disponible
+en Termux, el protocolo se detiene con **`NOT_READY`** y **no** la descarga ni la instala.
+
 ---
 
 ## 2. Estructura de directorios de una sesión
 
 ```
-$HOME/fase0_pc02_<UTCYYYYMMDDTHHMMSSZ>/        # raíz de sesión (creada por el operador)
+$PC02_BASE/fase0_pc02_<UTCYYYYMMDDTHHMMSSZ>/   # raíz de sesión (creada por C1)
 ├── privado/                                   # --dir-privado: DEBE estar VACÍO al ejecutar
 ├── json/                                      # --json-out: DEBE estar VACÍO al ejecutar
-├── logs/                                      # stdout/stderr del preflight y de la ejecución
-├── registro/                                  # hashes de entrada, versiones, listados
-└── entrega/                                   # (opcional) copia de artefactos para revisión
+├── logs/                                      # preflight, plan, ejecución, dependencias
+└── registro/                                  # sesión, entrada, listado, hashes, estado del sellado
 
 /storage/emulated/0/fase0_pc02_<UTC>/          # SÓLO si se autoriza el bloque compartido
 ├── compartido/                                # --dir-compartido: DEBE estar VACÍO
-└── ...
+├── json/  logs/  registro/
 ```
+
+`$PC02_BASE` es exactamente `$HOME` (Termux privado) o `/storage/emulated/0` (compartido): la sonda
+exige que la sesión sea un **hijo directo** de una de esas raíces y que su nombre empiece por
+`fase0_`. No se contemplan otros niveles ni otras raíces.
+
+**Sellado:** C7 sella `privado/`, `json/`, `logs/` y `registro/`, y **aborta** si aparece cualquier
+otro directorio en la raíz de sesión (para que nada quede fuera del manifiesto). Quedan fuera del
+manifiesto, y se explica por qué, sólo: `registro/hashes_1.txt` y `registro/hashes_2.txt` (son el
+manifiesto; incluirlos crearía autorreferencia) y `registro/sellado_estado.txt` (es su conclusión).
 
 Reglas:
 
@@ -65,7 +81,9 @@ Reglas:
 - `privado/`, `json/` y `compartido/` deben existir y estar **vacíos** antes de la ejecución; la
   sonda rechaza el destino si no lo están (comportamiento esperado, no un fallo de la prueba).
 - `logs/` y `registro/` **no** son validados por la sonda y pueden contener ficheros antes de
-  ejecutar. Nunca se pasan como `--dir-*` ni como padre de `--json-out`.
+  ejecutar. Nunca se pasan como `--dir-*` ni como padre de `--json-out`, pero **sí** se sellan en C7.
+- No se crean directorios adicionales (ni `entrega/`): si el operador añade alguno, C7 lo detecta y
+  se niega a declarar el sellado hasta que se incorpore explícitamente.
 - Cada repetición usa una **raíz nueva** con timestamp distinto. No se reutiliza una raíz usada.
 
 ---
@@ -75,12 +93,17 @@ Reglas:
 Cada bloque es un comando del documento de comandos, con su descripción previa, control de errores
 y criterio de parada.
 
-### Bloque P0 — Verificación estática de artefactos (sin ejecutar nada)
+### Bloque P0 — Configuración y verificación estática de artefactos (sin ejecutar nada)
 
-- Comprobar que la candidata y la fuente congelada tienen los SHA-256 esperados.
-- Comprobar que se está en Termux y **no** en root (`id -u` distinto de 0).
+- C0-PREP (una vez, manual): el usuario crea `$HOME/.pc02_rutas.env` y escribe **su** ruta real de
+  la candidata (y, si procede, de la fuente congelada) y la raíz de sesión.
+- C0: valida rutas absolutas, tipos, ausencia de enlaces simbólicos, versión `1.5.0-at01r4`,
+  SHA-256 de la candidata (`a340b099…b266`) y blob Git (`e62f5530…0c51`); si `PC02_CONGELADA` está
+  definida, verifica su SHA-256 (`428f43e6…5081f`) y su blob (`6a07dbdc…8618`).
+- Comprobar que se está en Termux y **no** en root.
 - **No** importa módulos de audio ni crea directorios.
-- **Parada:** cualquier hash distinto ⇒ **ABORTO** (no se continúa).
+- **Parada:** hash o versión distinta ⇒ **ABORTO**; candidata ausente ⇒ **`NOT_READY`** (no se
+  descarga ni se instala nada).
 
 ### Bloque P1 — Preflight del entorno (sólo lectura)
 
@@ -99,7 +122,10 @@ y criterio de parada.
 
 ### Bloque P2 — Ejecución privada (requiere autorización de Cris)
 
-- `--plan` primero (no importa audio, no toca disco) y se guarda su salida.
+- `--plan` primero. **Precisión (C-04):** este modo **entra en `main()`** y ejecuta su primera rama
+  (`build_plan_description()` + `return 0`); no importa `numpy`/`soundfile`, no abre audio y no
+  escribe en disco. C5 lo acredita estáticamente y comprueba a posteriori que `privado/` y `json/`
+  siguen vacíos. Si esa acreditación no se cumple, C5 queda **PENDIENTE (`NOT_RUN`)** y no se ejecuta.
 - Ejecución real: `--ejecutar-sonda-fase0 --dir-privado <…>/privado --json-out <…>/json/resultado.json`.
 - La salida estándar y de error se guarda en `logs/`.
 - Código de salida registrado explícitamente (0 = PASS agregado; 1 = no PASS o dependencia
@@ -112,13 +138,17 @@ y criterio de parada.
 - Raíz propia con timestamp nuevo; `--dir-compartido` apunta a su subdirectorio vacío.
 - **Parada:** un fallo aquí **no** invalida P2; se registra como `UNKNOWN` o `FAIL` del bloque.
 
-### Bloque P4 — Recolección y sellado de evidencia (sólo lectura)
+### Bloque P4 — Recolección y sellado de toda la evidencia (sólo lectura + registro)
 
-- Listado recursivo con tamaños e inodos; `sha256sum` de **todos** los ficheros del árbol de
-  ejecución (fixtures incluidos) y del JSON; segunda pasada de hashes para comprobar estabilidad.
+- Detección de entradas inesperadas en la raíz de sesión (si las hay ⇒ **aborto**, nada queda fuera
+  del manifiesto por descuido).
+- Listado recursivo con tamaños e inodos de `privado/`, `json/`, `logs/` y `registro/`.
+- `sha256sum` de **todos** los ficheros regulares de esos cuatro directorios, **dos pasadas**, con
+  exclusión explícita de los artefactos del propio sellado.
 - Comparación de los tamaños observados con `generated_artifacts[].size_bytes` del JSON.
-- Guardado del listado y de los hashes en `registro/`.
-- **Parada:** al terminar. **No** se mueve, renombra ni elimina nada.
+- Registro del resultado en `registro/sellado_estado.txt` (`OK` o motivo del fallo).
+- **Parada:** al terminar. **No** se mueve, renombra ni elimina nada; un fallo de listado o de
+  hashing **no** se declara integridad `PASS`.
 
 ### Bloque P5 — Cierre documental
 
@@ -192,7 +222,10 @@ stdout). Propuesta P-01 en `ANALISIS_COMPATIBILIDAD_ANDROID.md` §6.1, **no impl
 5. `registro/hashes_<ts>.txt` — `sha256sum` de todos los ficheros del árbol de ejecución.
 6. `registro/listado_<ts>.txt` — `ls -laR` o `find -ls` del árbol.
 7. `registro/entrada_<ts>.txt` — hashes de la candidata y de la fuente congelada antes de ejecutar.
-8. Árbol `privado/pc02_run_…/` **intacto**.
+8. `registro/sellado_estado.txt` — conclusión del sellado (`OK` / `FAIL_*` con motivo).
+9. `registro/hashes_1.txt`, `registro/hashes_2.txt`, `registro/hashes.diff` — manifiesto y prueba de
+   estabilidad.
+10. Árbol `privado/pc02_run_…/` **intacto**.
 
 Todo ello se conserva; el protocolo no incluye ningún borrado.
 
@@ -201,7 +234,8 @@ Todo ello se conserva; el protocolo no incluye ningún borrado.
 ## 8. Qué **no** hace este protocolo
 
 - No instala ni actualiza paquetes.
-- No ejecuta `main()` de PC-02 en esta misión.
+- No ejecuta la sonda ni el modo `--plan` en esta misión; C5 sólo está acreditado estáticamente
+  (y, cuando se autorice, entra en `main()` por la rama de planificación, sin efectos en disco).
 - No ejecuta PC-01 ni PC-03.
 - No usa audio real: sólo WAV/FLAC sintéticos generados por la propia sonda.
 - No ejecuta motores SDV/SDI.

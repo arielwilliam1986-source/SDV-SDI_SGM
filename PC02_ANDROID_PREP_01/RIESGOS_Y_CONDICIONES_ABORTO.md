@@ -40,6 +40,9 @@ Severidad: **C** crítica (invalida o pone en peligro la prueba), **A** alta, **
 | R-18 | Intérprete distinto del de Termux (venv, `python2`, otro binario) | entorno con varias instalaciones | versiones incoherentes con el preflight | C3/C4 + `dependencies` del JSON | A | usar `python` de `$PREFIX`; registrar `sys.executable` |
 | R-19 | Reloj del dispositivo desajustado | configuración | timestamps no comparables | C0/C3 muestran hora UTC | B | registrar hora UTC y no interpretar diferencias como fallo |
 | R-20 | Instrumentación de `flush` no disponible (versión de soundfile distinta) | `SoundFile` sin `__dict__` o `flush` no invocable | cierres quedan `CLOSE_ATTEMPTED_UNCONFIRMED` ⇒ no `PASS` | campo `native_release.instrumentation` en el informe | M | se documenta como limitación; nunca se convierte en `PASS` |
+| R-21 | La candidata no está en el dispositivo o la ruta declarada es errónea | ruta inventada o repositorio ausente en Termux | la prueba no puede empezar | C0: `NOT_READY` (código 3) | A | nunca descargar ni instalar automáticamente; el usuario declara `PC02_CAND` en `$HOME/.pc02_rutas.env` |
+| R-22 | Manifiesto incompleto o autorreferente | sellar sólo parte del árbol o incluir los propios hashes | la integridad no sería verificable y podría declararse `PASS` sin base | C7: dos pasadas, exclusiones explícitas, aborto por entradas inesperadas o fallo de `find`/`sha256sum` | A | C7 sella `privado/ json/ logs/ registro/`, excluye sólo `hashes_1/2.txt` y `sellado_estado.txt`, y no usa `\|\| true` |
+| R-23 | Confundir importación, CLI, `--plan` y ejecución real | afirmar «no se invoca `main()`» cuando `--plan` entra en él | conclusión falsa sobre los efectos del bloque C5 | §B de `COMANDOS_TERMUX_PROPUESTOS.md`: acreditación estática + comprobación de que `privado/`/`json/` siguen vacíos | M | C5 declara que entra en `main()`; si no se acredita, queda `NOT_RUN` |
 
 ---
 
@@ -64,6 +67,10 @@ se cumple cualquiera de estas condiciones. En todos los casos: **no se borra nad
 | A-12 | Un artefacto desaparece entre el cierre y la recolección | P4 | listado vs JSON |
 | A-13 | Se detecta escritura fuera de la raíz de sesión | P2/P4 | listado del árbol |
 | A-14 | Aparece contenido ajeno (música, proyectos, `.git`) dentro de la raíz | P1/P4 | listado |
+| A-15 | Ruta no acreditada: ruta relativa, `PC02_BASE` distinta de `$HOME`/`/storage/emulated/0`, enlace simbólico, o sesión ambigua/inexistente | P0/P1 | C0 y prólogo de C1–C8 |
+| A-16 | Falta un directorio requerido (`privado/ json/ logs/ registro/`) o se resuelve fuera de la sesión | P2 | C6 (no se crea ni se corrige) |
+| A-17 | Hay entradas no contempladas en la raíz de sesión | P4 | C7 (`raiz_inesperada.txt`) |
+| A-18 | Falla el listado o el cálculo de hashes durante el sellado | P4 | C7 (`listado.err`, `hashes_1.err`, `hashes_2.err`) |
 
 **Consecuencia de un aborto técnico:** la sesión se marca `ABORTADA` con el identificador A-xx; **no**
 se emite juicio sobre B1/B2 (ni `PASS` ni `FAIL`); se conserva toda la evidencia existente.
@@ -92,7 +99,8 @@ se emite juicio sobre B1/B2 (ni `PASS` ni `FAIL`); se conserva toda la evidencia
 | U-03 | Identidad `(st_dev, st_ino)` no acreditable en el destino | M-14, M-15 | ejecución en `$HOME`; o explicación del montaje |
 | U-04 | `fsync` no verificable | M-14 (durabilidad) | prueba en el FS privado; o documentación del FS |
 | U-05 | Fugas no medibles (`mallinfo2` ausente) | M-13 | instrumentación alternativa aceptada por Cris |
-| U-06 | Idempotencia no ejecutada (suite no disponible en el dispositivo) | M-12 | ejecución autorizada de la suite R4 en Termux |
+| U-06 | Idempotencia no intentada (la suite no está en el dispositivo) | M-12 (estado `NOT_RUN`, **no** `UNKNOWN`) | ejecución autorizada de la suite R4 en Termux |
+| U-09 | Rutas del dispositivo no acreditadas | C0 completo | el usuario declara `PC02_CAND`/`PC02_BASE` reales y C0 los acredita |
 | U-07 | Interrupción externa antes de terminar | resultados parciales | repetición en raíz nueva |
 | U-08 | `KeyboardInterrupt`/`SystemExit` no provocados | M-08, M-09 | prueba específica autorizada |
 
@@ -121,6 +129,8 @@ si aborto técnico (A-xx)        -> sesión ABORTADA, sin juicio B1/B2, evidenci
 si rc = 0 y matriz completa     -> PASS agregado de lo ejecutado (con los UNKNOWN que existan)
 si rc = 1                       -> aplicar matriz fila a fila; FAIL sólo con evidencia
 si rc = 2                       -> uso incorrecto del comando; repetir en raíz nueva (no es FAIL de la sonda)
+si código 3 / NOT_READY         -> falta la candidata o la configuración; no se descarga nada; no hay juicio
+si C7 devuelve FAIL_*           -> integridad NO acreditada; no se declara PASS; se conserva todo
 si dependencia ausente          -> UNKNOWN de entorno; no se declara nada sobre B1/B2
 en todos los casos              -> no se declara ganador; adjudica Cris con el usuario
 ```
@@ -129,7 +139,7 @@ en todos los casos              -> no se declara ganador; adjudica Cris con el u
 
 ## 7. Lo que este documento **no** autoriza
 
-- No autoriza ejecutar PC-02, la sonda ni su `main()`.
+- No autoriza ejecutar PC-02, la sonda, su `main()` ni el modo `--plan`.
 - No autoriza instalar ni actualizar dependencias.
 - No autoriza tocar el teléfono.
 - No autoriza PC-01 ni PC-03.

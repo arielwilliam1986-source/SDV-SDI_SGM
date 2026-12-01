@@ -1,7 +1,7 @@
 {
   "schema": "pc02-android-prep/1",
   "mission": "PC-02-ANDROID-PREP-01",
-  "prepared_at_utc": "2026-12-01T11:17:25Z",
+  "prepared_at_utc": "2026-12-01T11:38:02Z",
   "mode": "DOCUMENTAL_ONLY_STATIC_REVIEW",
   "executed": false,
   "device_access": false,
@@ -338,108 +338,144 @@
       "id": "M-01",
       "text": "B1 WAV",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado ninguna prueba en el dispositivo",
       "evidence": null
     },
     {
       "id": "M-02",
       "text": "B1 FLAC",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado ninguna prueba en el dispositivo",
       "evidence": null
     },
     {
       "id": "M-03",
       "text": "B2 WAV",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado ninguna prueba en el dispositivo",
       "evidence": null
     },
     {
       "id": "M-04",
       "text": "B2 FLAC",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado ninguna prueba en el dispositivo",
       "evidence": null
     },
     {
       "id": "M-05",
       "text": "PCM exacto en B1",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado ninguna prueba en el dispositivo",
       "evidence": null
     },
     {
       "id": "M-06",
       "text": "PCM exacto en B2",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado ninguna prueba en el dispositivo",
       "evidence": null
     },
     {
       "id": "M-07",
       "text": "excepciones ordinarias no escapan",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado ninguna prueba en el dispositivo",
       "evidence": null
     },
     {
       "id": "M-08",
       "text": "KeyboardInterrupt se propaga",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "medible con una prueba autorizada; no intentado",
       "evidence": null
     },
     {
       "id": "M-09",
       "text": "SystemExit se propaga",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "medible con una prueba autorizada; no intentado",
       "evidence": null
     },
     {
       "id": "M-10",
       "text": "cierre del handle nativo",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado la sonda",
       "evidence": null
     },
     {
       "id": "M-11",
       "text": "cierre del descriptor",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado la sonda",
       "evidence": null
     },
     {
       "id": "M-12",
       "text": "idempotencia del cierre",
-      "status": "UNKNOWN",
-      "evidence": "requiere suite R4 en el dispositivo; no ejecutada"
+      "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "medible si se autoriza la suite R4 en Termux; no se ha intentado",
+      "evidence": null
     },
     {
       "id": "M-13",
       "text": "ausencia de fugas observables",
       "status": "UNKNOWN",
-      "evidence": "mallinfo2 no existe en bionic"
+      "state_class": "LIMITACION_CONOCIDA_DE_PLATAFORMA",
+      "justification": "evaluado estaticamente: mallinfo2 es glibc-only y no existe en Bionic; el conteo de descriptores no mide retencion de heap. Evidencia faltante: instrumentacion alternativa aceptada por Cris",
+      "evidence": null
     },
     {
       "id": "M-14",
       "text": "integridad de artefactos",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado la sonda",
       "evidence": null
     },
     {
       "id": "M-15",
       "text": "aislamiento y no sobrescritura",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado la sonda",
       "evidence": null
     },
     {
       "id": "M-16",
       "text": "registro del entorno",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado la sonda",
       "evidence": null
     },
     {
       "id": "M-17",
       "text": "independencia B1 -> B2",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado la sonda",
       "evidence": null
     },
     {
       "id": "M-18",
       "text": "sin limpieza automatica",
       "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "no se ha ejecutado la sonda",
       "evidence": null
     }
   ],
@@ -467,12 +503,12 @@
     },
     {
       "id": "U-05",
-      "text": "ausencia de fugas",
-      "missing_evidence": "instrumentacion valida en bionic"
+      "text": "ausencia de fugas (M-13)",
+      "missing_evidence": "instrumentacion valida en bionic aceptada por Cris"
     },
     {
       "id": "U-06",
-      "text": "idempotencia del cierre en el dispositivo",
+      "text": "idempotencia del cierre (M-12, NOT_RUN: medible y no intentada)",
       "missing_evidence": "suite R4 ejecutada en Termux"
     },
     {
@@ -484,6 +520,11 @@
       "id": "U-08",
       "text": "numero real de llamadas a sf_close",
       "missing_evidence": "propuesta P-03 no implementada"
+    },
+    {
+      "id": "U-09",
+      "text": "rutas reales del dispositivo",
+      "missing_evidence": "el usuario declara PC02_CAND/PC02_BASE y C0 los acredita"
     }
   ],
   "proposals_not_implemented": [
@@ -522,7 +563,11 @@
     "A-11",
     "A-12",
     "A-13",
-    "A-14"
+    "A-14",
+    "A-15",
+    "A-16",
+    "A-17",
+    "A-18"
   ],
   "safety_stops": [
     "S-01",
@@ -533,10 +578,10 @@
     "S-06"
   ],
   "risk_summary": {
-    "total": 20,
+    "total": 23,
     "critica": 6,
-    "alta": 5,
-    "media": 6,
+    "alta": 7,
+    "media": 7,
     "baja": 3,
     "materialized": 0
   },
@@ -592,5 +637,140 @@
   ],
   "checksums_file": "SHA256SUMS.txt",
   "checksums_entries": 7,
-  "checksums_self_excluded": true
+  "checksums_self_excluded": true,
+  "mission_revision": "PC-02-ANDROID-PREP-02",
+  "revision_base_commit": "d60babe51a962fd019c98b860ed3701750f1e4f7",
+  "revision_of": "PC-02-ANDROID-PREP-01",
+  "state_semantics": {
+    "PASS": "el criterio se cumplio y quedo registrado de forma verificable",
+    "FAIL": "hay evidencia de incumplimiento",
+    "UNKNOWN": "el criterio se ejecuto o se evaluo, pero la evidencia no permite determinar la propiedad; exige una entrada de evaluacion y la evidencia que faltaria",
+    "NOT_RUN": "el criterio no se intento medir en esta sesion",
+    "rule": "una propiedad medible no intentada es NOT_RUN; una propiedad no medible por limitacion acreditada de plataforma es UNKNOWN con state_class LIMITACION_CONOCIDA_DE_PLATAFORMA",
+    "mirror": "MATRIZ_PASS_FAIL_UNKNOWN.md seccion 2bis y RESULTADOS.json.criteria deben coincidir exactamente (id, status, state_class)"
+  },
+  "path_policy": {
+    "invented_local_paths": false,
+    "user_provided_config": "$HOME/.pc02_rutas.env",
+    "variables": {
+      "PC02_CAND": "ruta absoluta del fichero de la candidata R4 (obligatoria)",
+      "PC02_BASE": "exactamente $HOME o /storage/emulated/0 (obligatoria)",
+      "PC02_CONGELADA": "ruta absoluta de la fuente congelada (opcional)",
+      "PC02_SESION": "fija la sesion cuando hay mas de una (opcional)"
+    },
+    "documentation_folder_is_git_repo": false,
+    "documentation_folder_contains_candidate": false,
+    "not_ready_exit_code": 3,
+    "downloads_or_installs_if_absent": false
+  },
+  "evidence_manifest_policy": {
+    "sealed_directories": [
+      "privado",
+      "json",
+      "logs",
+      "registro"
+    ],
+    "unexpected_root_entries": "aborto A-17; nada queda fuera del manifiesto por descuido",
+    "passes": 2,
+    "excluded_from_manifest": {
+      "registro/hashes_1.txt": "es el manifiesto (autorreferencia)",
+      "registro/hashes_2.txt": "segunda pasada del manifiesto",
+      "registro/sellado_estado.txt": "conclusion del sellado, escrita despues de hashear"
+    },
+    "hides_errors_with_true": false,
+    "overwrites_previous_records": false,
+    "integrity_pass_without_manifest": false
+  },
+  "invocation_contract": {
+    "module_import": {
+      "enters_main": false,
+      "used_by_blocks": false,
+      "effects": "ninguno"
+    },
+    "cli": {
+      "enters_main": true,
+      "used_by_blocks": [
+        "C5",
+        "C6"
+      ]
+    },
+    "plan_mode": {
+      "enters_main": true,
+      "branch": "primera rama de main(); imprime build_plan_description() y return 0",
+      "imports_numpy_soundfile": false,
+      "opens_audio": false,
+      "writes_to_disk": false,
+      "block": "C5",
+      "status_this_mission": "NOT_RUN"
+    },
+    "real_execution": {
+      "enters_main": true,
+      "requires_flag": "--ejecutar-sonda-fase0",
+      "block": "C6",
+      "status_this_mission": "PROHIBIDO"
+    }
+  },
+  "revisions": [
+    {
+      "id": "C-01",
+      "defect": "rutas locales no acreditadas en el protocolo",
+      "status": "CORREGIDO",
+      "correction": "C0-PREP + C0 con fichero de rutas del usuario, verificacion de tipo/version/SHA-256/blob, NOT_READY si falta la candidata, sin descargas",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "ANALISIS_COMPATIBILIDAD_ANDROID.md",
+        "RIESGOS_Y_CONDICIONES_ABORTO.md"
+      ]
+    },
+    {
+      "id": "C-02",
+      "defect": "C7 no sellaba toda la evidencia",
+      "status": "CORREGIDO",
+      "correction": "sellado de privado/json/logs/registro, deteccion de entradas inesperadas, dos pasadas, exclusiones justificadas, sin ocultar errores",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "RIESGOS_Y_CONDICIONES_ABORTO.md"
+      ]
+    },
+    {
+      "id": "C-03",
+      "defect": "estados de la matriz incoherentes con el JSON",
+      "status": "CORREGIDO",
+      "correction": "semantica UNKNOWN vs NOT_RUN, M-12 NOT_RUN, M-13 UNKNOWN por limitacion acreditada, espejo seccion 2bis",
+      "documents": [
+        "MATRIZ_PASS_FAIL_UNKNOWN.md",
+        "RESULTADOS.json"
+      ]
+    },
+    {
+      "id": "C-04",
+      "defect": "se afirmaba que ningun bloque invoca main() aunque C5 ejecuta --plan",
+      "status": "CORREGIDO",
+      "correction": "contrato de invocacion explicito, C5 declara que entra en main() por la rama del plan, acreditacion estatica y comprobaciones posteriores",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "ANALISIS_COMPATIBILIDAD_ANDROID.md",
+        "RIESGOS_Y_CONDICIONES_ABORTO.md"
+      ]
+    },
+    {
+      "id": "C-05",
+      "defect": "C6 sin precondiciones explicitas",
+      "status": "CORREGIDO",
+      "correction": "verificacion de sesion, directorios, tipos, enlaces, hash y version antes de invocar; sin crear ni corregir nada",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "RIESGOS_Y_CONDICIONES_ABORTO.md"
+      ]
+    }
+  ],
+  "exit_codes": {
+    "0": "bloque completado",
+    "1": "aborto tecnico o fallo de integridad",
+    "2": "uso incorrecto o configuracion invalida",
+    "3": "NOT_READY: falta la candidata, la configuracion o un requisito previo"
+  }
 }
