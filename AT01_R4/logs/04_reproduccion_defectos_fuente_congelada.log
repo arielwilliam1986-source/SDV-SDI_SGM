@@ -1,0 +1,56 @@
+
+=== Entorno ===
+{
+  "frozen": "herramientas/fase0_termux_6g1/sonda_pc02_soundfile_io.py",
+  "frozen_sha256": "428f43e669471504a7e53d2ca57869c300f23659e113fc3f5f49479c7105081f",
+  "frozen_sha256_expected": "428f43e669471504a7e53d2ca57869c300f23659e113fc3f5f49479c7105081f",
+  "sha256_matches": true,
+  "env": {
+    "python": "3.11.2",
+    "platform": "linux",
+    "cffi": "2.0.0",
+    "numpy": "2.3.5",
+    "soundfile": "0.12.1",
+    "libsndfile": "1.2.0"
+  }
+}
+
+=== H1 — B1 de la fuente congelada frente a soundfile real ===
+{
+  "probe_version": "1.2.1",
+  "status": "FAIL",
+  "failure_category": "open",
+  "phases": {
+    "reference_preparation": "OK",
+    "open": "ERROR",
+    "seek": "NOT_RUN",
+    "read": "NOT_RUN",
+    "eof_handling": "NOT_RUN",
+    "truncation_detection": "NOT_RUN",
+    "integrity": "NOT_RUN",
+    "final_verification": "OK",
+    "close": "OK"
+  },
+  "detail": "error: expected ')'\nsf_count_t(const void *, sf_count_t, void *)\n                 ^",
+  "conclusion": "B1 no llega a abrir con libsndfile real: la declaración en línea `const void *` es rechazada por el parser de cffi en modo API."
+}
+
+=== H3-F1 — fuga de fd_r cuando sf_obj.close() falla ===
+{
+  "close_state": "CLOSE_ATTEMPTED_UNCONFIRMED",
+  "fd_r_leaked_after_close": true,
+  "conclusion": "Con `closefd=False` el descriptor sigue siendo propiedad de Python; la fuente congelada retorna sin cerrarlo."
+}
+
+=== H2-F2 — SystemExit y KeyboardInterrupt dentro de un callback SF_VIRTUAL_IO ===
+{
+  "double_declaration": "SF_B1: _ffi.callback reescribe `const void *` -> `void *`",
+  "systemexit_propagated": false,
+  "systemexit_evaluator_returned": true,
+  "systemexit_status": "FAIL",
+  "systemexit_failure_category": "open",
+  "systemexit_detail": "LecturaVirtualFallida6G1: sf_open_virtual: sticky_error=('read', 'SystemExit', '5')",
+  "keyboardinterrupt_propagated": true,
+  "keyboardinterrupt_type": "KeyboardInterrupt",
+  "conclusion": "Asimetría confirmada: KeyboardInterrupt se propaga, SystemExit se convierte en error de lectura ordinario (FAIL/read) y no se propaga."
+}

@@ -1,0 +1,22 @@
+# AT-01-R4 — inventario del entorno de ejecución
+# fecha UTC: 2026-12-01T10:48:33Z
+
+Linux e2b.local 6.1.158+ #1 SMP PREEMPT_DYNAMIC Mon May 11 18:48:24 UTC 2026 x86_64 GNU/Linux
+ldd (Debian GLIBC 2.36-9+deb12u14) 2.36
+
+== sistema de archivos de /tmp ==
+ext2/ext3
+
+== /proc disponible ==
+si
+
+== intérpretes y bibliotecas ==
+.venv20   python 3.11.2 | machine x86_64 | cffi 2.0.0 | numpy 2.3.5 | soundfile 0.12.1 | libsndfile 1.2.0 | mallinfo2 True
+.venv210  python 3.11.2 | machine x86_64 | cffi 2.1.0 | numpy 2.3.5 | soundfile 0.14.0 | libsndfile 1.2.2 | mallinfo2 True
+.venv     python 3.11.2 | machine x86_64 | cffi 2.1.1 | numpy 2.3.5 | soundfile 0.12.1 | libsndfile 1.2.0 | mallinfo2 True
+
+== kcmp(KCMP_FILE) ==
+syscall kcmp -> -1 | errno: 38 | Function not implemented
+
+== alcance ==
+contenedor Linux aislado; sin Android/Termux; sin FUSE montado por la sonda; sin audio real.

@@ -1,0 +1,18 @@
+python            : 3.11.2
+plataforma        : linux
+archivo           : /tmp/at01r4_ident_7zq_tpqg/sintetico_pc02.wav
+
+identidad f1      : (65024, 543077)
+identidad f2      : (65024, 543077) (otro open() del mismo archivo)
+identidad f3=dup  : (65024, 543077) (dup de f1)
+identidad g1      : (65024, 543078) (otro archivo)
+
+¿(st_dev, st_ino) distingue f1 de f2?      -> False
+¿(st_dev, st_ino) distingue f1 de dup(f1)? -> False
+¿(st_dev, st_ino) distingue f1 de otro?    -> True
+
+kcmp(KCMP_FILE, f1, f2): {'available': False, 'return': -1, 'errno': 38, 'errno_name': 'Function not implemented'}
+kcmp(KCMP_FILE, f1, f3): {'available': False, 'return': -1, 'errno': 38, 'errno_name': 'Function not implemented'}
+kcmp(KCMP_FILE, f1, g1): {'available': False, 'return': -1, 'errno': 38, 'errno_name': 'Function not implemented'}
+
+Lectura: la identidad de inodo sólo separa archivos distintos. No distingue OFDs del mismo inodo ni confirma propiedad.

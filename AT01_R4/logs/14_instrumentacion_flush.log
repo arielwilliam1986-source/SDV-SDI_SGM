@@ -1,0 +1,225 @@
+# intérprete: /home/user/.venv20  (Python 3.11.2)
+python      : 3.11.2
+soundfile   : 0.12.1
+libsndfile  : 1.2.0
+
+=== código instalado (DOCUMENTED_FACT) ===
+--- SoundFile.close ---
+    def close(self):
+        """Close the file.  Can be called multiple times."""
+        if not self.closed:
+            # be sure to flush data to disk before closing the file
+            self.flush()
+            err = _snd.sf_close(self._file)
+            self._file = None
+            _error_check(err)
+
+--- SoundFile.__del__ ---
+    def __del__(self):
+        self.close()
+
+--- SoundFile.flush ---
+    def flush(self):
+        """Write unwritten data to the file system.
+
+        Data written with `write()` is not immediately written to
+        the file system but buffered in memory to be written at a later
+        time.  Calling `flush()` makes sure that all changes are
+        actually written to the file system.
+
+        This has no effect on files opened in read-only mode.
+
+        """
+        self._check_if_closed()
+        _snd.sf_write_sync(self._file)
+
+--- SoundFile.__setattr__ ---
+    def __setattr__(self, name, value):
+        """Write text meta-data in the sound file through properties."""
+        if name in _str_types:
+            self._check_if_closed()
+            err = _snd.sf_set_string(self._file, _str_types[name],
+                                     value.encode())
+            _error_check(err)
+        else:
+            object.__setattr__(self, name, value)
+
+--- SoundFile.__getattr__ ---
+    def __getattr__(self, name):
+        """Read text meta-data in the sound file through properties."""
+        if name in _str_types:
+            self._check_if_closed()
+            data = _snd.sf_get_string(self._file, _str_types[name])
+            return _ffi.string(data).decode('utf-8', 'replace') if data else ""
+        else:
+            raise AttributeError(
+                "'SoundFile' object has no attribute {0!r}".format(name))
+
+--- SoundFile.closed ---
+    closed = property(lambda self: self._file is None)
+
+=== instrumentación de instancia ===
+instancia tiene __dict__        : True
+'flush' en __dict__ antes       : False
+'flush' en __dict__ tras setattr: True
+llamadas a flush durante close  : 1
+'flush' en __dict__ tras retirar: False
+closed                          : True
+_file                           : None
+flush resuelve a la clase       : True
+__del__ tras el cierre, flush   : 1 (sin cambios)
+
+Lectura: close() ejecuta exactamente un flush, la envoltura lo observa y
+se retira sin dejar rastro; el objeto queda cerrado y no vuelve a entrar
+en libsndfile.
+
+# intérprete: /home/user/.venv210  (Python 3.11.2)
+python      : 3.11.2
+soundfile   : 0.14.0
+libsndfile  : 1.2.2
+
+=== código instalado (DOCUMENTED_FACT) ===
+--- SoundFile.close ---
+    def close(self) -> None:
+        """Close the file.  Can be called multiple times."""
+        if not self.closed:
+            # be sure to flush data to disk before closing the file
+            self.flush()
+            err = _snd.sf_close(self._file)
+            self._file = None
+            _error_check(err)
+
+--- SoundFile.__del__ ---
+    def __del__(self) -> None:
+        self.close()
+
+--- SoundFile.flush ---
+    def flush(self) -> None:
+        """Write unwritten data to the file system.
+
+        Data written with `write()` is not immediately written to
+        the file system but buffered in memory to be written at a later
+        time.  Calling `flush()` makes sure that all changes are
+        actually written to the file system.
+
+        This has no effect on files opened in read-only mode.
+
+        """
+        self._check_if_closed()
+        _snd.sf_write_sync(self._file)
+
+--- SoundFile.__setattr__ ---
+    def __setattr__(self, name: str, value: Any) -> None:
+        """Write text meta-data in the sound file through properties."""
+        if name in _str_types:
+            self._check_if_closed()
+            err = _snd.sf_set_string(self._file, _str_types[name],
+                                     value.encode())
+            _error_check(err)
+        else:
+            object.__setattr__(self, name, value)
+
+--- SoundFile.__getattr__ ---
+    def __getattr__(self, name: str) -> Any:
+        """Read text meta-data in the sound file through properties."""
+        if name in _str_types:
+            self._check_if_closed()
+            data = _snd.sf_get_string(self._file, _str_types[name])
+            return _ffi.string(data).decode('utf-8', 'replace') if data else ""
+        else:
+            raise AttributeError(
+                f"'SoundFile' object has no attribute {name!r}")
+
+--- SoundFile.closed ---
+    closed = property(lambda self: self._file is None)
+
+=== instrumentación de instancia ===
+instancia tiene __dict__        : True
+'flush' en __dict__ antes       : False
+'flush' en __dict__ tras setattr: True
+llamadas a flush durante close  : 1
+'flush' en __dict__ tras retirar: False
+closed                          : True
+_file                           : None
+flush resuelve a la clase       : True
+__del__ tras el cierre, flush   : 1 (sin cambios)
+
+Lectura: close() ejecuta exactamente un flush, la envoltura lo observa y
+se retira sin dejar rastro; el objeto queda cerrado y no vuelve a entrar
+en libsndfile.
+
+# intérprete: /home/user/.venv  (Python 3.11.2)
+python      : 3.11.2
+soundfile   : 0.12.1
+libsndfile  : 1.2.0
+
+=== código instalado (DOCUMENTED_FACT) ===
+--- SoundFile.close ---
+    def close(self):
+        """Close the file.  Can be called multiple times."""
+        if not self.closed:
+            # be sure to flush data to disk before closing the file
+            self.flush()
+            err = _snd.sf_close(self._file)
+            self._file = None
+            _error_check(err)
+
+--- SoundFile.__del__ ---
+    def __del__(self):
+        self.close()
+
+--- SoundFile.flush ---
+    def flush(self):
+        """Write unwritten data to the file system.
+
+        Data written with `write()` is not immediately written to
+        the file system but buffered in memory to be written at a later
+        time.  Calling `flush()` makes sure that all changes are
+        actually written to the file system.
+
+        This has no effect on files opened in read-only mode.
+
+        """
+        self._check_if_closed()
+        _snd.sf_write_sync(self._file)
+
+--- SoundFile.__setattr__ ---
+    def __setattr__(self, name, value):
+        """Write text meta-data in the sound file through properties."""
+        if name in _str_types:
+            self._check_if_closed()
+            err = _snd.sf_set_string(self._file, _str_types[name],
+                                     value.encode())
+            _error_check(err)
+        else:
+            object.__setattr__(self, name, value)
+
+--- SoundFile.__getattr__ ---
+    def __getattr__(self, name):
+        """Read text meta-data in the sound file through properties."""
+        if name in _str_types:
+            self._check_if_closed()
+            data = _snd.sf_get_string(self._file, _str_types[name])
+            return _ffi.string(data).decode('utf-8', 'replace') if data else ""
+        else:
+            raise AttributeError(
+                "'SoundFile' object has no attribute {0!r}".format(name))
+
+--- SoundFile.closed ---
+    closed = property(lambda self: self._file is None)
+
+=== instrumentación de instancia ===
+instancia tiene __dict__        : True
+'flush' en __dict__ antes       : False
+'flush' en __dict__ tras setattr: True
+llamadas a flush durante close  : 1
+'flush' en __dict__ tras retirar: False
+closed                          : True
+_file                           : None
+flush resuelve a la clase       : True
+__del__ tras el cierre, flush   : 1 (sin cambios)
+
+Lectura: close() ejecuta exactamente un flush, la envoltura lo observa y
+se retira sin dejar rastro; el objeto queda cerrado y no vuelve a entrar
+en libsndfile.
+

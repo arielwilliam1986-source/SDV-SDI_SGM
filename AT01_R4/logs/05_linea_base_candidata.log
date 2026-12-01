@@ -1,0 +1,72 @@
+{
+  "environment": {
+    "python": "3.11.2",
+    "platform": "linux",
+    "cffi": "2.0.0",
+    "numpy": "2.3.5",
+    "soundfile": "0.12.1",
+    "libsndfile": "1.2.0"
+  },
+  "candidate": {
+    "path": "AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py",
+    "probe_version": "1.5.0-at01r4",
+    "sha256": "a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266"
+  },
+  "B1": {
+    "alternative": "B1_PreadVirtualIO",
+    "status": "PASS",
+    "failure_category": null,
+    "phase": null,
+    "detail": null,
+    "phases": {
+      "reference_preparation": "OK",
+      "open": "OK",
+      "seek": "OK",
+      "read": "OK",
+      "eof_handling": "OK",
+      "truncation_detection": "OK",
+      "integrity": "OK",
+      "final_verification": "OK",
+      "close": "OK"
+    },
+    "teardown_errors": [],
+    "max_abs_diff_reader1": 0.0,
+    "max_abs_diff_reader2": 0.0,
+    "partial_read_reassembly_exercised": true,
+    "close_states": {
+      "r1": "CLOSED_CONFIRMED",
+      "r2": "CLOSED_CONFIRMED",
+      "rt_trunc": "CLOSED_CONFIRMED",
+      "anchor": "CLOSED_CONFIRMED"
+    },
+    "elapsed_ms": 0.906
+  },
+  "B2": {
+    "alternative": "B2_ReopenVerifiedFD",
+    "status": "PASS",
+    "failure_category": null,
+    "phase": null,
+    "detail": null,
+    "phases": {
+      "reference_preparation": "OK",
+      "open": "OK",
+      "seek": "OK",
+      "read": "OK",
+      "eof_handling": "OK",
+      "truncation_detection": "VALIDATED_BY_ANCHOR_STAMP_WINDOW",
+      "integrity": "OK",
+      "final_verification": "OK",
+      "close": "OK"
+    },
+    "teardown_errors": [],
+    "max_abs_diff_reader1": 0.0,
+    "max_abs_diff_reader2": 0.0,
+    "close_states": {
+      "q1": "CLOSED_CONFIRMED",
+      "q2": "CLOSED_CONFIRMED",
+      "anchor": "CLOSED_CONFIRMED"
+    },
+    "elapsed_ms": 0.623
+  },
+  "aggregate": "PASS"
+}

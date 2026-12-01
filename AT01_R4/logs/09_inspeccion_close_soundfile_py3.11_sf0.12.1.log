@@ -1,0 +1,37 @@
+python           : 3.11.2
+soundfile        : 0.12.1
+libsndfile       : 1.2.0
+soundfile.py     : /home/user/.venv20/lib/python3.11/site-packages/soundfile.py
+
+----- SoundFile.close -----
+    def close(self):
+        """Close the file.  Can be called multiple times."""
+        if not self.closed:
+            # be sure to flush data to disk before closing the file
+            self.flush()
+            err = _snd.sf_close(self._file)
+            self._file = None
+            _error_check(err)
+
+----- SoundFile.__del__ -----
+    def __del__(self):
+        self.close()
+
+----- SoundFile.flush -----
+    def flush(self):
+        """Write unwritten data to the file system.
+
+        Data written with `write()` is not immediately written to
+        the file system but buffered in memory to be written at a later
+        time.  Calling `flush()` makes sure that all changes are
+        actually written to the file system.
+
+        This has no effect on files opened in read-only mode.
+
+        """
+        self._check_if_closed()
+        _snd.sf_write_sync(self._file)
+
+----- SoundFile.closed -----
+<no inspeccionable: TypeError: module, class, method, function, traceback, frame, or code object was expected, got property>
+
