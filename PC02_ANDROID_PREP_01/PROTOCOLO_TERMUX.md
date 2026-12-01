@@ -6,7 +6,9 @@ probada en Android ni en Termux; los comandos están en `COMANDOS_TERMUX_PROPUES
 SHA-256 `a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266`.
 **Base:** commit `359bc06a591b4c142f4ea54c0979778f093817c5` (AT-01-R4);
 preparación revisada en `d60babe51a962fd019c98b860ed3701750f1e4f7` (PC-02-ANDROID-PREP-01).
-**Revisión vigente:** PC-02-ANDROID-PREP-02 (correcciones C-01…C-05 de la revisión de Cris).
+**Revisión vigente:** PC-02-ANDROID-PREP-03 (correcciones C-01…C-05 de la auditoría de Cris sobre
+PREP-02: sellado con lista congelada, creación exclusiva, precondiciones de C6, blob Git en C0 y
+nombres canónicos de evidencia).
 **Prohibido en esta misión:** ejecutar la sonda, su `main()`, pruebas, instalaciones o cualquier
 acción sobre el teléfono. Este documento describe **lo que se hará después**, con autorización.
 
@@ -70,9 +72,9 @@ exige que la sesión sea un **hijo directo** de una de esas raíces y que su nom
 `fase0_`. No se contemplan otros niveles ni otras raíces.
 
 **Sellado:** C7 sella `privado/`, `json/`, `logs/` y `registro/`, y **aborta** si aparece cualquier
-otro directorio en la raíz de sesión (para que nada quede fuera del manifiesto). Quedan fuera del
-manifiesto, y se explica por qué, sólo: `registro/hashes_1.txt` y `registro/hashes_2.txt` (son el
-manifiesto; incluirlos crearía autorreferencia) y `registro/sellado_estado.txt` (es su conclusión).
+otro directorio en la raíz de sesión. El universo se **congela** en una lista de rutas antes de las
+dos pasadas, y todos los artefactos del sellado viven en `registro/control/`, que queda **fuera del
+universo por construcción** (así no hay autorreferencia ni contaminación entre pasadas).
 
 Reglas:
 
@@ -82,6 +84,8 @@ Reglas:
   sonda rechaza el destino si no lo están (comportamiento esperado, no un fallo de la prueba).
 - `logs/` y `registro/` **no** son validados por la sonda y pueden contener ficheros antes de
   ejecutar. Nunca se pasan como `--dir-*` ni como padre de `--json-out`, pero **sí** se sellan en C7.
+- `registro/control/` lo crea **C7** (y sólo C7), en modo exclusivo; su existencia previa es un
+  aborto (A-19). Contiene el aparato de sellado y no forma parte del universo hasheado.
 - No se crean directorios adicionales (ni `entrega/`): si el operador añade alguno, C7 lo detecta y
   se niega a declarar el sellado hasta que se incorpore explícitamente.
 - Cada repetición usa una **raíz nueva** con timestamp distinto. No se reutiliza una raíz usada.
@@ -94,6 +98,10 @@ Cada bloque es un comando del documento de comandos, con su descripción previa,
 y criterio de parada.
 
 ### Bloque P0 — Configuración y verificación estática de artefactos (sin ejecutar nada)
+
+- Toda creación de ficheros usa creación **exclusiva** (`O_CREAT|O_EXCL|O_NOFOLLOW`), de modo que un
+  nombre existente —incluido un **enlace simbólico roto**— hace fallar el bloque en vez de
+  sobrescribirse.
 
 - C0-PREP (una vez, manual): el usuario crea `$HOME/.pc02_rutas.env` y escribe **su** ruta real de
   la candidata (y, si procede, de la fuente congelada) y la raíz de sesión.
@@ -142,11 +150,11 @@ y criterio de parada.
 
 - Detección de entradas inesperadas en la raíz de sesión (si las hay ⇒ **aborto**, nada queda fuera
   del manifiesto por descuido).
-- Listado recursivo con tamaños e inodos de `privado/`, `json/`, `logs/` y `registro/`.
-- `sha256sum` de **todos** los ficheros regulares de esos cuatro directorios, **dos pasadas**, con
-  exclusión explícita de los artefactos del propio sellado.
+- **Congelación del universo**: lista única de rutas relativas, ordenada, antes de cualquier pasada.
+- Dos pasadas de SHA-256 **sobre esa misma lista**, con comparación byte a byte entre manifiestos.
+- Listado con tamaño, modo, inodo y dispositivo de cada ruta.
 - Comparación de los tamaños observados con `generated_artifacts[].size_bytes` del JSON.
-- Registro del resultado en `registro/sellado_estado.txt` (`OK` o motivo del fallo).
+- Registro del resultado en `registro/control/sellado_estado.txt` (`OK` o motivo del fallo).
 - **Parada:** al terminar. **No** se mueve, renombra ni elimina nada; un fallo de listado o de
   hashing **no** se declara integridad `PASS`.
 
@@ -213,23 +221,33 @@ stdout). Propuesta P-01 en `ANALISIS_COMPATIBILIDAD_ANDROID.md` §6.1, **no impl
 
 ---
 
-## 7. Evidencia mínima a conservar por sesión
+## 7. Evidencia de la sesión (nombres canónicos, sin sufijos temporales)
 
-1. `logs/preflight_<ts>.log` — salida del bloque P1 (versiones, `getprop`, capacidades).
-2. `logs/plan_<ts>.log` — salida de `--plan`.
-3. `logs/run_<ts>.log` — stdout+stderr de la ejecución, con código de salida anotado aparte.
-4. `json/resultado.json` — informe de la sonda.
-5. `registro/hashes_<ts>.txt` — `sha256sum` de todos los ficheros del árbol de ejecución.
-6. `registro/listado_<ts>.txt` — `ls -laR` o `find -ls` del árbol.
-7. `registro/entrada_<ts>.txt` — hashes de la candidata y de la fuente congelada antes de ejecutar.
-8. `registro/sellado_estado.txt` — conclusión del sellado (`OK` / `FAIL_*` con motivo).
-9. `registro/hashes_1.txt`, `registro/hashes_2.txt`, `registro/hashes.diff` — manifiesto y prueba de
-   estabilidad.
-10. Árbol `privado/pc02_run_…/` **intacto**.
+Los nombres son **fijos y únicos** (tabla canónica en `COMANDOS_TERMUX_PROPUESTOS.md` §A.4). La
+unicidad entre ejecuciones la aporta la raíz de sesión `fase0_pc02_<UTC>`; **no** existen variantes
+con `<ts>`, y ningún bloque escribe un nombre ya existente.
 
-Todo ello se conserva; el protocolo no incluye ningún borrado.
+| Evidencia | Productor | Contenido |
+| --- | --- | --- |
+| `registro/sesion.txt` | C1 | sesión, base y hora UTC |
+| `registro/entrada.txt` | C2 | rutas y SHA-256 de candidata y congelada |
+| `logs/preflight.txt` | C3 | dispositivo, Termux, intérprete, espacio |
+| `logs/dependencias.txt` | C4 | versiones y capacidades POSIX |
+| `logs/plan.txt` | C5 | salida del modo planificación |
+| `logs/plan_rc.txt` | C5 | `rc_plan=<n>` |
+| `logs/run.txt` | C6 | stdout+stderr de la sonda |
+| `logs/run_rc.txt` | C6 | `rc_run=<n>`, `rc_helper=<n>` |
+| `json/resultado.json` | sonda | informe de resultados |
+| `registro/control/sellado_lista.txt` | C7 | universo congelado (rutas relativas ordenadas) |
+| `registro/control/hashes_1.txt`, `hashes_2.txt` | C7 | manifiestos de las dos pasadas |
+| `registro/control/hashes.diff` | C7 (sólo inestable) | diferencia entre pasadas |
+| `registro/control/listado.txt` | C7 | tamaño, modo, inodo y dispositivo por fichero |
+| `registro/control/raiz_inesperada.txt` | C7 (sólo si hay entradas extra) | entradas no previstas |
+| `registro/control/errores.txt` | C7 (sólo si falla) | detalle del fallo |
+| `registro/control/sellado_estado.txt` | C7 | `sellado=OK` o `FAIL_*` |
+| `privado/pc02_run_<UTC>_<pid>/` | sonda | `sintetico_pc02.wav`, `sintetico_pc02.flac` |
 
----
+Todo ello se conserva; el protocolo no incluye ningún borrado, ni sobrescritura, ni renombrado.
 
 ## 8. Qué **no** hace este protocolo
 

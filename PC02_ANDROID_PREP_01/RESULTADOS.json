@@ -1,7 +1,7 @@
 {
   "schema": "pc02-android-prep/1",
   "mission": "PC-02-ANDROID-PREP-01",
-  "prepared_at_utc": "2026-12-01T11:38:02Z",
+  "prepared_at_utc": "2026-12-01T11:48:35Z",
   "mode": "DOCUMENTAL_ONLY_STATIC_REVIEW",
   "executed": false,
   "device_access": false,
@@ -525,6 +525,16 @@
       "id": "U-09",
       "text": "rutas reales del dispositivo",
       "missing_evidence": "el usuario declara PC02_CAND/PC02_BASE y C0 los acredita"
+    },
+    {
+      "id": "U-10",
+      "text": "comportamiento en ejecucion de C7 (sellado)",
+      "missing_evidence": "ejecucion autorizada de C7 sobre una sesion de prueba; hoy solo validacion sintactica"
+    },
+    {
+      "id": "U-11",
+      "text": "semantica de O_EXCL frente a enlaces en ext4/FUSE del dispositivo",
+      "missing_evidence": "prueba autorizada en $HOME y en /storage/emulated/0"
     }
   ],
   "proposals_not_implemented": [
@@ -567,7 +577,10 @@
     "A-15",
     "A-16",
     "A-17",
-    "A-18"
+    "A-18",
+    "A-19",
+    "A-20",
+    "A-21"
   ],
   "safety_stops": [
     "S-01",
@@ -578,9 +591,9 @@
     "S-06"
   ],
   "risk_summary": {
-    "total": 23,
+    "total": 25,
     "critica": 6,
-    "alta": 7,
+    "alta": 9,
     "media": 7,
     "baja": 3,
     "materialized": 0
@@ -638,9 +651,12 @@
   "checksums_file": "SHA256SUMS.txt",
   "checksums_entries": 7,
   "checksums_self_excluded": true,
-  "mission_revision": "PC-02-ANDROID-PREP-02",
-  "revision_base_commit": "d60babe51a962fd019c98b860ed3701750f1e4f7",
-  "revision_of": "PC-02-ANDROID-PREP-01",
+  "mission_revision": "PC-02-ANDROID-PREP-03",
+  "revision_base_commit": "dcd6f110b38a5a1f8e527c6ce7cad169dc5ed0d1",
+  "revision_of": [
+    "PC-02-ANDROID-PREP-01",
+    "PC-02-ANDROID-PREP-02"
+  ],
   "state_semantics": {
     "PASS": "el criterio se cumplio y quedo registrado de forma verificable",
     "FAIL": "hay evidencia de incumplimiento",
@@ -670,16 +686,35 @@
       "logs",
       "registro"
     ],
-    "unexpected_root_entries": "aborto A-17; nada queda fuera del manifiesto por descuido",
+    "universe_frozen_before_passes": true,
+    "universe_file": "registro/control/sellado_lista.txt",
     "passes": 2,
+    "passes_iterate_same_frozen_list": true,
+    "order": "rutas.sort() determinista, formato '<sha256>  <ruta>'",
+    "comparison": "igualdad byte a byte entre hashes_1.txt y hashes_2.txt",
+    "control_directory": "registro/control",
+    "control_dir_excluded_by_construction": true,
     "excluded_from_manifest": {
-      "registro/hashes_1.txt": "es el manifiesto (autorreferencia)",
-      "registro/hashes_2.txt": "segunda pasada del manifiesto",
-      "registro/sellado_estado.txt": "conclusion del sellado, escrita despues de hashear"
+      "registro/control/**": "aparato de sellado: sellado_lista, listado, hashes_1, hashes_2, hashes.diff, errores, raiz_inesperada, sellado_estado; hashearlos crearia autorreferencia y romperia la comparacion"
     },
-    "hides_errors_with_true": false,
+    "failure_states": [
+      "FAIL_ENTRADAS_INESPERADAS",
+      "FAIL_ENUMERACION",
+      "FAIL_LISTADO_RAIZ",
+      "FAIL_ENLACE",
+      "FAIL_TIPO",
+      "FAIL_VACIO",
+      "FAIL_LECTURA",
+      "FAIL_LSTAT",
+      "FAIL_INESTABLE"
+    ],
+    "walk_onerror_used": true,
+    "os_walk_silences_errors_by_default": true,
+    "integrity_ok_without_identical_passes": false,
+    "deletes_or_moves_evidence": false,
     "overwrites_previous_records": false,
-    "integrity_pass_without_manifest": false
+    "gnu_only_utilities_used": false,
+    "runtime_behaviour": "NOT_RUN"
   },
   "invocation_contract": {
     "module_import": {
@@ -721,7 +756,8 @@
         "PROTOCOLO_TERMUX.md",
         "ANALISIS_COMPATIBILIDAD_ANDROID.md",
         "RIESGOS_Y_CONDICIONES_ABORTO.md"
-      ]
+      ],
+      "round": "PREP-02"
     },
     {
       "id": "C-02",
@@ -732,7 +768,8 @@
         "COMANDOS_TERMUX_PROPUESTOS.md",
         "PROTOCOLO_TERMUX.md",
         "RIESGOS_Y_CONDICIONES_ABORTO.md"
-      ]
+      ],
+      "round": "PREP-02"
     },
     {
       "id": "C-03",
@@ -742,7 +779,8 @@
       "documents": [
         "MATRIZ_PASS_FAIL_UNKNOWN.md",
         "RESULTADOS.json"
-      ]
+      ],
+      "round": "PREP-02"
     },
     {
       "id": "C-04",
@@ -754,7 +792,8 @@
         "PROTOCOLO_TERMUX.md",
         "ANALISIS_COMPATIBILIDAD_ANDROID.md",
         "RIESGOS_Y_CONDICIONES_ABORTO.md"
-      ]
+      ],
+      "round": "PREP-02"
     },
     {
       "id": "C-05",
@@ -764,6 +803,65 @@
       "documents": [
         "COMANDOS_TERMUX_PROPUESTOS.md",
         "RIESGOS_Y_CONDICIONES_ABORTO.md"
+      ],
+      "round": "PREP-02"
+    },
+    {
+      "id": "C-01",
+      "round": "PREP-03",
+      "status": "CORREGIDO",
+      "defect": "C7 podia comparar universos distintos entre pasadas y referenciar hashes.diff antes de existir",
+      "correction": "lista congelada antes de las pasadas, aparato de sellado en registro/control excluido por construccion, dos pasadas sobre la misma lista, comparacion byte a byte, onerror y FAIL_* explicitos",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "ANALISIS_COMPATIBILIDAD_ANDROID.md"
+      ]
+    },
+    {
+      "id": "C-02",
+      "round": "PREP-03",
+      "status": "CORREGIDO",
+      "defect": "[ ! -e ] no detecta enlaces simbolicos rotos; riesgo de sobrescritura",
+      "correction": "creacion exclusiva O_CREAT|O_EXCL|O_NOFOLLOW en todas las evidencias; precheck informativo; atomicidad no afirmada; sin set -C",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "ANALISIS_COMPATIBILIDAD_ANDROID.md"
+      ]
+    },
+    {
+      "id": "C-03",
+      "round": "PREP-03",
+      "status": "CORREGIDO",
+      "defect": "precondiciones de C6 incompletas",
+      "correction": "base permitida, hija directa de PC02_BASE, prefijo fase0_pc02_, cuatro directorios con tipo/enlace/resolucion fisica, destinos vacios, evidencia previa legible y ausencia de salidas propias y de registro/control",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "RIESGOS_Y_CONDICIONES_ABORTO.md"
+      ]
+    },
+    {
+      "id": "C-04",
+      "round": "PREP-03",
+      "status": "CORREGIDO",
+      "defect": "C0 declaraba verificar el blob Git pero solo comparaba SHA-256",
+      "correction": "ids_de calcula sha256/git_blob/bytes; verificar compara ambos para candidata y congelada; aborto A-21 si no se puede calcular",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "MATRIZ_PASS_FAIL_UNKNOWN.md"
+      ]
+    },
+    {
+      "id": "C-05",
+      "round": "PREP-03",
+      "status": "CORREGIDO",
+      "defect": "nombres de evidencia con y sin sufijo temporal en distintos documentos",
+      "correction": "tabla canonica unica con nombres fijos; plan_rc.txt y run_rc.txt; PROTOCOLO seccion 7 y MATRIZ seccion 5 alineados",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "MATRIZ_PASS_FAIL_UNKNOWN.md"
       ]
     }
   ],
@@ -772,5 +870,36 @@
     "1": "aborto tecnico o fallo de integridad",
     "2": "uso incorrecto o configuracion invalida",
     "3": "NOT_READY: falta la candidata, la configuracion o un requisito previo"
-  }
+  },
+  "safe_creation_policy": {
+    "mechanism": "os.open con O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW (+O_CLOEXEC si existe), modo 0600, os.fsync antes de cerrar",
+    "detects_broken_symlink": true,
+    "mechanism_basis": "O_EXCL falla con EEXIST si el nombre existe, aunque el enlace no tenga destino",
+    "precheck_is_informative_only": true,
+    "atomicity_claimed_between_check_and_create": false,
+    "noclobber_used": false,
+    "noclobber_reason": "su comportamiento con enlaces rotos depende del shell; no se puede justificar aqui",
+    "overwrites_or_truncates_evidence": false,
+    "intermediate_path_symlinks": "no resueltos por el helper; los cubren las precondiciones de sesion (pwd -P, ! -L)"
+  },
+  "canonical_evidence": {
+    "registro/sesion.txt": "C1",
+    "registro/entrada.txt": "C2",
+    "logs/preflight.txt": "C3",
+    "logs/dependencias.txt": "C4",
+    "logs/plan.txt": "C5",
+    "logs/plan_rc.txt": "C5",
+    "logs/run.txt": "C6",
+    "logs/run_rc.txt": "C6",
+    "json/resultado.json": "sonda (C6)",
+    "registro/control/sellado_lista.txt": "C7",
+    "registro/control/listado.txt": "C7",
+    "registro/control/hashes_1.txt": "C7",
+    "registro/control/hashes_2.txt": "C7",
+    "registro/control/hashes.diff": "C7 (solo si inestable)",
+    "registro/control/raiz_inesperada.txt": "C7 (solo si hay entradas extra)",
+    "registro/control/errores.txt": "C7 (solo si falla)",
+    "registro/control/sellado_estado.txt": "C7"
+  },
+  "canonical_evidence_rule": "nombres fijos, sin sufijos temporales; la unicidad la aporta la raiz de sesion fase0_pc02_<UTC>"
 }

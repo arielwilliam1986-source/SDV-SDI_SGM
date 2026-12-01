@@ -41,7 +41,9 @@ Severidad: **C** crítica (invalida o pone en peligro la prueba), **A** alta, **
 | R-19 | Reloj del dispositivo desajustado | configuración | timestamps no comparables | C0/C3 muestran hora UTC | B | registrar hora UTC y no interpretar diferencias como fallo |
 | R-20 | Instrumentación de `flush` no disponible (versión de soundfile distinta) | `SoundFile` sin `__dict__` o `flush` no invocable | cierres quedan `CLOSE_ATTEMPTED_UNCONFIRMED` ⇒ no `PASS` | campo `native_release.instrumentation` en el informe | M | se documenta como limitación; nunca se convierte en `PASS` |
 | R-21 | La candidata no está en el dispositivo o la ruta declarada es errónea | ruta inventada o repositorio ausente en Termux | la prueba no puede empezar | C0: `NOT_READY` (código 3) | A | nunca descargar ni instalar automáticamente; el usuario declara `PC02_CAND` en `$HOME/.pc02_rutas.env` |
-| R-22 | Manifiesto incompleto o autorreferente | sellar sólo parte del árbol o incluir los propios hashes | la integridad no sería verificable y podría declararse `PASS` sin base | C7: dos pasadas, exclusiones explícitas, aborto por entradas inesperadas o fallo de `find`/`sha256sum` | A | C7 sella `privado/ json/ logs/ registro/`, excluye sólo `hashes_1/2.txt` y `sellado_estado.txt`, y no usa `\|\| true` |
+| R-22 | Manifiesto incompleto o autorreferente | sellar sólo parte del árbol, comparar universos distintos o incluir los propios hashes | la integridad no sería verificable y podría declararse `PASS` sin base | C7: lista congelada, `registro/control/` fuera del universo, comparación byte a byte, `FAIL_*` explícitos | A | C7 sella `privado/ json/ logs/ registro/`; todo su aparato vive en `registro/control/` (excluido por construcción); sin `\|\| true` |
+| R-24 | Enlace simbólico roto o preexistente provoca truncado/sobrescritura | confiar en `[ ! -e ]`, que no detecta enlaces rotos | pérdida de evidencia o escritura fuera del destino | C0-PREP, C2–C8: `[ -e ] \|\| [ -L ]` informativo y creación con `O_CREAT\|O_EXCL` | A | toda creación es exclusiva (`EEXIST` si el nombre existe, aunque sea enlace roto); no se usa `>`, `>>`, `tee`, `cat >`, `cp` ni `mv` sobre evidencia |
+| R-25 | Enumeración silenciada por `os.walk`/`find` | `os.walk` ignora errores por defecto | ficheros omitidos del manifiesto sin aviso | C7: `onerror` que produce `FAIL_ENUMERACION`; sin `find \|\| true` | A | todo error de enumeración, lectura o `lstat` termina en `FAIL_*` y código 1 |
 | R-23 | Confundir importación, CLI, `--plan` y ejecución real | afirmar «no se invoca `main()`» cuando `--plan` entra en él | conclusión falsa sobre los efectos del bloque C5 | §B de `COMANDOS_TERMUX_PROPUESTOS.md`: acreditación estática + comprobación de que `privado/`/`json/` siguen vacíos | M | C5 declara que entra en `main()`; si no se acredita, queda `NOT_RUN` |
 
 ---
@@ -69,8 +71,11 @@ se cumple cualquiera de estas condiciones. En todos los casos: **no se borra nad
 | A-14 | Aparece contenido ajeno (música, proyectos, `.git`) dentro de la raíz | P1/P4 | listado |
 | A-15 | Ruta no acreditada: ruta relativa, `PC02_BASE` distinta de `$HOME`/`/storage/emulated/0`, enlace simbólico, o sesión ambigua/inexistente | P0/P1 | C0 y prólogo de C1–C8 |
 | A-16 | Falta un directorio requerido (`privado/ json/ logs/ registro/`) o se resuelve fuera de la sesión | P2 | C6 (no se crea ni se corrige) |
-| A-17 | Hay entradas no contempladas en la raíz de sesión | P4 | C7 (`raiz_inesperada.txt`) |
-| A-18 | Falla el listado o el cálculo de hashes durante el sellado | P4 | C7 (`listado.err`, `hashes_1.err`, `hashes_2.err`) |
+| A-17 | Hay entradas no contempladas en la raíz de sesión | P4 | C7 (`registro/control/raiz_inesperada.txt`) |
+| A-18 | Falla el sellado: enumeración, lectura, `lstat`, universo vacío o hashes inestables | P4 | C7 (`registro/control/errores.txt`, `sellado_estado.txt`, `hashes.diff`) |
+| A-19 | Secuencia incompleta o repetida: `registro/control/` ya existe, o falta `python` para crear evidencia | P2/P4 | C6, C7 |
+| A-20 | Falta evidencia previa o no es legible en C6 (`sesion.txt`, `entrada.txt`, `preflight.txt`, `dependencias.txt`, `plan.txt`, `plan_rc.txt`) | P2 | C6 |
+| A-21 | La verificación de identidad (SHA-256 o blob Git) no puede realizarse | P0 | C0 |
 
 **Consecuencia de un aborto técnico:** la sesión se marca `ABORTADA` con el identificador A-xx; **no**
 se emite juicio sobre B1/B2 (ni `PASS` ni `FAIL`); se conserva toda la evidencia existente.
@@ -101,6 +106,8 @@ se emite juicio sobre B1/B2 (ni `PASS` ni `FAIL`); se conserva toda la evidencia
 | U-05 | Fugas no medibles (`mallinfo2` ausente) | M-13 | instrumentación alternativa aceptada por Cris |
 | U-06 | Idempotencia no intentada (la suite no está en el dispositivo) | M-12 (estado `NOT_RUN`, **no** `UNKNOWN`) | ejecución autorizada de la suite R4 en Termux |
 | U-09 | Rutas del dispositivo no acreditadas | C0 completo | el usuario declara `PC02_CAND`/`PC02_BASE` reales y C0 los acredita |
+| U-10 | Comportamiento en ejecución de C7 (sellado) | no verificado | ejecución autorizada de C7 sobre una sesión de prueba; hoy sólo hay validación sintáctica (`NOT_RUN`) |
+| U-11 | Semántica de `O_EXCL` frente a enlaces en el FS del dispositivo (ext4/FUSE) | `DOCUMENTED_FACT` POSIX, no verificado en el equipo | prueba autorizada en `$HOME` y en `/storage/emulated/0` |
 | U-07 | Interrupción externa antes de terminar | resultados parciales | repetición en raíz nueva |
 | U-08 | `KeyboardInterrupt`/`SystemExit` no provocados | M-08, M-09 | prueba específica autorizada |
 
@@ -119,6 +126,7 @@ se emite juicio sobre B1/B2 (ni `PASS` ni `FAIL`); se conserva toda la evidencia
 7. Entregar a Cris: raíz de sesión, hashes, listado, logs y una nota con la causa del fallo.
 8. Sólo después de la revisión de Cris se decide qué hacer con los artefactos; el protocolo no
    incluye ninguna destrucción.
+9. El sellado (`registro/control/`) se conserva íntegro, incluidos los `FAIL_*` y `errores.txt`.
 
 ---
 

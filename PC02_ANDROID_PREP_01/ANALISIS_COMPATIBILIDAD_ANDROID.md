@@ -149,7 +149,7 @@ La sonda usa exclusivamente `os` (módulo estándar). Estado esperado en Android
 | --- | --- | --- | --- |
 | `os.open` con `dir_fd` (`openat`) | recorrido de la ruta y creación de fixtures | soportado por Bionic desde API 21; CPython lo expone en Linux | `DOCUMENTED_FACT` (CPython) + `THEORETICAL_DEDUCTION` |
 | `os.O_DIRECTORY`, `os.O_NOFOLLOW`, `os.O_CLOEXEC`, `os.O_NONBLOCK` | aperturas seguras | constantes definidas en Bionic; `os.O_CLOEXEC` con reserva `getattr(..., 0)` | ídem |
-| `os.O_CREAT|O_EXCL` | no sobrescritura | semántica POSIX estándar | ídem |
+| `os.O_CREAT|O_EXCL`, `O_NOFOLLOW` | creación exclusiva de evidencia; rechazo de enlaces | POSIX: `O_EXCL` falla con `EEXIST` si el **nombre** existe, aunque sea un enlace roto; Bionic implementa `openat(2)` con esas banderas | `DOCUMENTED_FACT` (POSIX) + `THEORETICAL_DEDUCTION` (Bionic) |
 | `os.fstat`, `os.lstat(dir_fd=…)` | identidad `(st_dev, st_ino)` | `fstatat` disponible | ídem |
 | `os.mkdir(..., dir_fd=…)` | creación del subdirectorio de ejecución | `mkdirat` disponible | ídem |
 | `os.scandir(fd)` | comprobar que el destino está vacío | CPython acepta descriptor desde 3.7; usa `getdents64` | ídem |
@@ -242,6 +242,32 @@ La candidata tiene **cuatro modos** que no deben confundirse, y sólo los dos ú
 **Consecuencia:** el modo planificación es apto para C5 siempre que la candidata sea exactamente la
 acreditada por SHA-256; en caso contrario C5 queda `NOT_RUN`. Detalle operativo en
 `COMANDOS_TERMUX_PROPUESTOS.md` §B.
+
+### 6.3. Creación exclusiva y sellado (C-02 / C-01 de PREP-03)
+
+**Por qué `[ ! -e ]` no basta (`DOCUMENTED_FACT`):** un enlace simbólico **roto** no satisface `-e`
+(no hay destino), de modo que una comprobación basada sólo en `-e` deja pasar el nombre y la
+redirección `>` seguiría el enlace. El protocolo adopta por eso creación exclusiva con
+`O_CREAT|O_EXCL|O_NOFOLLOW` desde Python:
+
+| Garantía | Base |
+| --- | --- |
+| falla si el **nombre** existe, incluya o no un destino válido | `O_EXCL` (POSIX), `EEXIST` |
+| no abre el destino de un enlace final | `O_NOFOLLOW` (`ELOOP`) |
+| no trunca un fichero existente | no se usa `>`, `>>`, `tee`, `cat >`, `cp`, `mv` sobre evidencia |
+| contenido íntegro antes de cerrar | `os.write` en bucle + `os.fsync` |
+
+**Lo que no se afirma:** la combinación «comprobar y luego crear» **no es atómica**; la atomicidad la
+aporta únicamente `O_EXCL` sobre la existencia del nombre. Tampoco se resuelven aquí los componentes
+intermedios de la ruta (posibles enlaces): eso lo cubren las precondiciones de sesión de C1/C6/C7 con
+`pwd -P` y con `! -L` sobre cada directorio.
+
+**Sellado determinista (`DOCUMENTED_FACT` del diseño):** el universo de C7 se congela en una lista de
+rutas relativas ordenadas antes de las dos pasadas; el aparato de sellado vive en
+`registro/control/`, excluido del universo por construcción; la comparación es byte a byte; y
+`os.walk` se invoca con `onerror` para que un fallo de enumeración **no** se silencie (por defecto lo
+haría). `UNKNOWN`/`NOT_RUN`: no se ha ejecutado, así que su comportamiento en el dispositivo no está
+verificado (`RIESGOS` U-10).
 
 ## 7. Riesgos específicos del dispositivo (declarados, no verificados)
 

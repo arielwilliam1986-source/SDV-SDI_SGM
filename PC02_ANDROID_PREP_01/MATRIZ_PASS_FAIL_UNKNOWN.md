@@ -188,18 +188,24 @@ status_final =
 
 | Comprobación | Evidencia en la sesión | Estado |
 | --- | --- | --- |
-| Hash de la candidata = `a340b099…b266` | `registro/entrada_<ts>.txt` | ☐ |
-| Hash de la fuente congelada = `428f43e6…5081f` | idem | ☐ |
-| `id -u` ≠ 0 | `logs/preflight_<ts>.log` | ☐ |
-| ABI `aarch64` | idem | ☐ |
-| Versiones de Python/numpy/soundfile/cffi/libsndfile registradas | idem + `dependencies` del JSON | ☐ |
+| Hash de la candidata = `a340b099…b266` y blob `e62f5530…0c51` | `registro/entrada.txt` | ☐ |
+| Hash de la fuente congelada = `428f43e6…5081f`, blob `6a07dbdc…8618` (si configurada) | idem | ☐ |
+| `id -u` ≠ 0 | `logs/preflight.txt` | ☐ |
+| ABI `aarch64` | `logs/preflight.txt` | ☐ |
+| Versiones de Python/numpy/soundfile/cffi/libsndfile registradas | `logs/dependencias.txt` + `dependencies` del JSON | ☐ |
 | Destino vacío, canónico, sin symlinks | `platform.destination_validation` | ☐ |
-| `--plan` ejecutado sin efectos | `logs/plan_<ts>.log` | ☐ |
+| Modo planificación sin efectos | `logs/plan.txt` + `logs/plan_rc.txt` | ☐ |
 | B1 WAV / B1 FLAC | JSON | ☐ |
 | B2 WAV / B2 FLAC | JSON | ☐ |
-| Hashes estables en dos pasadas | `registro/hashes_<ts>.txt` | ☐ |
-| Árbol intacto tras el cierre | `registro/listado_<ts>.txt` | ☐ |
+| Código de salida de la sonda | `logs/run_rc.txt` | ☐ |
+| Hashes estables en dos pasadas | `registro/control/hashes_1.txt` vs `hashes_2.txt` | ☐ |
+| Sellado concluido | `registro/control/sellado_estado.txt` | ☐ |
+| Árbol intacto tras el cierre | `registro/control/listado.txt` | ☐ |
 | Criterios `UNKNOWN` enumerados con la evidencia faltante | informe de sesión | ☐ |
+
+Los nombres son **fijos** (sin sufijos temporales): la unicidad la aporta la raíz de sesión. Tabla
+canónica en `COMANDOS_TERMUX_PROPUESTOS.md` §A.4; cualquier discrepancia de nombres es un defecto
+documental, no una variante admitida.
 
 ---
 
