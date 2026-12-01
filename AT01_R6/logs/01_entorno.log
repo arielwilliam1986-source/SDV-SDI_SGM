@@ -1,0 +1,31 @@
+AT-01-R6 — entorno de las ejecuciones
+=====================================
+fecha_utc        : 2026-12-01T13:32:37Z
+kernel           : Linux 6.1.158+ x86_64
+distro           : PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+glibc            : ldd (Debian GLIBC 2.36-9+deb12u14) 2.36
+commit base      : 44f42d6b18cd8684d1d260e18200f7efd2cb5566
+rama             : arena/745dadaf-sdv-sdi-sgm
+
+[ENV A] python3 -V : Python 3.11.2
+[ENV A] pip freeze :
+    cffi==2.1.1
+    numpy==2.4.6
+    pycparser==3.12
+    soundfile==0.14.0
+    typing_extensions==4.16.0
+[ENV A] libsndfile : 1.2.2
+
+[ENV B] python3 -V : Python 3.11.2
+[ENV B] pip freeze :
+    cffi==2.0.0
+    numpy==1.26.4
+    pycparser==3.12
+    soundfile==0.12.1
+[ENV B] libsndfile : 1.2.0
+
+[ENV C] python3 -V : Python 3.11.2  (intérprete del sistema, sin numpy/soundfile)
+[ENV C] numpy      : ModuleNotFoundError: No module named 'numpy'
+[ENV C] soundfile  : ModuleNotFoundError: No module named 'soundfile'
+
+Nota: las tres ejecuciones son LINUX (contenedor). Ninguna es Android/Termux.

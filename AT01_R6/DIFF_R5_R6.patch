@@ -1,0 +1,238 @@
+--- AT01_R5/candidata/sonda_pc02_soundfile_io_at01r5.py	2026-12-01 13:06:46.416116923 +0000
++++ AT01_R6/candidata/sonda_pc02_soundfile_io_at01r6.py	2026-12-01 13:32:05.614646565 +0000
+@@ -41,6 +41,12 @@
+   flush preventivo de R3 (que provocaba un doble flush) y se instrumenta el
+   ÚNICO `flush()` de `SoundFile.close()` para poder distinguir un fallo del
+   flush de un fallo dentro de `sf_close()`. H3-B no cambia.
++- Alcance propio de AT-01-R6: `build_plan_description()` (salida de `--plan`) describe el
++  anclaje que el código ejecuta de verdad: ancla = ancestro accesible (nunca '/'), descenso
++  relativo por componentes con `dir_fd`, `O_NOFOLLOW`, `lstat`/`fstat` y relectura, `O_PATH`
++  sólo como tránsito, reapertura obligatoria del destino con `O_RDONLY` y `realpath` sólo como
++  contraste de canonicidad. No cambia ninguna comprobación ni el comportamiento: sólo la
++  descripción y las pruebas que impiden que vuelva a divergir.
+ - Alcance propio de AT-01-R5: (a) ANCLAJE H3 compatible con Android 16/Termux, que
+   no depende de abrir `/` ni de recorrer `/data` desde un descriptor `O_PATH` de la
+   raíz (ambas cosas devuelven EACCES en el dispositivo); (b) INFORME: un fallo al
+@@ -70,10 +76,10 @@
+ 
+ PROBE_ID = "PC-02"
+ PROBE_NAME = "soundfile_wav_flac_b1_vs_b2"
+-PROBE_VERSION = "1.5.1-at01r5"
++PROBE_VERSION = "1.5.2-at01r6"
+ 
+ CANDIDATE_PROVENANCE = {
+-    "artifact": "AT-01-R5 anclaje H3 en Android/Termux y conservación del diagnóstico",
++    "artifact": "AT-01-R6 coherencia del plan de ejecución H3 con el anclaje implementado",
+     "canonical_source_repo": "arielwilliam1986-source/SDV-SDI_SGM",
+     "canonical_source_commit": "cc120f96d25663864a938cf848d0596d1ab797c5",
+     "canonical_source_path": (
+@@ -83,18 +89,19 @@
+         "428f43e669471504a7e53d2ca57869c300f23659e113fc3f5f49479c7105081f"
+     ),
+     "canonical_source_git_blob": "6a07bdbc208aaf14ad5ba78c9c9ad7df08f08618",
+-    "parent_artifact": "AT-01-R4 (histórico, inmutable)",
+-    "parent_commit": "359bc06a591b4c142f4ea54c0979778f093817c5",
+-    "parent_candidate_path": "AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py",
++    "parent_artifact": "AT-01-R5 (histórico, inmutable)",
++    "parent_commit": "44f42d6b18cd8684d1d260e18200f7efd2cb5566",
++    "parent_candidate_path": "AT01_R5/candidata/sonda_pc02_soundfile_io_at01r5.py",
+     "parent_candidate_sha256": (
+-        "a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266"
++        "ffe79ba1e03d5168f9481684a325eb70ed1f3ecda60f4b5e69d56fae6f001013"
+     ),
+-    "parent_candidate_git_blob": "e62f5530cd1a6b5238120c52e00e9125029d0c51",
+-    "base_probe_version": "1.5.0-at01r4",
++    "parent_candidate_git_blob": "f6c3c905277a5246078d856a3682d2fbaf5c9124",
++    "base_probe_version": "1.5.1-at01r5",
+     "scope": (
+-        "H3 anclaje privado compatible con Android 16/Termux (sin abrir '/') e "
+-        "informe: la escritura de --json-out no oculta el diagnóstico (H1, H2, "
+-        "H3-A y H3-B se conservan sin cambios)"
++        "coherencia del plan de ejecución (--plan) con el anclaje H3 implementado: "
++        "sin abrir '/', descenso relativo, O_PATH sólo de tránsito, reapertura O_RDONLY "
++        "obligatoria y realpath sólo como contraste (H1, H2, H3, H3-A y H3-B se conservan "
++        "sin cambios; no se altera ninguna comprobación)"
+     ),
+     "h1_h2_h3a_h3b_contract_changed": False,
+     "integrated_into_main": False,
+@@ -266,10 +273,20 @@
+             "sintéticos frente a una referencia PCM independiente de ambas alternativas."
+         ),
+         "operations_if_authorized": [
+-            "Abrir '/' como descriptor de directorio y recorrer componente a componente "
+-            "(lstat + open O_DIRECTORY|O_NOFOLLOW + comparación lstat/fstat) toda la raíz "
+-            "permitida ($HOME o /storage/emulated/0) y la subruta fase0_..., comprobando "
+-            "que el directorio destino esté vacío antes de crear objetos.",
++            "Validar la ruta destino y elegir un ancla ACCESIBLE: se prueban como ancla los "
++            "ancestros del destino, del más profundo al más superficial, terminando en el "
++            "padre de la raíz permitida ($HOME o /storage/emulated/0). '/' nunca se abre ni "
++            "se usa como ancla.",
++            "Descender desde esa ancla componente a componente con dir_fd y "
++            "O_DIRECTORY|O_NOFOLLOW, comprobando en cada paso que el componente no es un "
++            "enlace, que es un directorio real y que (st_dev, st_ino) coincide entre lstat y "
++            "fstat, y releyendo el componente para detectar sustituciones. Si la apertura con "
++            "O_RDONLY se deniega se atraviesa con O_PATH, que no permite leer ni enumerar.",
++            "Reabrir el directorio destino con O_RDONLY|O_DIRECTORY|O_NOFOLLOW sobre el "
++            "descriptor alcanzado (si la reapertura falla, la validación es FAIL; O_PATH no "
++            "acredita el contenido) y comprobar con os.scandir que está vacío antes de crear "
++            "objetos. os.path.realpath se usa sólo para contrastar la canonicidad del ancla.",
++
+             "Importar numpy y soundfile registrando versiones exactas (incl. libsndfile).",
+             "Crear subdirectorio pc02_run_<utc>_<pid> y los archivos sintetico_pc02.wav y "
+             "sintetico_pc02.flac registrando cada objeto inmediatamente al crearlo.",
+@@ -279,6 +296,7 @@
+             "preservando KeyboardInterrupt/SystemExit).",
+             "Conservar todos los artefactos sin ningún borrado automático.",
+         ],
++        "h3_anchor": _h3_plan_block(),
+     }
+ 
+ 
+@@ -295,6 +313,11 @@
+ 
+ H3_R5_STRATEGY = "anclaje_privado_descenso_relativo"
+ 
++# Etiquetas de los flags realmente usados. Se definen una sola vez y las comparten la
++# implementación y la descripción del plan, para que no puedan divergir.
++H3_FLAGS_READONLY_LABEL = "O_RDONLY|O_DIRECTORY|O_NOFOLLOW"
++H3_FLAGS_OPATH_LABEL = "O_PATH|O_DIRECTORY|O_NOFOLLOW"
++
+ H3_R5_LIMITS = (
+     "el ancla nunca es '/': en Android 16 open('/') con O_RDONLY|O_DIRECTORY devuelve EACCES, "
+     "y openat('data') desde un descriptor O_PATH de '/' tambien devuelve EACCES",
+@@ -312,6 +335,117 @@
+ )
+ 
+ 
++# Claims del plan: cada afirmación que la descripción hace sobre el anclaje, con el
++# identificador que las pruebas de coherencia comprueban contra el código y contra el
++# comportamiento observado. Si el código cambia y el plan no, las pruebas fallan.
++H3_PLAN_CLAIMS = {
++    "no_root_open": (
++        "no se abre '/' en ningún momento: ni como ancla, ni como descriptor de directorio "
++        "para iniciar el descenso"
++    ),
++    "anchor_selection": (
++        "el ancla es un ancestro accesible del destino, elegido del más profundo al más "
++        "superficial y terminando en el padre de la raíz permitida"
++    ),
++    "relative_descent": (
++        "el descenso hasta el destino es relativo, componente a componente, con dir_fd"
++    ),
++    "identity_lstat_fstat": (
++        "en cada paso se compara (st_dev, st_ino) y el tipo entre lstat y fstat"
++    ),
++    "substitution_reread": (
++        "cada componente se relee tras abrirlo; si la identidad cambia, se rechaza"
++    ),
++    "opath_traversal_only": (
++        "O_PATH sólo se usa como descriptor de tránsito cuando O_RDONLY se deniega; no "
++        "permite leer ni enumerar y nunca se acepta como descriptor del destino"
++    ),
++    "destination_readonly_reopen": (
++        "el destino se reabre con O_RDONLY|O_DIRECTORY|O_NOFOLLOW y, si falla, la validación "
++        "es FAIL (nunca PASS)"
++    ),
++    "empty_dir_scan": (
++        "el destino se enumera con os.scandir sobre el descriptor O_RDONLY y debe estar vacío"
++    ),
++    "realpath_crosscheck_only": (
++        "os.path.realpath sólo contrasta la canonicidad del ancla candidata; no es mecanismo "
++        "de anclaje ni sustituye a las comprobaciones con descriptores"
++    ),
++    "fail_closed": (
++        "cualquier error de acceso, identidad o enumeración produce FAIL con motivo; nunca se "
++        "interpreta como ausencia de archivo ni como PASS"
++    ),
++    "toctou_not_eliminated": (
++        "la ventana TOCTOU se reduce con la relectura por componente, pero no se elimina"
++    ),
++    "same_uid_not_immune": (
++        "no hay inmunidad frente a otro proceso con el mismo UID que controle los directorios "
++        "implicados"
++    ),
++}
++
++
++def _h3_plan_block():
++    """
++    Descripción estructurada del anclaje H3, derivada de las mismas constantes que usa la
++    implementación (estrategia, etiquetas de flags y límites) para que no puedan divergir.
++    """
++    return {
++        "strategy": H3_R5_STRATEGY,
++        "root_slash_used": False,
++        "anchor_selection": (
++            "Se prueban como ancla los ancestros del destino, del más profundo al más "
++            "superficial: se parte del padre del destino y se termina en el padre de la raíz "
++            "permitida ($HOME para 'termux_privado'; /storage/emulated/0 para "
++            "'android_compartido'). '/' nunca es candidata."
++        ),
++        "anchor_candidates_order": "padre_del_destino -> ... -> raiz_permitida -> padre_de_la_raiz_permitida",
++        "anchor_validation": [
++            "lstat del candidato: debe ser directorio real y no enlace simbólico",
++            "os.path.realpath(candidato) debe coincidir exactamente con el candidato "
++            "(contraste de canonicidad; el resultado NO se usa para abrir nada)",
++            "apertura con " + H3_FLAGS_READONLY_LABEL + "; si el acceso se deniega, "
++            "respaldo " + H3_FLAGS_OPATH_LABEL,
++            "fstat del descriptor y comparación de (st_dev, st_ino) y del tipo con el lstat",
++        ],
++        "descent": (
++            "Desde el ancla se desciende componente a componente con dir_fd (openat relativo), "
++            "sin reconstruir rutas absolutas y sin suponer que '/' pueda abrirse como "
++            "directorio."
++        ),
++        "per_component_checks": [
++            "lstat(componente, dir_fd=descriptor_padre): rechazo de enlaces y de no-directorios",
++            "open(componente, " + H3_FLAGS_READONLY_LABEL + ", dir_fd=descriptor_padre)",
++            "fstat del nuevo descriptor y comparación de (st_dev, st_ino) con el lstat previo",
++            "relectura del componente con el descriptor del padre (testigo de sustitución): "
++            "si la identidad cambia, se rechaza",
++            "cierre del descriptor del padre antes de continuar",
++            "comprobación de inodo protegido ('.' y directorio del módulo) al alcanzar la raíz "
++            "permitida",
++        ],
++        "flags": {
++            "readonly": H3_FLAGS_READONLY_LABEL,
++            "opath": H3_FLAGS_OPATH_LABEL,
++            "opath_policy": H3_PLAN_CLAIMS["opath_traversal_only"],
++        },
++        "opath_policy": H3_PLAN_CLAIMS["opath_traversal_only"],
++        "destination_reopen": (
++            "El destino se reabre obligatoriamente con " + H3_FLAGS_READONLY_LABEL + " sobre "
++            "el descriptor alcanzado; si esa reapertura falla, la validación es FAIL, porque "
++            "O_PATH no basta para acreditar el contenido."
++        ),
++        "destination_reopen_flags": H3_FLAGS_READONLY_LABEL,
++        "empty_dir_check": H3_PLAN_CLAIMS["empty_dir_scan"],
++        "realpath_role": H3_PLAN_CLAIMS["realpath_crosscheck_only"],
++        "identity_checks": H3_PLAN_CLAIMS["identity_lstat_fstat"],
++        "toctou": H3_PLAN_CLAIMS["toctou_not_eliminated"],
++        "same_uid": H3_PLAN_CLAIMS["same_uid_not_immune"],
++        "fail_closed": H3_PLAN_CLAIMS["fail_closed"],
++        "limits": list(H3_R5_LIMITS),
++        "claims": dict(H3_PLAN_CLAIMS),
++    }
++
++
+ class _H3DescentError(Exception):
+     """Fallo interno del descenso relativo; se traduce a motivo de rechazo."""
+ 
+@@ -367,7 +501,7 @@
+     """
+     try:
+         fd = os.open(comp, _h3_dir_flags_readonly(), dir_fd=dir_fd)
+-        return fd, "O_RDONLY|O_DIRECTORY|O_NOFOLLOW", None
++        return fd, H3_FLAGS_READONLY_LABEL, None
+     except OSError as exc_ro:
+         opath_flags = _h3_dir_flags_opath()
+         if opath_flags is None:
+@@ -379,7 +513,7 @@
+             )
+         try:
+             fd = os.open(comp, opath_flags, dir_fd=dir_fd)
+-            return fd, "O_PATH|O_DIRECTORY|O_NOFOLLOW", None
++            return fd, H3_FLAGS_OPATH_LABEL, None
+         except OSError as exc_op:
+             return (
+                 None,

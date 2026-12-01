@@ -1,0 +1,22 @@
+AT-01-R6 — diferencias R5 -> R6 (candidata)
+==========================================
+R5: AT01_R5/candidata/sonda_pc02_soundfile_io_at01r5.py
+R6: AT01_R6/candidata/sonda_pc02_soundfile_io_at01r6.py
+
+  lineas añadidas : 145
+  lineas quitadas : 17
+  hunks           : 9
+  lineas R5       : 3250
+  lineas R6       : 3384
+
+identidades:
+ffe79ba1e03d5168f9481684a325eb70ed1f3ecda60f4b5e69d56fae6f001013  AT01_R5/candidata/sonda_pc02_soundfile_io_at01r5.py
+cef96275a0f644549cb7412169e3986c699c034f5b4acfaf62f54b856044709f  AT01_R6/candidata/sonda_pc02_soundfile_io_at01r6.py
+
+operaciones del plan R5 (defecto) frente a R6 (corregido):
+  R5.operations_if_authorized[0]:
+    Abrir '/' como descriptor de directorio y recorrer componente a componente (lstat + open O_DIRECTORY|O_NOFOLLOW + comparación lstat/fstat) toda la raíz permitid ...
+  R6.operations_if_authorized[0]:
+    Validar la ruta destino y elegir un ancla ACCESIBLE: se prueban como ancla los ancestros del destino, del más profundo al más superficial, terminando en el padr ...
+  R5 tiene bloque h3_anchor: False
+  R6 tiene bloque h3_anchor: True | claims: 12
