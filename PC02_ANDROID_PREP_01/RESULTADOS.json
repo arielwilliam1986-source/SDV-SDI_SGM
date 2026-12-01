@@ -1,0 +1,596 @@
+{
+  "schema": "pc02-android-prep/1",
+  "mission": "PC-02-ANDROID-PREP-01",
+  "prepared_at_utc": "2026-12-01T11:17:25Z",
+  "mode": "DOCUMENTAL_ONLY_STATIC_REVIEW",
+  "executed": false,
+  "device_access": false,
+  "dynamic_tests": false,
+  "installs_or_updates": false,
+  "zip_generated": false,
+  "previous_documents_modified": false,
+  "base": {
+    "repository": "arielwilliam1986-source/SDV-SDI_SGM",
+    "branch": "arena/745dadaf-sdv-sdi-sgm",
+    "commit": "359bc06a591b4c142f4ea54c0979778f093817c5",
+    "candidate": {
+      "path": "AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py",
+      "version": "1.5.0-at01r4",
+      "sha256": "a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266",
+      "modified_by_this_mission": false
+    },
+    "frozen_source": {
+      "path": "herramientas/fase0_termux_6g1/sonda_pc02_soundfile_io.py",
+      "sha256": "428f43e669471504a7e53d2ca57869c300f23659e113fc3f5f49479c7105081f",
+      "blob": "6a07bdbc208aaf14ad5ba78c9c9ad7df08f08618",
+      "modified_by_this_mission": false
+    },
+    "historical_artifacts": [
+      "AT01_R2/",
+      "AT01_R3/",
+      "AT01_R4/"
+    ],
+    "historical_artifacts_modified": false
+  },
+  "target_device": {
+    "model": "Poco X6 Pro",
+    "os": "Android 16 / HyperOS 3",
+    "architecture": "aarch64",
+    "environment": "Termux ARM64",
+    "verified": false,
+    "verification_status": "UNKNOWN",
+    "versions_recorded_by_user": null
+  },
+  "preparation_environment": {
+    "os": "Linux",
+    "kernel": "6.1.158+",
+    "arch": "x86_64",
+    "libc": "glibc 2.36",
+    "python": "3.11.2",
+    "venvs": [
+      {
+        "path": "/home/user/.venv20",
+        "cffi": "2.0.0",
+        "soundfile": "0.12.1",
+        "libsndfile": "1.2.0"
+      },
+      {
+        "path": "/home/user/.venv210",
+        "cffi": "2.1.0",
+        "soundfile": "0.14.0",
+        "libsndfile": "1.2.2"
+      },
+      {
+        "path": "/home/user/.venv",
+        "cffi": "2.1.1",
+        "soundfile": "0.12.1",
+        "libsndfile": "1.2.0"
+      }
+    ],
+    "note": "Este entorno no representa ARM64 ni Android (bionic); no se usa como evidencia del dispositivo."
+  },
+  "documents": [
+    {
+      "file": "INFORME_PREPARACION.md",
+      "role": "informe principal, hallazgos y trazabilidad",
+      "status": "COMPLETED"
+    },
+    {
+      "file": "PROTOCOLO_TERMUX.md",
+      "role": "bloques P0-P5, estructura de sesion, paradas y evidencia",
+      "status": "COMPLETED"
+    },
+    {
+      "file": "MATRIZ_PASS_FAIL_UNKNOWN.md",
+      "role": "criterios M-01..M-18 y reglas de agregacion",
+      "status": "COMPLETED"
+    },
+    {
+      "file": "COMANDOS_TERMUX_PROPUESTOS.md",
+      "role": "bloques C0-C9 propuestos, no probados en Android",
+      "status": "COMPLETED_NOT_EXECUTED"
+    },
+    {
+      "file": "ANALISIS_COMPATIBILIDAD_ANDROID.md",
+      "role": "dependencias, APIs, almacenamiento y revision estatica de R4",
+      "status": "COMPLETED"
+    },
+    {
+      "file": "RIESGOS_Y_CONDICIONES_ABORTO.md",
+      "role": "riesgos R-01..R-20, abortos A-01..A-14, UNKNOWN U-01..U-08",
+      "status": "COMPLETED"
+    },
+    {
+      "file": "RESULTADOS.json",
+      "role": "resultados legibles por maquina",
+      "status": "COMPLETED"
+    },
+    {
+      "file": "SHA256SUMS.txt",
+      "role": "hashes de los siete documentos anteriores",
+      "status": "COMPLETED"
+    }
+  ],
+  "dependency_matrix": [
+    {
+      "component": "python",
+      "termux_package": "python",
+      "version": "3.14.10",
+      "class": "DOCUMENTED_FACT",
+      "note": "provee python3; unico interprete documentado del repo"
+    },
+    {
+      "component": "numpy",
+      "termux_package": "python-numpy",
+      "version": "2.5.5",
+      "class": "DOCUMENTED_FACT",
+      "note": "PyPI no publica ruedas Android"
+    },
+    {
+      "component": "libsndfile",
+      "termux_package": "libsndfile",
+      "version": "1.2.2 (rev 3)",
+      "class": "DOCUMENTED_FACT",
+      "note": "deps libflac/libogg/libvorbis/libopus/mpg123/lame; FLAC habilitado"
+    },
+    {
+      "component": "cffi",
+      "termux_package": null,
+      "version": "2.1.1 (PyPI)",
+      "class": "DOCUMENTED_FACT_AUSENCIA",
+      "note": "sin rueda Android; requiere compilacion local (HYPOTHESIS)"
+    },
+    {
+      "component": "soundfile",
+      "termux_package": null,
+      "version": "0.14.0 (PyPI)",
+      "class": "DOCUMENTED_FACT_AUSENCIA",
+      "note": "rueda py2.py3-none-any pura; delega en la libsndfile del sistema"
+    },
+    {
+      "component": "typing-extensions",
+      "termux_package": null,
+      "version": "sin paquete con ese nombre exacto",
+      "class": "DOCUMENTED_FACT_AUSENCIA",
+      "note": "dependencia declarada por soundfile 0.14.0"
+    },
+    {
+      "component": "toolchain (clang)",
+      "termux_package": null,
+      "version": null,
+      "class": "UNKNOWN",
+      "note": "no se localizo paquete con ese nombre en el arbol; disponibilidad en el dispositivo no verificada"
+    }
+  ],
+  "capability_matrix": [
+    {
+      "api": "os.open/openat con dir_fd",
+      "expected_android": "soportado",
+      "class": "DOCUMENTED_FACT_CPYTHON",
+      "verified_on_device": false
+    },
+    {
+      "api": "os.O_DIRECTORY/O_NOFOLLOW/O_CLOEXEC/O_NONBLOCK",
+      "expected_android": "soportado",
+      "class": "DOCUMENTED_FACT_CPYTHON",
+      "verified_on_device": false
+    },
+    {
+      "api": "os.fstat/os.lstat(dir_fd)",
+      "expected_android": "soportado",
+      "class": "DOCUMENTED_FACT_CPYTHON",
+      "verified_on_device": false
+    },
+    {
+      "api": "os.mkdir(dir_fd)",
+      "expected_android": "soportado",
+      "class": "DOCUMENTED_FACT_CPYTHON",
+      "verified_on_device": false
+    },
+    {
+      "api": "os.scandir(fd)",
+      "expected_android": "soportado desde CPython 3.7",
+      "class": "DOCUMENTED_FACT_CPYTHON",
+      "verified_on_device": false
+    },
+    {
+      "api": "os.pread",
+      "expected_android": "soportado",
+      "class": "DOCUMENTED_FACT_CPYTHON",
+      "verified_on_device": false
+    },
+    {
+      "api": "os.fsync en FUSE (/storage/emulated/0)",
+      "expected_android": "incierto (EINVAL/EIO posible)",
+      "class": "HYPOTHESIS",
+      "verified_on_device": false
+    },
+    {
+      "api": "(st_dev, st_ino) en /storage/emulated/0",
+      "expected_android": "estabilidad no garantizada",
+      "class": "UNKNOWN",
+      "verified_on_device": false
+    },
+    {
+      "api": "mallinfo2 (glibc)",
+      "expected_android": "no existe en bionic",
+      "class": "DOCUMENTED_FACT",
+      "verified_on_device": false
+    },
+    {
+      "api": "kcmp(KCMP_FILE)",
+      "expected_android": "ENOSYS/EPERM frecuente",
+      "class": "UNKNOWN",
+      "verified_on_device": false
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-01",
+      "summary": "cffi no empaquetado en Termux; sin rueda Android; compilacion local necesaria",
+      "class": "DOCUMENTED_FACT_AUSENCIA+HYPOTHESIS",
+      "severity": "CRITICA"
+    },
+    {
+      "id": "F-02",
+      "summary": "soundfile no empaquetado; rueda pura depende de libsndfile del sistema",
+      "class": "DOCUMENTED_FACT",
+      "severity": "ALTA"
+    },
+    {
+      "id": "F-03",
+      "summary": "rueda manylinux de soundfile incluye libsndfile glibc: fallaria o seria insegura en bionic",
+      "class": "DOCUMENTED_FACT+THEORETICAL_DEDUCTION",
+      "severity": "CRITICA"
+    },
+    {
+      "id": "F-04",
+      "summary": "orden de carga _soundfile_data -> find_library -> dlopen('libsndfile.so')",
+      "class": "DOCUMENTED_FACT+THEORETICAL_DEDUCTION",
+      "severity": "MEDIA"
+    },
+    {
+      "id": "F-05",
+      "summary": "libsndfile de Termux incluye FLAC",
+      "class": "DOCUMENTED_FACT",
+      "severity": "BAJA"
+    },
+    {
+      "id": "F-06",
+      "summary": "numpy solo via python-numpy del repo de Termux",
+      "class": "DOCUMENTED_FACT",
+      "severity": "ALTA"
+    },
+    {
+      "id": "F-07",
+      "summary": "mallinfo2 no existe en bionic: medicion de fugas no aplicable",
+      "class": "DOCUMENTED_FACT+THEORETICAL_DEDUCTION",
+      "severity": "ALTA"
+    },
+    {
+      "id": "F-08",
+      "summary": "fsync e identidad de inodos inciertos en almacenamiento compartido",
+      "class": "HYPOTHESIS+UNKNOWN",
+      "severity": "MEDIA"
+    },
+    {
+      "id": "F-09",
+      "summary": "instrumentacion de flush degrada con seguridad con versiones no soportadas",
+      "class": "DOCUMENTED_FACT",
+      "severity": "BAJA"
+    },
+    {
+      "id": "F-10",
+      "summary": "B1/B2 aislados; KeyboardInterrupt/SystemExit se propagan",
+      "class": "DOCUMENTED_FACT",
+      "severity": "BAJA"
+    },
+    {
+      "id": "F-11",
+      "summary": "no existe --solo-b1/--solo-b2; sin JSON parcial si el proceso muere",
+      "class": "DOCUMENTED_FACT",
+      "severity": "MEDIA"
+    },
+    {
+      "id": "F-12",
+      "summary": "--json-out exige directorio vacio y usa O_EXCL: no sobrescribe",
+      "class": "DOCUMENTED_FACT",
+      "severity": "BAJA"
+    },
+    {
+      "id": "F-13",
+      "summary": "aislamiento de rutas: canonica, vacia, sin symlinks, prefijo fase0_",
+      "class": "DOCUMENTED_FACT",
+      "severity": "BAJA"
+    },
+    {
+      "id": "F-14",
+      "summary": "versiones reales del dispositivo no registradas",
+      "class": "UNKNOWN",
+      "severity": "ALTA"
+    },
+    {
+      "id": "F-15",
+      "summary": "almacenamiento compartido requiere termux-setup-storage; bloque opcional",
+      "class": "DOCUMENTED_FACT+UNKNOWN",
+      "severity": "BAJA"
+    }
+  ],
+  "static_review_of_candidate": {
+    "stdlib_only_outside_main": true,
+    "third_party_imported_only_inside_main": [
+      "numpy",
+      "soundfile"
+    ],
+    "uses_root_privileges": false,
+    "writes_outside_target_dir": false,
+    "overwrites_existing_files": false,
+    "automatic_cleanup": false,
+    "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
+    "b1_b2_independent_boundaries": true,
+    "captures_only_exception": true,
+    "winner_declared": null,
+    "syntax_requirement": "CPython >= 3.6",
+    "incompatibilities_found_blocking": 0
+  },
+  "criteria": [
+    {
+      "id": "M-01",
+      "text": "B1 WAV",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-02",
+      "text": "B1 FLAC",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-03",
+      "text": "B2 WAV",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-04",
+      "text": "B2 FLAC",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-05",
+      "text": "PCM exacto en B1",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-06",
+      "text": "PCM exacto en B2",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-07",
+      "text": "excepciones ordinarias no escapan",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-08",
+      "text": "KeyboardInterrupt se propaga",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-09",
+      "text": "SystemExit se propaga",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-10",
+      "text": "cierre del handle nativo",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-11",
+      "text": "cierre del descriptor",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-12",
+      "text": "idempotencia del cierre",
+      "status": "UNKNOWN",
+      "evidence": "requiere suite R4 en el dispositivo; no ejecutada"
+    },
+    {
+      "id": "M-13",
+      "text": "ausencia de fugas observables",
+      "status": "UNKNOWN",
+      "evidence": "mallinfo2 no existe en bionic"
+    },
+    {
+      "id": "M-14",
+      "text": "integridad de artefactos",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-15",
+      "text": "aislamiento y no sobrescritura",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-16",
+      "text": "registro del entorno",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-17",
+      "text": "independencia B1 -> B2",
+      "status": "NOT_RUN",
+      "evidence": null
+    },
+    {
+      "id": "M-18",
+      "text": "sin limpieza automatica",
+      "status": "NOT_RUN",
+      "evidence": null
+    }
+  ],
+  "aggregate_status": "NOT_EXECUTED",
+  "unknowns": [
+    {
+      "id": "U-01",
+      "text": "disponibilidad de cffi/soundfile/libsndfile en el dispositivo",
+      "missing_evidence": "preflight C4 ejecutado"
+    },
+    {
+      "id": "U-02",
+      "text": "carga efectiva de libsndfile en bionic",
+      "missing_evidence": "diagnostico dlopen/find_library en el dispositivo"
+    },
+    {
+      "id": "U-03",
+      "text": "estabilidad de identidad en almacenamiento compartido",
+      "missing_evidence": "bloque C8 autorizado"
+    },
+    {
+      "id": "U-04",
+      "text": "comportamiento de fsync en FUSE",
+      "missing_evidence": "ejecucion en almacenamiento compartido"
+    },
+    {
+      "id": "U-05",
+      "text": "ausencia de fugas",
+      "missing_evidence": "instrumentacion valida en bionic"
+    },
+    {
+      "id": "U-06",
+      "text": "idempotencia del cierre en el dispositivo",
+      "missing_evidence": "suite R4 ejecutada en Termux"
+    },
+    {
+      "id": "U-07",
+      "text": "propagacion de KeyboardInterrupt/SystemExit en el dispositivo",
+      "missing_evidence": "prueba especifica autorizada"
+    },
+    {
+      "id": "U-08",
+      "text": "numero real de llamadas a sf_close",
+      "missing_evidence": "propuesta P-03 no implementada"
+    }
+  ],
+  "proposals_not_implemented": [
+    {
+      "id": "P-01",
+      "text": "--solo-b1 / --solo-b2 / --formato"
+    },
+    {
+      "id": "P-02",
+      "text": "publicar native_release y fd_close_info por lector B2"
+    },
+    {
+      "id": "P-03",
+      "text": "proxy de _snd para contar sf_close (diagnostico)"
+    },
+    {
+      "id": "P-04",
+      "text": "documentar la emision del informe por stdout como linea base"
+    },
+    {
+      "id": "P-05",
+      "text": "reportar os.supports_dir_fd/os.supports_fd al inicio"
+    }
+  ],
+  "abort_conditions": [
+    "A-01",
+    "A-02",
+    "A-03",
+    "A-04",
+    "A-05",
+    "A-06",
+    "A-07",
+    "A-08",
+    "A-09",
+    "A-10",
+    "A-11",
+    "A-12",
+    "A-13",
+    "A-14"
+  ],
+  "safety_stops": [
+    "S-01",
+    "S-02",
+    "S-03",
+    "S-04",
+    "S-05",
+    "S-06"
+  ],
+  "risk_summary": {
+    "total": 20,
+    "critica": 6,
+    "alta": 5,
+    "media": 6,
+    "baja": 3,
+    "materialized": 0
+  },
+  "external_sources": [
+    {
+      "url": "https://api.github.com/repos/termux/termux-packages/contents/packages/python/build.sh?ref=master",
+      "taken": "python 3.14.10, PROVIDES=python3"
+    },
+    {
+      "url": "https://api.github.com/repos/termux/termux-packages/contents/packages/python-numpy/build.sh?ref=master",
+      "taken": "python-numpy 2.5.5"
+    },
+    {
+      "url": "https://api.github.com/repos/termux/termux-packages/contents/packages/libsndfile/build.sh?ref=master",
+      "taken": "libsndfile 1.2.2 rev 3, deps FLAC/ogg/vorbis/opus"
+    },
+    {
+      "url": "https://api.github.com/repos/termux/termux-packages/git/trees/master?recursive=1",
+      "taken": "ausencia de python-cffi, python-soundfile, python-typing-extensions, clang"
+    },
+    {
+      "url": "https://pypi.org/pypi/soundfile/json",
+      "taken": "0.14.0, requires_python >=3.10, deps cffi/numpy/typing-extensions, rueda pura + manylinux"
+    },
+    {
+      "url": "https://pypi.org/pypi/cffi/json",
+      "taken": "2.1.1, ninguna rueda Android"
+    },
+    {
+      "url": "https://pypi.org/pypi/numpy/json",
+      "taken": "2.5.5, requires_python >=3.12, ninguna rueda Android"
+    }
+  ],
+  "declarations": {
+    "validation_dynamic": false,
+    "pc02_validated": false,
+    "winner_declared": null,
+    "phase0_authorized": false,
+    "termux_commands_tested_on_android": false,
+    "linux_results_used_as_android_evidence": false,
+    "frozen_source_modified": false,
+    "candidate_modified": false,
+    "previous_documents_modified": false,
+    "adjudication": "Cris y el usuario"
+  },
+  "next_steps": [
+    "Cris y el usuario revisan los ocho documentos.",
+    "Registrar versiones reales del dispositivo (bloque C3) cuando haya autorizacion.",
+    "Ejecutar el preflight C4 y decidir con su salida si el entorno es apto (UNKNOWN si no lo es).",
+    "Solo con autorizacion explicita, ejecutar C5 (--plan) y despues C6 en una raiz de sesion nueva.",
+    "Aplicar MATRIZ_PASS_FAIL_UNKNOWN.md fila a fila y conservar toda la evidencia; no borrar nada.",
+    "Cris adjudica el resultado; los UNKNOWN se enumeran con la evidencia que falta."
+  ],
+  "checksums_file": "SHA256SUMS.txt",
+  "checksums_entries": 7,
+  "checksums_self_excluded": true
+}
