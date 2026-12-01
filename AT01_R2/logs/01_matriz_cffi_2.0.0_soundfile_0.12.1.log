@@ -1,0 +1,103 @@
+{
+  "python": "3.11.2",
+  "machine": "x86_64",
+  "cffi": "2.0.0",
+  "soundfile": "0.12.1",
+  "libsndfile": "1.2.0",
+  "abi_mode": {
+    "sf_count_t(void *)": {
+      "accepted": true,
+      "type": "<ctype 'long long(*)(void *)'>"
+    },
+    "sf_count_t(void const *)": {
+      "accepted": true,
+      "type": "<ctype 'long long(*)(void *)'>"
+    },
+    "sf_count_t(const void *)": {
+      "accepted": true,
+      "type": "<ctype 'long long(*)(void *)'>"
+    },
+    "sf_count_t(void *, sf_count_t, void *)": {
+      "accepted": true,
+      "type": "<ctype 'long long(*)(void *, long long, void *)'>"
+    },
+    "sf_count_t(void const *, sf_count_t, void *)": {
+      "accepted": true,
+      "type": "<ctype 'long long(*)(void *, long long, void *)'>"
+    },
+    "sf_count_t(const void *, sf_count_t, void *)": {
+      "accepted": true,
+      "type": "<ctype 'long long(*)(void *, long long, void *)'>"
+    }
+  },
+  "api_mode_soundfile": {
+    "sf_count_t(void *)": {
+      "accepted": true,
+      "type": "<ctype 'int64_t(*)(void *)'>"
+    },
+    "sf_count_t(void const *)": {
+      "accepted": true,
+      "type": "<ctype 'int64_t(*)(void *)'>"
+    },
+    "sf_count_t(const void *)": {
+      "accepted": false,
+      "error": "error: expected ')' sf_count_t(const void *) ^"
+    },
+    "sf_count_t(void *, sf_count_t, void *)": {
+      "accepted": true,
+      "type": "<ctype 'int64_t(*)(void *, int64_t, void *)'>"
+    },
+    "sf_count_t(void const *, sf_count_t, void *)": {
+      "accepted": true,
+      "type": "<ctype 'int64_t(*)(void *, int64_t, void *)'>"
+    },
+    "sf_count_t(const void *, sf_count_t, void *)": {
+      "accepted": false,
+      "error": "error: expected ')' sf_count_t(const void *, sf_count_t, void *) ^"
+    }
+  },
+  "soundfile_typedefs": {
+    "sf_vio_get_filelen": "<ctype 'int64_t(*)(void *)'>",
+    "sf_vio_seek": "<ctype 'int64_t(*)(int64_t, int, void *)'>",
+    "sf_vio_read": "<ctype 'int64_t(*)(void *, int64_t, void *)'>",
+    "sf_vio_write": "<ctype 'int64_t(*)(void *, int64_t, void *)'>",
+    "sf_vio_tell": "<ctype 'int64_t(*)(void *)'>",
+    "SF_VIRTUAL_IO": "<ctype 'struct SF_VIRTUAL_IO'>"
+  },
+  "resolver": {
+    "resolved": {
+      "get_filelen": "sf_vio_get_filelen",
+      "seek": "sf_vio_seek",
+      "read": "sf_vio_read",
+      "write": "sf_vio_write",
+      "tell": "sf_vio_tell"
+    },
+    "attempts": [
+      {
+        "role": "get_filelen",
+        "cdecl": "sf_vio_get_filelen",
+        "accepted": true
+      },
+      {
+        "role": "seek",
+        "cdecl": "sf_vio_seek",
+        "accepted": true
+      },
+      {
+        "role": "read",
+        "cdecl": "sf_vio_read",
+        "accepted": true
+      },
+      {
+        "role": "write",
+        "cdecl": "sf_vio_write",
+        "accepted": true
+      },
+      {
+        "role": "tell",
+        "cdecl": "sf_vio_tell",
+        "accepted": true
+      }
+    ]
+  }
+}
