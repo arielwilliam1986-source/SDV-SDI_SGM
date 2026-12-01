@@ -1,0 +1,445 @@
+# Protocolo PC-02 R6 / C7 — ejecución en almacenamiento compartido Android — R1
+
+**Estado de este documento:** preparación **documental y estática**. C7 **no se ha ejecutado**.
+Ningún comando de este paquete se ha lanzado contra un dispositivo; ninguno ejecuta la sonda. La
+ejecución requiere **auditoría de Cris**, **adjudicación explícita** y **autorización expresa del
+usuario**.
+
+| Dato | Valor |
+| --- | --- |
+| Paquete | `AT01_R6_ANDROID_C7_PREP_R1/` (revisión correctiva del paquete `AT01_R6_ANDROID_C7_PREP/`) |
+| Candidata de referencia | `AT01_R6/candidata/sonda_pc02_soundfile_io_at01r6.py` |
+| Versión | `1.5.2-at01r6` |
+| SHA-256 esperado | `cef96275a0f644549cb7412169e3986c699c034f5b4acfaf62f54b856044709f` |
+| Git blob esperado | `b986cf3d8c04349bd1128c85fd68ef16e2df0a56` |
+| Dominio evaluado | `android_compartido` = `/storage/emulated/0` |
+| Dominio **no** evaluado en C7 | `termux_privado` (ya cubierto por R6-C6; **no se repite**) |
+| Base documental | commit `bef76dc3bd1d9161a03aad86386e6012456cbef0` |
+| `android_compartido` | **NOT_EXECUTED** |
+
+---
+
+## 0. Nota de nomenclatura (importante para la auditoría)
+
+En la numeración de **R6**:
+
+| Checkpoint | Contenido | Estado |
+| --- | --- | --- |
+| C6 | ejecución real en **almacenamiento privado** de Termux | **PASS** (adjudicado por Cris, `AT01_R6_ANDROID_C6/`, commit `b9c5b9e`) |
+| **C7** | ejecución real en **almacenamiento compartido** `/storage/emulated/0` | **NO EJECUTADO** (este documento lo prepara) |
+
+En `PC02_ANDROID_PREP_01/COMANDOS_TERMUX_PROPUESTOS.md` esa misma operación se llamaba **C8**
+(«ejecución en almacenamiento compartido»), mientras que **C7** era el **sellado** de la evidencia.
+No son el mismo objeto y **no se mezclan**: aquí «C7» significa siempre *ejecución en compartido*;
+cuando se cita el sellado se dice «sellado (PREP-C7)».
+
+---
+
+## 1. Objetivo y alcance
+
+**Objetivo:** obtener evidencia reproducible de que la candidata `1.5.2-at01r6` valida H3 y ejecuta
+B1/B2 con WAV y FLAC sintéticos en un **directorio dedicado del almacenamiento compartido** Android,
+con el JSON y los registros en **almacenamiento privado** de Termux.
+
+**Dentro del alcance**
+
+- sesión privada **nueva y exclusiva** para C7, con un registro por bloque;
+- preflight de dispositivo, dependencias, capacidades y almacenamiento;
+- acreditación de la candidata por SHA-256 (sin ejecutarla) y **reacreditación** en la barrera de B7;
+- directorio dedicado vacío bajo `/storage/emulated/0/fase0_…`, con acceso **efectivo** comprobado y
+  `errno` registrado en cada operación;
+- ejecución futura **sólo** con `--dir-compartido`;
+- JSON y logs en privado; captura de stdout, stderr y `rc` sin tuberías ni `PIPESTATUS`;
+- auditoría posterior estricta (16 comprobaciones) y clasificación PASS / FAIL / UNKNOWN;
+- conservación manual de todo, sin borrado automático.
+
+**Fuera del alcance (prohibido en C7)**
+
+- ejecutar la sonda en el dominio privado (eso fue C6);
+- PC-01, PC-03, PC-04 y la Fase 0 completa;
+- motores Hardened / EVO / MQR, audio real, música;
+- modificar la candidata, R4, R5, R6, `PC02_ANDROID_PREP_01/` ni la fuente congelada;
+- limpieza automática, borrado, renombrado o vaciado de evidencias;
+- declarar ganador entre B1 y B2.
+
+---
+
+## 2. Contrato de la candidata (verificado por inspección estática, sin ejecutarla)
+
+Estos hechos se comprobaron **leyendo** `sonda_pc02_soundfile_io_at01r6.py`. Cualquier divergencia
+respecto al fichero acreditado por SHA-256 ⇒ **abortar** (`A-C7-03`), no reinterpretar.
+
+### 2.1 Interfaz de línea de comandos
+
+`--plan` (por defecto; describe y **no** ejecuta), una opción explícita de autorización de ejecución
+—cuyo nombre exacto aparece **una sola vez** en todo el paquete, en el bloque B7 de
+`COMANDOS_TERMUX_C7_PROPUESTOS.md`—, `--dir-compartido`, `--dir-privado` y `--json-out`. Sin `--dir-*`
+devuelve `status=NOT_EXECUTED` y código 2. Con dependencias ausentes devuelve `UNKNOWN` y código 1.
+
+### 2.2 Dominio compartido
+
+`allowed_root = /storage/emulated/0`; la ruta debe ser **absoluta y canónica** (sin `//`, `.`, `..`),
+estar **dentro** de esa raíz y su **primer componente** debe empezar por `fase0_` (comparación sin
+distinguir mayúsculas). Segmentos prohibidos: `storage`, `emulated`, `0`, `sdcard`, `dcim`, `music`,
+`download`, `downloads`, `documents`, `pictures`, `movies`, `whatsapp`, `telegram`, `sdv-sdi_sgm`,
+`proyecto sdv-sdi_sgm`, `etapa_6g1_correccion_lectura_segura`, `herramientas`, `.git`.
+
+### 2.3 Destino y artefactos
+
+El directorio `--dir-compartido` debe **existir y estar vacío**. La sonda crea dentro
+`pc02_run_<UTC>_<pid>/` con `sintetico_pc02.wav` y `sintetico_pc02.flac`, abiertos con
+`O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW` y registrados **inmediatamente** en `generated_artifacts` con
+`kind`, `path`, `identity_confirmed`, `st_dev`, `st_ino`, `size_bytes` y `write_complete`.
+
+> **Hecho relevante para B8:** el esquema **no** incluye un campo `sha256` en `generated_artifacts`
+> (el SHA-256 aparece en el sello interno de lectura, `independent_reference.sealed_sha256`). Por eso
+> B8 **mide** el hash de cada artefacto y lo registra como medición de la auditoría; **no** compara
+> contra un campo inexistente ni declara coincidencia que no haya medido.
+
+### 2.4 `--json-out`
+
+Ruta absoluta `.json`, canónica, con el **directorio padre vacío** y válido para H3. La sonda escribe
+el informe **sin** el bloque de transporte y luego intenta el fichero; el resultado queda en
+`json_out = {attempted, path, written, error_type, error, payload_excludes}`. Si la escritura falla,
+el estado degrada y nunca se declara PASS. En C7 el JSON va a **privado**:
+`$HOME/fase0_pc02_c7_<UTC>/json/resultado.json`.
+
+### 2.5 H3 (anclaje y destino)
+
+Con `--dir-compartido` el ancla se busca entre los ancestros del destino hasta el padre de la raíz
+permitida (`/storage/emulated/0`), **nunca `/`**; el descenso es relativo con `dir_fd` y
+`O_DIRECTORY|O_NOFOLLOW`; la canonicidad se contrasta con `realpath` **sólo** como comprobación (no
+como mecanismo de anclaje); el destino se reabre con `O_RDONLY` para enumerarlo y debe estar vacío.
+El informe `h3_destination_validation` contiene, entre otras claves:
+`status`, `strategy`, `probe_version`, `root_slash_used`, `symlinks_followed`, `reason`,
+`anchor_path`, `anchor_flags`, `anchor_identity_confirmed`, `anchor_realpath_matches`,
+`anchor_opath_only`, `components`, `candidates`, `destination_identity_confirmed`,
+`empty_dir_confirmed`, `opath_used_for_traversal`, `descriptors_closed`, `limits`.
+
+### 2.6 Estructura del informe
+
+Claves de primer nivel: `probe_id`, `probe_name`, `probe_version`, `timestamp_utc`, `platform`,
+`dependencies` (`numpy_version`, `soundfile_version`, `libsndfile_version`, `cffi_exposed`),
+`cleanup_policy`, `locations`, `status`, `json_out`.
+
+Cada ubicación (`locations.android_compartido`) trae: `location_label`, `run_dir_path`, `status`,
+`by_format`, `by_alternative`, `winner_declared`, `adjudication_note`, `h3_destination_validation`,
+`generated_artifacts`, `cleanup_policy`.
+
+`by_format.<WAV|FLAC>` trae `container`, `independent_reference`, `B1`, `B2` y `container_status`.
+`B1`/`B2` traen `alternative`, `status`, `failure_category`, `phase`, `detail`, `phases`,
+`teardown_errors` (lista), `close_states` (`r1`, `r2`, `rt_trunc`, `anchor`), `elapsed_ms` y, en B1,
+`partial_read_reassembly_exercised`, `max_abs_diff_reader1/2`. Los estados de cierre son
+`NOT_ENTERED`, `OPEN_OWNED`, `CLOSE_DISPATCHED`, `CLOSED_CONFIRMED`, `CLOSE_ATTEMPTED_UNCONFIRMED`.
+
+`independent_reference` trae `status`, `phase`, `method`, `sealed_sha256`,
+`cross_check_max_abs_diff`.
+
+**No existe** un bloque `teardown` de nivel superior: el teardown se audita **por alternativa**
+(`teardown_errors` + `close_states`). El protocolo no inventa ese bloque.
+
+### 2.7 Política y códigos
+
+`cleanup_policy = MANUAL_ONLY_CONSERVED_FOR_INSPECTION`. Código de salida `0` sólo si
+`status == "PASS"`; `1` en cualquier otro caso ejecutado; `2` si no se indicó ningún directorio.
+
+---
+
+## 3. Arquitectura de la sesión C7
+
+Todo lo que se escribe queda en **privado**, salvo el directorio dedicado del compartido y los
+artefactos que crea la sonda.
+
+```
+$HOME/
+└── fase0_pc02_c7_<UTC>/                        ← sesión privada, hija directa de $HOME
+    ├── registro/
+    │   ├── sesion.txt                          ← B1: sesión, entorno, UTC
+    │   ├── entrada.txt                         ← B2: candidata, SHA-256, blob, versión
+    │   └── estado_c7.txt                       ← B9: PASS / FAIL / UNKNOWN + motivos
+    ├── logs/
+    │   ├── preflight.txt                       ← B3: getprop con estado por propiedad
+    │   ├── dependencias.txt                    ← B4: versiones + capacidades obligatorias
+    │   ├── plan.txt / plan_err.txt / plan_rc.txt
+    │   ├── plan_verificacion.txt               ← B6: verificación del plan
+    │   ├── run.txt / run_err.txt                ← B7: stdout y stderr separados
+    │   └── run_rc.txt                           ← B7: rc_run sin normalizar
+    ├── control/
+    │   ├── bloques/                            ← B1…B9: un registro por bloque
+    │   │   └── B1.txt … B9.txt                 (sesión, estado, UTC, hash de cada evidencia)
+    │   ├── compartido_pre.txt                  ← B5: errno de cada operación sobre el compartido
+    │   ├── barrera_b7.txt                      ← B7: resultado de la barrera de precondiciones
+    │   └── auditoria.txt                        ← B8: 16 comprobaciones + AUDITORIA=…
+    └── json/                                   ← VACÍO antes de B7
+        └── resultado.json                      ← lo escribe la sonda
+
+/storage/emulated/0/
+└── fase0_pc02_c7_<UTC>/                        ← prefijo fase0_ obligatorio
+    └── compartido/                             ← --dir-compartido (debe estar VACÍO)
+        └── pc02_run_<UTC>_<pid>/               ← lo crea la sonda
+            ├── sintetico_pc02.wav
+            └── sintetico_pc02.flac
+```
+
+**Prohibiciones estructurales:** no se crea nada bajo `/storage/emulated/0` fuera de la carpeta
+dedicada; no se escribe JSON ni log en el compartido; no se crean ficheros de prueba dentro de
+`compartido/`; no se borra nada, ni siquiera tras un aborto.
+
+### 3.1 Evidencias (nombres canónicos)
+
+Los nombres son **idénticos** en el protocolo, en los comandos, en la matriz y en la plantilla:
+
+| Evidencia | La produce | Contenido mínimo |
+| --- | --- | --- |
+| `registro/sesion.txt` | B1 | sesión, `HOME`, `PREFIX`, intérprete, UID, UTC, dominio |
+| `registro/entrada.txt` | B2 | candidata, bytes, SHA-256, blob, versión, coincidencias |
+| `logs/preflight.txt` | B3 | `getprop` por propiedad con su estado y formato; arquitectura; UID |
+| `logs/dependencias.txt` | B4 | versiones y capacidades obligatorias/informativas |
+| `control/compartido_pre.txt` | B5 | `errno` de cada operación, tipo, vacío, identidad, clasificación |
+| `logs/plan.txt` | B6 | plan JSON (`status=NOT_EXECUTED`) |
+| `logs/plan_rc.txt` | B6 | `rc_plan` sin normalizar |
+| `logs/plan_err.txt` | B6 | stderr del plan (puede quedar vacío: se exige el fichero, no el contenido) |
+| `logs/plan_verificacion.txt` | B6 | verificación del plan y del destino tras el plan |
+| `control/barrera_b7.txt` | B7 | precondiciones re-verificadas y estado de la barrera |
+| `logs/run.txt` | B7 | stdout de la sonda |
+| `logs/run_err.txt` | B7 | stderr de la sonda |
+| `logs/run_rc.txt` | B7 | `rc_run` tal cual, argumentos y UTC |
+| `json/resultado.json` | sonda (vía B7) | informe canónico |
+| `control/auditoria.txt` | B8 | 16 comprobaciones, mediciones, `AUDITORIA=…` |
+| `registro/estado_c7.txt` | B9 | clasificación y motivos |
+| `control/bloques/B1.txt`…`B9.txt` | B1…B9 | bloque, estado, sesión, UTC y SHA-256 de sus evidencias |
+
+---
+
+## 4. Fases del protocolo
+
+| Fase | Bloques | Qué hace | ¿Toca el compartido? | ¿Ejecuta la sonda? |
+| --- | --- | --- | --- | --- |
+| Configuración | B0.0 | crea el fichero de rutas **en exclusiva** | no | no |
+| Preparación | B0, B1, B2 | barrera de entorno, sesión privada, acreditación | no | no |
+| Preflight | B3, B4, B5 | dispositivo, dependencias/capacidades, directorio dedicado | **sí (crear y leer)** | no |
+| Planificación | B6 | `--plan` y su verificación | no | no |
+| Ejecución futura | B7 | la sonda con `--dir-compartido` **exclusivamente** | sí | **sí** (sólo con autorización) |
+| Auditoría | B8 | 16 comprobaciones contra el JSON y contra el disco | **sí (sólo lectura)** | no |
+| Clasificación | B9 | `PASS` / `FAIL` / `UNKNOWN` con motivos | no | no |
+
+Secuencia estricta: **B0.0 → B0 → B1 → B2 → B3 → B4 → B5 → B6 → [auditoría + autorización] → B7 →
+B8 → B9**. Ningún bloque se salta ni se reordena.
+
+### 4.1 Estado de shell y ficheros auxiliares (corrección D3)
+
+- **No se activa `set -e` en ningún bloque.** No hay ningún modo de aborto automático que pueda
+  cambiar en silencio el comportamiento de los bloques posteriores: cada paso comprueba su código de
+  salida y aborta con su condición de aborto.
+- Las invocaciones de python van **encapsuladas en una subshell** `( … )`: si dentro se cambia una
+  opción de shell, el cambio **no sobrevive** al bloque.
+- Todo fichero se crea **en exclusiva**: `O_CREAT|O_EXCL` (python y configuración) o `noclobber`
+  (`set -C`) con comprobación previa de existencia y de enlace. Si el destino ya existe, el bloque
+  **aborta** (`A-C7-30`), no lo lee y no lo sobrescribe.
+- Las salidas de la sonda se redirigen a ficheros **creados vacíos por el propio bloque** antes de la
+  invocación, de modo que `>` nunca escribe sobre evidencia anterior.
+
+---
+
+## 5. Puntos críticos de seguridad del compartido
+
+### 5.1 Los permisos POSIX del compartido no son los del privado
+
+`/storage/emulated/0` es un punto de montaje **FUSE**. El protocolo **no** da por supuestas las
+propiedades del privado:
+
+| Suposición del privado | En el compartido |
+| --- | --- |
+| los bits `rwx` describen el acceso efectivo | depende del demonio FUSE y de la política de Android |
+| `st_dev`/`st_ino` estables y significativos | pueden tener semántica distinta; no son identificador global |
+| `O_NOFOLLOW`/`O_DIRECTORY` con el mismo comportamiento | se **comprueban** (P-56, P-57), no se asumen |
+| `fsync` garantiza durabilidad | un `fsync` correcto **no** garantiza durabilidad del compartido |
+
+Por eso B5 comprueba **acceso efectivo** (crear y enumerar) en lugar de inferirlo de los bits, y
+registra el `errno` de **cada** operación.
+
+### 5.2 Errores de acceso ≠ ausencia de archivos
+
+Cada comprobación clasifica por separado: raíz ausente (`ENOENT`), raíz inaccesible
+(`EACCES`/`EPERM`), permiso insuficiente al crear, creación fallida por otro motivo, enumeración
+fallida, destino no vacío e identidad no verificable. Nunca se escribe «no existe» a partir de un
+error de permisos, y **una comprobación que no puede concluirse es `UNKNOWN` o aborto, nunca PASS**.
+
+### 5.3 Identidad, `mkdir` y `scandir` no son exclusividad
+
+`(st_dev, st_ino)` **reconoce** el mismo objeto entre dos comprobaciones; no demuestra que nadie más
+pueda modificarlo. Un `mkdir` exitoso acredita escritura **en ese momento**; un `scandir` exitoso
+acredita enumeración **en ese momento**. Ninguno de los tres demuestra **exclusividad frente a
+terceros**, y el protocolo no lo afirma en ningún documento ni en ninguna evidencia.
+
+### 5.4 `fsync` no es durabilidad universal
+
+La sonda hace `os.fsync` de los ficheros y del JSON. En C7 eso acredita que la llamada no falló, **no**
+que el contenido sea durable frente a reinicios, desmontajes o comportamiento del FUSE.
+
+### 5.5 TOCTOU, mismo UID y terceros
+
+La ventana TOCTOU se reduce pero **no se elimina**; no hay inmunidad frente al mismo UID; no se
+demuestra exclusividad frente a terceros. En el compartido hay otras aplicaciones con acceso
+potencial.
+
+### 5.6 Sin borrado automático
+
+**Ningún bloque borra, mueve, renombra ni vacía.** Un aborto deja todo como está y lo documenta. La
+limpieza es **manual, posterior y fuera del protocolo**.
+
+---
+
+## 6. Captura de stdout, stderr y código de salida
+
+```sh
+# Patrón de captura. Los argumentos exactos de la sonda están SOLO en el bloque B7 de
+# COMANDOS_TERMUX_C7_PROPUESTOS.md: aquí se representan con $ARGV_SONDA para que el paquete
+# contenga una única invocación textual de la sonda.
+( set +e
+  "$PY" "$CAND" $ARGV_SONDA \
+        > "$SESION/logs/run.txt" 2> "$SESION/logs/run_err.txt"
+  exit $?
+)
+rc_run=$?
+```
+
+1. **No hay tubería**, así que no hay `PIPESTATUS` que capturar ni arreglo que se pueda perder: la
+   clase de defecto H-02 no puede reproducirse.
+2. `stdout` y `stderr` quedan en ficheros distintos: un diagnóstico en `stderr` no contamina el JSON.
+3. `$?` es el código **real**, sin normalizar; se escribe tal cual en `logs/run_rc.txt` junto al
+   origen del valor.
+4. La invocación va en **subshell**: ninguna opción de shell modificada dentro sale de ahí.
+5. No se usa `|| true`, no se usa `pipefail` (no hay pipeline) y no se reordena la captura.
+
+---
+
+## 7. Barrera de ejecución (B7)
+
+`C7_AUTORIZADO=SI` es una **barrera accidental**: evita que un copiar-y-pegar, un script o una
+repetición de historial lancen la sonda por descuido. **No es una autorización humana verificable**:
+la shell no puede demostrar quién escribió la variable ni con qué consentimiento. La autorización
+real es externa al paquete (auditoría + adjudicación + autorización expresa).
+
+Antes de invocar, la barrera exige **todas** estas condiciones y las deja escritas en
+`control/barrera_b7.txt`:
+
+| Grupo | Condición |
+| --- | --- |
+| B0 en vivo | configuración de rutas regular y no enlace; `CAND` absoluta y regular; intérprete ejecutable |
+| Candidata | SHA-256 recalculado igual al acreditado |
+| Registros | `control/bloques/B1.txt`…`B6.txt` regulares, con `sesion` = sesión actual y `estado=PASS` |
+| Evidencias | las siete obligatorias presentes y regulares; el SHA-256 de **cada** una igual al del registro |
+| Plan | `rc_plan == 0`; `status == NOT_EXECUTED`; versión `1.5.2-at01r6` |
+| Salidas | `json/` vacío; sin `run.txt`, `run_err.txt`, `run_rc.txt` ni `resultado.json` previos |
+| Destino | igual al registrado en B5, directorio real, sin enlace y **vacío** |
+
+Si falta una evidencia, hay un `UNKNOWN`/`FAIL`, o existe cualquier incoherencia, **no se invoca la
+sonda** y se aborta con el código correspondiente (`A-C7-31`, `A-C7-32`, `A-C7-12`, `A-C7-15`,
+`A-C7-13`, `A-C7-25`, `A-C7-27`).
+
+---
+
+## 8. Auditoría (B8) y clasificación (B9)
+
+### 8.1 Las 16 comprobaciones de B8
+
+1. `rc_run == 0`, leído del fichero sin normalizar.
+2. JSON parseable (sin claves duplicadas) y con la estructura esperada, incluido `json_out.written`.
+3. `probe_version == "1.5.2-at01r6"`.
+4. `status` global `== "PASS"`.
+5. `locations.termux_privado.status == "NOT_EXECUTED"`.
+6. `locations.android_compartido.status == "PASS"`.
+7. H3 `PASS` con sus campos críticos y con `limits` no vacío.
+8. B1 y B2 `PASS` en WAV y en FLAC, con `container_status == "PASS"`.
+9. Referencias independientes presentes, `OK`, con `method` y `sealed_sha256` válidos.
+10. `cross_check_max_abs_diff == 0.0` (numérico) en WAV y en FLAC.
+11. Exactamente el directorio de ejecución y los dos ficheros: sin omisiones ni extras, también en disco.
+12. Cada artefacto con tipo, tamaño, identidad y SHA-256 medido y registrado.
+13. Tamaños, `(st_dev, st_ino)` y hashes coincidentes.
+14. `teardown_errors` vacío y `close_states` en `CLOSED_CONFIRMED`/`NOT_ENTERED` en las cuatro
+    combinaciones, con `phases.close` y `phases.integrity` en `OK`.
+15. `cleanup_policy` manual en el informe y en la ubicación.
+16. `winner_declared` presente y `null`; `by_alternative.B1/B2 == PASS`.
+
+**Reglas de lectura del JSON:** un campo **ausente** no es un PASS (es `UNKNOWN`); `null`, `None`,
+listas vacías y claves inexistentes **no** se convierten en resultados favorables; `grep` no se usa
+como validación de estructura ni de integridad.
+
+### 8.2 Clasificación
+
+| Resultado | Cuándo |
+| --- | --- |
+| `PASS` | `AUDITORIA=OK` (16/16, 0 fallos, 0 desconocidos), `rc_run=0` y **todas** las evidencias obligatorias presentes |
+| `FAIL` | fallo confirmado: valor presente y distinto del esperado, `rc_run != 0`, artefacto que falta o sobra, discrepancia de tamaño/hash/identidad, teardown con errores, error de acceso |
+| `UNKNOWN` | JSON ausente/ilegible/no parseable, campo obligatorio ausente o de tipo inesperado, auditoría incompleta, evidencia ausente, entorno que impide comparar |
+| `NOT_RUN` | C7 no ejecutado o abortado antes de B7 |
+
+`UNKNOWN` y `NOT_RUN` **nunca** se convierten en `PASS`. No se clasifica por el mero hecho de que
+exista un JSON.
+
+---
+
+## 9. Reglas de evidencia
+
+1. **Nada se reconstruye a posteriori.** Cada fichero lo escribe su bloque, en el momento, con
+   creación exclusiva.
+2. **Un registro por bloque** (`control/bloques/Bn.txt`): bloque, estado, sesión, UTC y SHA-256 de
+   cada evidencia declarada. Ese registro es lo que B7 verifica y lo que permite detectar que una
+   evidencia cambió entre bloques.
+3. **La sesión es única por ejecución** (`fase0_pc02_c7_<UTC>`): la unicidad del nombre evita
+   colisiones; no se usan sufijos ni renombrados.
+4. **Los artefactos del compartido no se copian al privado**: se referencian por ruta, tamaño, hash
+   medido e identidad. Copiar sería crear evidencia nueva, no auditarla.
+5. **El JSON de la sonda es la evidencia canónica**; `estado_c7.txt` es una clasificación derivada y
+   siempre cita la auditoría y el JSON.
+6. **Los logs no se editan.** Si un bloque falla, se conserva lo escrito y se documenta; no se
+   reescribe ni se completa a mano.
+
+---
+
+## 10. Qué NO se afirmará nunca al cerrar C7
+
+- que el almacenamiento compartido esté **validado en general** (sólo se valida esta carpeta dedicada);
+- que PC-02 esté completo, ni que la Fase 0 lo esté;
+- que exista **ganador** entre B1 y B2;
+- que `(st_dev, st_ino)`, `mkdir` o `scandir` garanticen **exclusividad** o inmunidad;
+- que `fsync` garantice **durabilidad** del compartido;
+- que `C7_AUTORIZADO=SI` acredite una autorización humana;
+- que PC-01, PC-03 o PC-04 estén validados;
+- que exista **autorización de integración** en Hardened, EVO o MQR;
+- que el proyecto 6G.1 esté desbloqueado.
+
+---
+
+## 11. Autorización y trazabilidad
+
+| Requisito | Estado |
+| --- | --- |
+| Auditoría de Cris sobre este protocolo (R1) | **PENDIENTE** |
+| Adjudicación explícita de aceptación | **PENDIENTE** |
+| Autorización expresa del usuario para ejecutar C7 | **PENDIENTE** |
+| Ejecución de C7 | **NO REALIZADA** |
+| `android_compartido` en esta misión | **NOT_EXECUTED** |
+
+La barrera `C7_AUTORIZADO=SI` (código 90 sin ella) es una protección contra el accidente, no una
+autorización: el paquete se puede revisar y copiar sin riesgo de lanzar la sonda, y **tampoco** se
+lanza por escribir esa variable si las precondiciones no están acreditadas.
+
+---
+
+## 12. Relación con R0
+
+R1 corrige los seis defectos señalados en la auditoría de `AT01_R6_ANDROID_C7_PREP/`:
+
+| Defecto | Corrección |
+| --- | --- |
+| D1 sobrescritura potencial de la configuración | creación exclusiva `O_CREAT\|O_EXCL\|O_NOFOLLOW`, `umask 077`, relectura comparada, aborto si existe |
+| D2 falsos positivos en B3, B4 y B5 | estados separados por propiedad, obligatoriedad explícita de dependencias y capacidades, clasificación por `errno`, `UNKNOWN` cuando no se puede concluir |
+| D3 estado de shell y auxiliares en B6 | sin `set -e`, invocación en subshell, auxiliares en exclusiva, verificación explícita del plan |
+| D4 barreras de B7 | registros de bloque, SHA-256 de evidencias, reacreditación de la candidata, destino y `json/` verificados antes de invocar |
+| D5 auditoría incompleta en B8 | 16 comprobaciones estrictas, ausencia ≠ PASS, artefactos contrastados contra el disco |
+| D6 clasificación en B9 | clasificación en python con auditoría completa y evidencias presentes; nunca por existir un JSON |
+
+El detalle precondición a precondición está en `MATRIZ_PRECONDICIONES_Y_ABORTO_C7.md` §2. El paquete
+R0 (`AT01_R6_ANDROID_C7_PREP/`) **permanece intacto** como evidencia histórica de la revisión.
