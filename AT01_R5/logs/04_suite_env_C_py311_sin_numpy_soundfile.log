@@ -1,0 +1,102 @@
+AT-01-R5 — suite sintética (Linux). Ningún resultado se atribuye a Android.
+==============================================================================
+generated_utc : 2026-12-01T13:07:50Z
+python        : 3.11.2
+platform      : linux
+cffi          : None
+numpy         : None
+soundfile     : None
+libsndfile    : None
+candidate     : AT01_R5/candidata/sonda_pc02_soundfile_io_at01r5.py
+sha256        : ffe79ba1e03d5168f9481684a325eb70ed1f3ecda60f4b5e69d56fae6f001013
+git_blob      : f6c3c905277a5246078d856a3682d2fbaf5c9124
+probe_version : 1.5.1-at01r5
+frozen_sha256 : 428f43e669471504a7e53d2ca57869c300f23659e113fc3f5f49479c7105081f
+frozen_match  : True
+r4_sha256     : a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266
+r4_match      : True
+==============================================================================
+test_a01_raiz_denegada_no_impide_el_anclaje (test_h3_anchor.TestH3Anclaje.test_a01_raiz_denegada_no_impide_el_anclaje) ... ok
+test_a02_opath_no_resuelve_el_recorrido_descendiente (test_h3_anchor.TestH3Anclaje.test_a02_opath_no_resuelve_el_recorrido_descendiente) ... ok
+test_a03_anclaje_alternativo_padre_accesible_de_home (test_h3_anchor.TestH3Anclaje.test_a03_anclaje_alternativo_padre_accesible_de_home) ... ok
+test_a04_symlink_en_cada_componente (test_h3_anchor.TestH3Anclaje.test_a04_symlink_en_cada_componente) ... ok
+test_a05_sustitucion_de_directorio_durante_la_validacion (test_h3_anchor.TestH3Anclaje.test_a05_sustitucion_de_directorio_durante_la_validacion) ... ok
+test_a06_identidad_lstat_fstat_discordante (test_h3_anchor.TestH3Anclaje.test_a06_identidad_lstat_fstat_discordante) ... ok
+test_a07_directorio_destino_no_vacio (test_h3_anchor.TestH3Anclaje.test_a07_directorio_destino_no_vacio) ... ok
+test_a08_directorio_inexistente (test_h3_anchor.TestH3Anclaje.test_a08_directorio_inexistente) ... ok
+test_a09_cierre_de_descriptores_en_todos_los_caminos (test_h3_anchor.TestH3Anclaje.test_a09_cierre_de_descriptores_en_todos_los_caminos) ... ok
+test_b01_escritura_exclusiva_correcta_y_sin_sobrescritura (test_h3_reporting.TestH3Informe.test_b01_escritura_exclusiva_correcta_y_sin_sobrescritura) ... skipped 'requiere cffi + numpy + soundfile'
+test_b02_fallo_de_escritura_por_destino_no_vacio_no_lanza (test_h3_reporting.TestH3Informe.test_b02_fallo_de_escritura_por_destino_no_vacio_no_lanza) ... skipped 'requiere cffi + numpy + soundfile'
+test_b03_fallo_de_escritura_por_ruta_inexistente_no_lanza (test_h3_reporting.TestH3Informe.test_b03_fallo_de_escritura_por_ruta_inexistente_no_lanza) ... skipped 'requiere cffi + numpy + soundfile'
+test_b04_main_conserva_el_diagnostico_con_doble_fallo (test_h3_reporting.TestH3Informe.test_b04_main_conserva_el_diagnostico_con_doble_fallo) ... skipped 'requiere cffi + numpy + soundfile'
+test_b05_el_motivo_original_sobrevive_al_fallo_de_escritura (test_h3_reporting.TestH3Informe.test_b05_el_motivo_original_sobrevive_al_fallo_de_escritura) ... skipped 'requiere cffi + numpy + soundfile'
+test_b06_pass_no_declarable_si_falla_la_escritura_exigida (test_h3_reporting.TestH3Informe.test_b06_pass_no_declarable_si_falla_la_escritura_exigida) ... skipped 'requiere cffi + numpy + soundfile'
+test_b07_base_exceptions_no_se_ocultan (test_h3_reporting.TestH3Informe.test_b07_base_exceptions_no_se_ocultan) ... skipped 'requiere cffi + numpy + soundfile'
+test_b08_main_no_fuga_descriptores (test_h3_reporting.TestH3Informe.test_b08_main_no_fuga_descriptores) ... skipped 'requiere cffi + numpy + soundfile'
+test_h1_01_frozen_declaration_is_rejected_by_api_mode_ffi (test_h1_cffi.TestH1CFFI.test_h1_01_frozen_declaration_is_rejected_by_api_mode_ffi) ... skipped 'requiere cffi + soundfile'
+test_h1_02_resolver_prefers_binding_typedef (test_h1_cffi.TestH1CFFI.test_h1_02_resolver_prefers_binding_typedef) ... skipped 'requiere cffi + soundfile'
+test_h1_03_resolver_fallback_without_typedefs (test_h1_cffi.TestH1CFFI.test_h1_03_resolver_fallback_without_typedefs) ... skipped 'requiere cffi + soundfile'
+test_h1_04_b1_reads_bit_exact_with_real_libsndfile (test_h1_cffi.TestH1CFFI.test_h1_04_b1_reads_bit_exact_with_real_libsndfile) ... skipped 'requiere cffi + soundfile'
+test_h1_05_write_callback_never_dereferences_pointer (test_h1_cffi.TestH1CFFI.test_h1_05_write_callback_never_dereferences_pointer) ... skipped 'requiere cffi + soundfile'
+test_h1_06_b1_reports_signature_failure_without_pass (test_h1_cffi.TestH1CFFI.test_h1_06_b1_reports_signature_failure_without_pass) ... skipped 'requiere cffi + soundfile'
+test_h2_01_ordinary_exception_in_callback_preserves_identity (test_h2_exceptions.TestH2Callbacks.test_h2_01_ordinary_exception_in_callback_preserves_identity) ... skipped 'requiere cffi + numpy + soundfile'
+test_h2_02_keyboardinterrupt_in_callback_propagates_and_cleans (test_h2_exceptions.TestH2Callbacks.test_h2_02_keyboardinterrupt_in_callback_propagates_and_cleans) ... skipped 'requiere cffi + numpy + soundfile'
+test_h2_03_systemexit_in_callback_propagates_not_converted (test_h2_exceptions.TestH2Callbacks.test_h2_03_systemexit_in_callback_propagates_not_converted) ... skipped 'requiere cffi + numpy + soundfile'
+test_h2_04_keyboardinterrupt_outside_callback_propagates_after_cleanup (test_h2_exceptions.TestH2Callbacks.test_h2_04_keyboardinterrupt_outside_callback_propagates_after_cleanup) ... skipped 'requiere cffi + numpy + soundfile'
+test_h2_05_systemexit_outside_callbacks_propagates_after_cleanup (test_h2_exceptions.TestH2Callbacks.test_h2_05_systemexit_outside_callbacks_propagates_after_cleanup) ... skipped 'requiere cffi + numpy + soundfile'
+test_h2_06_interruption_during_close_propagates_and_frees_fd (test_h2_exceptions.TestH2Callbacks.test_h2_06_interruption_during_close_propagates_and_frees_fd) ... skipped 'requiere cffi + numpy + soundfile'
+test_h2_07_close_failure_is_fail_never_pass (test_h2_exceptions.TestH2Callbacks.test_h2_07_close_failure_is_fail_never_pass) ... skipped 'requiere cffi + numpy + soundfile'
+test_h2_08_teardown_interruption_never_replaces_original_signal (test_h2_exceptions.TestH2PropagationPolicy.test_h2_08_teardown_interruption_never_replaces_original_signal) ... ok
+test_h2_09_static_boundary_contract (test_h2_exceptions.TestH2PropagationPolicy.test_h2_09_static_boundary_contract) ... ok
+test_h2_10_truncation_detection_preserved (test_h2_exceptions.TestH2PropagationPolicy.test_h2_10_truncation_detection_preserved) ... skipped 'requiere cffi + numpy + soundfile: el espacio de trabajo sintético no puede construirse en un entorno mínimo (se declara NOT_RUN, no PASS)'
+test_h3_01_libsndfile_does_not_close_fd_r_with_closefd_false (test_h3_ownership.TestH3Ownership.test_h3_01_libsndfile_does_not_close_fd_r_with_closefd_false) ... skipped 'requiere cffi + numpy + soundfile'
+test_h3_02_sf_close_failure_still_closes_fd_r (test_h3_ownership.TestH3Ownership.test_h3_02_sf_close_failure_still_closes_fd_r) ... skipped 'requiere cffi + numpy + soundfile'
+test_h3_03_no_double_close (test_h3_ownership.TestH3Ownership.test_h3_03_no_double_close) ... skipped 'requiere cffi + numpy + soundfile'
+test_h3_04_refuses_to_close_recycled_descriptor (test_h3_ownership.TestH3Ownership.test_h3_04_refuses_to_close_recycled_descriptor) ... skipped 'requiere cffi + numpy + soundfile'
+test_h3_05_externally_closed_fd_is_not_closed_twice (test_h3_ownership.TestH3Ownership.test_h3_05_externally_closed_fd_is_not_closed_twice) ... skipped 'requiere cffi + numpy + soundfile'
+test_h3_06_open_failure_rollback_frees_fd (test_h3_ownership.TestH3Ownership.test_h3_06_open_failure_rollback_frees_fd) ... skipped 'requiere cffi + numpy + soundfile'
+test_h3_07_canonical_five_states_only (test_h3_ownership.TestH3Ownership.test_h3_07_canonical_five_states_only) ... skipped 'requiere cffi + numpy + soundfile'
+test_h3_08_anchor_refuses_close_on_identity_mismatch (test_h3_ownership.TestH3Ownership.test_h3_08_anchor_refuses_close_on_identity_mismatch) ... skipped 'requiere cffi + numpy + soundfile'
+test_h3_09_handle_is_neutralized_before_fd_release (test_h3_ownership.TestH3Ownership.test_h3_09_handle_is_neutralized_before_fd_release)
+AT-01-R3: un fallo en `flush()` ya no deja el `SNDFILE*` sin liberar. ... skipped 'requiere cffi + numpy + soundfile'
+test_h3_10_rollback_closes_fresh_fd_without_identity_seal (test_h3_ownership.TestH3Ownership.test_h3_10_rollback_closes_fresh_fd_without_identity_seal) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_a01_normal_close_releases_native_handle (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a01_normal_close_releases_native_handle) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_a02_exception_before_sf_close_is_compensated (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a02_exception_before_sf_close_is_compensated) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_a03_exception_after_sf_close_is_not_retried (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a03_exception_after_sf_close_is_not_retried) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_a03b_unclassifiable_handle_is_not_released_blindly (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a03b_unclassifiable_handle_is_not_released_blindly) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_a04_no_native_action_after_close (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a04_no_native_action_after_close) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_a05_no_double_release (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a05_no_double_release) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_a06_confirmation_requires_demonstrated_release (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a06_confirmation_requires_demonstrated_release) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_a07_release_failure_never_leaks_the_descriptor (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_a07_release_failure_never_leaks_the_descriptor) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_b01_reused_fd_number_with_other_inode_is_refused (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b01_reused_fd_number_with_other_inode_is_refused) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_b02_reused_fd_number_with_same_inode_is_closed_limitation (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b02_reused_fd_number_with_same_inode_is_closed_limitation) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_b03_external_close_leaves_state_unconfirmed (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b03_external_close_leaves_state_unconfirmed) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_b04_second_close_is_idempotent (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b04_second_close_is_idempotent) ... skipped 'requiere cffi + numpy + soundfile'
+test_r3_b05_foreign_descriptor_is_never_closed (test_h3_r3_lifecycle.TestH3R3Lifecycle.test_r3_b05_foreign_descriptor_is_never_closed) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a01_normal_close_single_flush_single_release (test_r4_double_flush.TestR4DoubleFlush.test_r4_a01_normal_close_single_flush_single_release) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a02_binding_flush_failure_is_attributed (test_r4_double_flush.TestR4DoubleFlush.test_r4_a02_binding_flush_failure_is_attributed) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a03_internal_flush_failure_is_attributed (test_r4_double_flush.TestR4DoubleFlush.test_r4_a03_internal_flush_failure_is_attributed) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a04_sf_close_error_is_not_retried (test_r4_double_flush.TestR4DoubleFlush.test_r4_a04_sf_close_error_is_not_retried) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a05a_keyboardinterrupt_during_flush (test_r4_double_flush.TestR4DoubleFlush.test_r4_a05a_keyboardinterrupt_during_flush) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a05b_systemexit_during_flush (test_r4_double_flush.TestR4DoubleFlush.test_r4_a05b_systemexit_during_flush) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a06a_keyboardinterrupt_during_sf_close (test_r4_double_flush.TestR4DoubleFlush.test_r4_a06a_keyboardinterrupt_during_sf_close) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a06b_systemexit_during_sf_close (test_r4_double_flush.TestR4DoubleFlush.test_r4_a06b_systemexit_during_sf_close) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a07_destructor_after_each_route (test_r4_double_flush.TestR4DoubleFlush.test_r4_a07_destructor_after_each_route) ... skipped 'requiere cffi + numpy + soundfile'
+test_r4_a08_repeated_close_is_idempotent (test_r4_double_flush.TestR4DoubleFlush.test_r4_a08_repeated_close_is_idempotent) ... skipped 'requiere cffi + numpy + soundfile'
+test_x_01_independence_of_anchors_descriptors_and_state (test_shared_contract.TestSharedContract.test_x_01_independence_of_anchors_descriptors_and_state) ... skipped 'requiere cffi + numpy + soundfile'
+test_x_02_b2_runs_after_ordinary_b1_failure (test_shared_contract.TestSharedContract.test_x_02_b2_runs_after_ordinary_b1_failure) ... skipped 'requiere cffi + numpy + soundfile'
+test_x_03_frozen_source_and_traceability (test_shared_contract.TestSharedContract.test_x_03_frozen_source_and_traceability) ... skipped 'requiere cffi + numpy + soundfile'
+test_x_04_baseline_pass_of_both_alternatives (test_shared_contract.TestSharedContract.test_x_04_baseline_pass_of_both_alternatives) ... skipped 'requiere cffi + numpy + soundfile'
+
+----------------------------------------------------------------------
+Ran 70 tests in 0.030s
+
+OK (skipped=59)
+
+{
+  "total": 70,
+  "pass": 11,
+  "fail": 0,
+  "error": 0,
+  "not_run": 59
+}

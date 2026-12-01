@@ -1,0 +1,692 @@
+--- AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py	2026-12-01 13:02:28.250812962 +0000
++++ AT01_R5/candidata/sonda_pc02_soundfile_io_at01r5.py	2026-12-01 13:06:46.416116923 +0000
+@@ -17,8 +17,12 @@
+ - Registra inmediatamente cada directorio y archivo creado en `generated_artifacts`
+   (incluyendo fallos parciales y marcando `identity_confirmed = False` sin inventar
+   `(st_dev, st_ino)` si fallara la acreditación de identidad).
+-- Valida los directorios destino recorriendo desde `/` cada componente con `dir_fd`,
+-  `os.lstat` y `os.open(O_DIRECTORY | O_NOFOLLOW)` y comprobando que estén vacíos.
++- Valida los directorios destino con ANCLAJE PRIVADO (AT-01-R5): ancla = ancestro
++  accesible más profundo del destino (nunca `/`), descenso relativo componente a
++  componente con `O_DIRECTORY | O_NOFOLLOW`, comparación `lstat`/`fstat` de
++  `(st_dev, st_ino)` y del tipo, relectura de cada componente tras abrirlo
++  (testigo de sustitución) y reapertura del destino con `O_RDONLY` para acreditar
++  que está vacío. `O_PATH` se usa sólo para atravesar cuando `O_RDONLY` se deniega.
+ - Cero borrado automático (`MANUAL_ONLY_CONSERVED_FOR_INSPECTION`).
+ - Sin ejecución automática al importar (`--plan` devuelve `NOT_EXECUTED`).
+ 
+@@ -37,6 +41,11 @@
+   flush preventivo de R3 (que provocaba un doble flush) y se instrumenta el
+   ÚNICO `flush()` de `SoundFile.close()` para poder distinguir un fallo del
+   flush de un fallo dentro de `sf_close()`. H3-B no cambia.
++- Alcance propio de AT-01-R5: (a) ANCLAJE H3 compatible con Android 16/Termux, que
++  no depende de abrir `/` ni de recorrer `/data` desde un descriptor `O_PATH` de la
++  raíz (ambas cosas devuelven EACCES en el dispositivo); (b) INFORME: un fallo al
++  escribir `--json-out` ya no oculta mediante un traceback el diagnóstico de la
++  validación, que se emite siempre por stdout. H1, H2, H3-A y H3-B no se alteran.
+ - No altera fórmulas DSP, objetivos funcionales ni contratos ajenos a H1-H3.
+ - No ejecuta la sonda al importarse; `main()` sigue siendo la única entrada.
+ """
+@@ -61,10 +70,10 @@
+ 
+ PROBE_ID = "PC-02"
+ PROBE_NAME = "soundfile_wav_flac_b1_vs_b2"
+-PROBE_VERSION = "1.5.0-at01r4"
++PROBE_VERSION = "1.5.1-at01r5"
+ 
+ CANDIDATE_PROVENANCE = {
+-    "artifact": "AT-01-R4 corrección del doble flush y atribución del cierre nativo",
++    "artifact": "AT-01-R5 anclaje H3 en Android/Termux y conservación del diagnóstico",
+     "canonical_source_repo": "arielwilliam1986-source/SDV-SDI_SGM",
+     "canonical_source_commit": "cc120f96d25663864a938cf848d0596d1ab797c5",
+     "canonical_source_path": (
+@@ -74,17 +83,20 @@
+         "428f43e669471504a7e53d2ca57869c300f23659e113fc3f5f49479c7105081f"
+     ),
+     "canonical_source_git_blob": "6a07bdbc208aaf14ad5ba78c9c9ad7df08f08618",
+-    "parent_artifact": "AT-01-R3 (histórico, inmutable)",
+-    "parent_commit": "b602c0a44a2529fbf2eb1fbce2867aa8b1fb1fa6",
++    "parent_artifact": "AT-01-R4 (histórico, inmutable)",
++    "parent_commit": "359bc06a591b4c142f4ea54c0979778f093817c5",
++    "parent_candidate_path": "AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py",
+     "parent_candidate_sha256": (
+-        "60a1decf750c7cbdcadb06f9a72da4416d9a0957c9eec4379cd37317fbb227ec"
++        "a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266"
+     ),
+-    "base_probe_version": "1.4.0-at01r3",
++    "parent_candidate_git_blob": "e62f5530cd1a6b5238120c52e00e9125029d0c51",
++    "base_probe_version": "1.5.0-at01r4",
+     "scope": (
+-        "H3-A doble flush y atribución del despacho de sf_close "
+-        "(H3-B se conserva sin cambios)"
++        "H3 anclaje privado compatible con Android 16/Termux (sin abrir '/') e "
++        "informe: la escritura de --json-out no oculta el diagnóstico (H1, H2, "
++        "H3-A y H3-B se conservan sin cambios)"
+     ),
+-    "h1_h2_contract_changed": False,
++    "h1_h2_h3a_h3b_contract_changed": False,
+     "integrated_into_main": False,
+     "phase0_authorized": False,
+ }
+@@ -281,143 +293,394 @@
+     return inodes
+ 
+ 
+-def _validate_and_open_isolated_empty_dir(raw_path, expected_domain):
++H3_R5_STRATEGY = "anclaje_privado_descenso_relativo"
++
++H3_R5_LIMITS = (
++    "el ancla nunca es '/': en Android 16 open('/') con O_RDONLY|O_DIRECTORY devuelve EACCES, "
++    "y openat('data') desde un descriptor O_PATH de '/' tambien devuelve EACCES",
++    "los componentes situados por encima del ancla elegida no se abren uno a uno; su canonicidad "
++    "se contrasta con os.path.realpath (solo como comprobacion, nunca como mecanismo de anclaje) "
++    "y la ruta se rechaza si no coincide",
++    "O_PATH se usa unicamente para atravesar y comparar identidad; el directorio destino se reabre "
++    "con O_RDONLY|O_DIRECTORY|O_NOFOLLOW y, si eso falla, la validacion es FAIL (nunca PASS)",
++    "queda una ventana TOCTOU entre la ultima comprobacion de identidad y el uso posterior del "
++    "descriptor: se reduce releyendo cada componente tras abrirlo, pero no se elimina",
++    "no hay inmunidad frente a modificaciones de otro proceso con el MISMO UID: puede crear, "
++    "borrar o sustituir entradas dentro de directorios que ya controla",
++    "no se afirma proteccion universal: el modelo es 'ancla accesible + descenso relativo "
++    "verificado componente a componente'",
++)
++
++
++class _H3DescentError(Exception):
++    """Fallo interno del descenso relativo; se traduce a motivo de rechazo."""
++
++
++def _h3_dir_flags_readonly():
++    return os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
++
++
++def _h3_dir_flags_opath():
++    opath = getattr(os, "O_PATH", 0)
++    if not opath:
++        return None
++    return opath | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
++
++
++def _h3_close_quiet(fd):
++    if fd is None:
++        return
++    try:
++        os.close(fd)
++    except OSError:
++        pass
++
++
++def _h3_anchor_candidates(cleaned, allowed_root):
++    """
++    Ancestros del destino utilizables como ancla, del mas profundo al mas superficial.
++
++    Se empieza por el padre del destino (anclaje privado: cuantos menos componentes resuelva
++    el nucleo, menos superficie) y se termina en el padre del root permitido, que corresponde
++    a la alternativa 'padre accesible de HOME' con recorrido relativo del componente final.
++    Nunca se incluye '/'.
++    """
++    cands = []
++    cur = os.path.dirname(cleaned)
++    while True:
++        if cur and cur != "/":
++            cands.append(cur)
++        if cur == allowed_root or cur in ("", "/"):
++            break
++        cur = os.path.dirname(cur)
++    parent = os.path.dirname(allowed_root)
++    if parent and parent != allowed_root and parent != "/":
++        cands.append(parent)
++    return cands
++
++
++def _h3_open_component(comp, dir_fd, role):
++    """
++    Abre un directorio con O_NOFOLLOW: primero O_RDONLY y, si el acceso se deniega, O_PATH.
++
++    Devuelve (fd, descripcion_de_flags, motivo_de_error). `fd` es None si no se pudo abrir.
++    """
++    try:
++        fd = os.open(comp, _h3_dir_flags_readonly(), dir_fd=dir_fd)
++        return fd, "O_RDONLY|O_DIRECTORY|O_NOFOLLOW", None
++    except OSError as exc_ro:
++        opath_flags = _h3_dir_flags_opath()
++        if opath_flags is None:
++            return (
++                None,
++                None,
++                f"fallo al abrir '{comp}' ({role}) con O_DIRECTORY|O_NOFOLLOW ({exc_ro}); "
++                "la plataforma no expone O_PATH",
++            )
++        try:
++            fd = os.open(comp, opath_flags, dir_fd=dir_fd)
++            return fd, "O_PATH|O_DIRECTORY|O_NOFOLLOW", None
++        except OSError as exc_op:
++            return (
++                None,
++                None,
++                f"fallo al abrir '{comp}' ({role}) con O_DIRECTORY|O_NOFOLLOW: "
++                f"O_RDONLY={exc_ro}; O_PATH={exc_op}",
++            )
++
++
++def _h3_descender(fd_anchor, anchor_path, rest, allowed_root, protected_inos, rep):
++    """
++    Desciende componente a componente desde el ancla. Toma posesion de `fd_anchor`.
++
++    En cada paso: lstat(dir_fd), rechazo de enlaces y no-directorios, apertura con
++    O_DIRECTORY|O_NOFOLLOW, comparacion de (st_dev, st_ino) lstat/fstat, relectura del
++    componente con el descriptor del padre (testigo TOCTOU) y cierre del descriptor anterior.
++
++    Devuelve (fd_destino, motivo_de_error). Si hay error, devuelve (None, motivo) habiendo
++    cerrado todos los descriptores que abrio.
+     """
+-    Valida y abre un directorio destino aislado cumpliendo H3:
+-    - Comienza desde '/', abierto como descriptor de directorio (O_RDONLY|O_DIRECTORY|O_NOFOLLOW).
+-    - Recorre cada componente de la raíz permitida ($HOME o /storage/emulated/0) y cada
+-      componente del subárbol fase0_... usando dir_fd, os.lstat y os.open(O_DIRECTORY|O_NOFOLLOW),
+-      comparando (st_dev, st_ino) de lstat contra fstat en cada paso.
+-    - No usa realpath(); rechaza enlaces simbólicos, errores de acceso e inconsistencias.
+-    - Comprueba que el directorio destino esté vacío antes de crear cualquier archivo.
++    cur_fd = fd_anchor
++    cur_path = anchor_path
++    transferido = False
++    try:
++        for comp in rest:
++            cur_path = f"{cur_path}/{comp}"
++            role = "root_component" if len(cur_path) <= len(allowed_root) else "target_subpath"
++            try:
++                st_l = os.lstat(comp, dir_fd=cur_fd)
++            except OSError as exc:
++                raise _H3DescentError(
++                    f"componente '{comp}' ({role}) inaccesible o inexistente ({exc})"
++                )
++            if stat.S_ISLNK(st_l.st_mode):
++                raise _H3DescentError(
++                    f"enlace simbólico rechazado en componente '{comp}' ({role})"
++                )
++            if not stat.S_ISDIR(st_l.st_mode):
++                raise _H3DescentError(
++                    f"componente '{comp}' ({role}) no es directorio real"
++                )
++
++            fd_next, flags_desc, motivo = _h3_open_component(comp, cur_fd, role)
++            if fd_next is None:
++                raise _H3DescentError(motivo)
++            try:
++                st_f = os.fstat(fd_next)
++            except OSError as exc:
++                _h3_close_quiet(fd_next)
++                raise _H3DescentError(f"fstat falló en componente '{comp}' ({role}) ({exc})")
++            ident_l = (int(st_l.st_dev), int(st_l.st_ino))
++            ident_f = (int(st_f.st_dev), int(st_f.st_ino))
++            if not stat.S_ISDIR(st_f.st_mode) or ident_l != ident_f:
++                _h3_close_quiet(fd_next)
++                raise _H3DescentError(
++                    f"inconsistencia lstat/fstat en componente '{comp}' ({role})"
++                )
++
++            # Testigo TOCTOU: se vuelve a leer el componente con el descriptor del padre.
++            try:
++                st_l2 = os.lstat(comp, dir_fd=cur_fd)
++            except OSError as exc:
++                _h3_close_quiet(fd_next)
++                raise _H3DescentError(
++                    f"relectura fallida en componente '{comp}' ({role}) ({exc})"
++                )
++            if (int(st_l2.st_dev), int(st_l2.st_ino)) != ident_l:
++                _h3_close_quiet(fd_next)
++                raise _H3DescentError(
++                    f"sustitución durante la validación en componente '{comp}' ({role}): "
++                    "la identidad cambió entre las dos lecturas"
++                )
++
++            _h3_close_quiet(cur_fd)
++            cur_fd = fd_next
++            rep["components"].append(
++                {
++                    "name": comp,
++                    "role": role,
++                    "path": cur_path,
++                    "flags": flags_desc,
++                    "identity_confirmed": True,
++                    "opath": flags_desc.startswith("O_PATH"),
++                }
++            )
++            if flags_desc.startswith("O_PATH"):
++                rep["opath_used_for_traversal"] = True
++            if len(cur_path) >= len(allowed_root) and ident_f in protected_inos:
++                raise _H3DescentError(
++                    f"componente '{comp}' ({role}) coincide con inodo protegido"
++                )
++        transferido = True
++        return cur_fd, None
++    except _H3DescentError as exc:
++        return None, str(exc)
++    finally:
++        if not transferido:
++            _h3_close_quiet(cur_fd)
++
++
++def _validate_and_open_isolated_empty_dir(raw_path, expected_domain, anchor_report=None):
+     """
++    Valida y abre un directorio destino aislado con ANCLAJE PRIVADO (AT-01-R5).
++
++    R4 anclaba en '/' (open('/') con O_RDONLY|O_DIRECTORY u O_NOFOLLOW devuelve EACCES en
++    Android 16). R5 sustituye ese anclaje por:
++
++      1. ancla = ancestro accesible mas profundo del destino (nunca '/');
++      2. descenso relativo componente a componente desde esa ancla con O_DIRECTORY|O_NOFOLLOW;
++      3. comparacion lstat/fstat de (st_dev, st_ino) y del tipo en cada paso;
++      4. relectura del componente tras abrirlo (testigo de sustitucion);
++      5. reapertura del destino con O_RDONLY|O_DIRECTORY|O_NOFOLLOW y comprobacion de vacio.
++
++    No usa realpath() como mecanismo de anclaje (solo como contraste de canonicidad), no
++    convierte errores de acceso en ausencia de archivos y no elimina ninguna comprobacion.
++    Devuelve (True, (fd, ruta_canonica)) o (False, motivo).
++    """
++    rep = anchor_report if anchor_report is not None else {}
++    rep.update(
++        {
++            "strategy": H3_R5_STRATEGY,
++            "probe_version": PROBE_VERSION,
++            "root_slash_used": False,
++            "symlinks_followed": False,
++            "status": "FAIL",
++            "reason": None,
++            "anchor_path": None,
++            "anchor_flags": None,
++            "anchor_identity_confirmed": False,
++            "anchor_realpath_matches": None,
++            "anchor_opath_only": None,
++            "components": [],
++            "candidates": [],
++            "destination_identity_confirmed": False,
++            "empty_dir_confirmed": False,
++            "opath_used_for_traversal": False,
++            "descriptors_closed": True,
++            "limits": list(H3_R5_LIMITS),
++        }
++    )
++
++    def _rechazo(motivo):
++        rep["status"] = "FAIL"
++        rep["reason"] = motivo
++        return False, motivo
++
+     if not isinstance(raw_path, str) or not raw_path or raw_path.strip() != raw_path:
+-        return False, "ruta vacía o con espacios extremos"
++        return _rechazo("ruta vacía o con espacios extremos")
+     if not raw_path.startswith("/"):
+-        return False, "se exige ruta absoluta explícita"
++        return _rechazo("se exige ruta absoluta explícita")
+ 
+     cleaned = raw_path[:-1] if (len(raw_path) > 1 and raw_path.endswith("/")) else raw_path
+     if cleaned == "/" or "//" in cleaned or os.path.normpath(cleaned) != cleaned:
+-        return False, "se exige ruta canónica normalizada distinta de '/' sin '.', '..' ni '//'"
++        return _rechazo("se exige ruta canónica normalizada distinta de '/' sin '.', '..' ni '//'")
+ 
+     if expected_domain == "termux_privado":
+         home_raw = os.environ.get("HOME", "")
+         if not home_raw or not home_raw.startswith("/") or home_raw.strip() != home_raw:
+-            return False, "variable HOME ausente, con espacios o no absoluta"
++            return _rechazo("variable HOME ausente, con espacios o no absoluta")
+         allowed_root = home_raw[:-1] if (len(home_raw) > 1 and home_raw.endswith("/")) else home_raw
+         if allowed_root == "/" or "//" in allowed_root or os.path.normpath(allowed_root) != allowed_root:
+-            return False, "raíz HOME inválida o no canónica"
++            return _rechazo("raíz HOME inválida o no canónica")
+     elif expected_domain == "android_compartido":
+         allowed_root = "/storage/emulated/0"
+     else:
+-        return False, f"dominio desconocido: {expected_domain}"
++        return _rechazo(f"dominio desconocido: {expected_domain}")
+ 
+     root_parts = allowed_root[1:].split("/")
+     if any(p in ("", ".", "..") for p in root_parts):
+-        return False, "la raíz permitida contiene componentes inválidos"
++        return _rechazo("la raíz permitida contiene componentes inválidos")
+ 
+     if not cleaned.startswith(allowed_root + "/"):
+-        return (
+-            False,
+-            f"la ruta no está dentro de la ubicación permitida ({allowed_root}/fase0_...)",
++        return _rechazo(
++            f"la ruta no está dentro de la ubicación permitida ({allowed_root}/fase0_...)"
+         )
+ 
+     rel_parts = cleaned[len(allowed_root) + 1 :].split("/")
+     if not rel_parts or not rel_parts[0].lower().startswith("fase0_"):
+-        return (
+-            False,
+-            f"el primer subdirectorio bajo {allowed_root} debe comenzar por 'fase0_'",
++        return _rechazo(
++            f"el primer subdirectorio bajo {allowed_root} debe comenzar por 'fase0_'"
+         )
+     for seg in rel_parts:
+         if seg.lower() in FORBIDDEN_SEGMENTS:
+-            return False, f"segmento de ruta prohibido o reservado: {seg}"
++            return _rechazo(f"segmento de ruta prohibido o reservado: {seg}")
+ 
+-    dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+     protected_inos = _protected_inodes_nofollow()
+-
+-    try:
+-        st_slash_l = os.lstat("/")
+-    except OSError as exc:
+-        return False, f"no se pudo ejecutar lstat('/') ({exc})"
+-    if stat.S_ISLNK(st_slash_l.st_mode) or not stat.S_ISDIR(st_slash_l.st_mode):
+-        return False, "la raíz '/' no es un directorio real"
+-
+-    try:
+-        cur_fd = os.open("/", dir_flags)
+-    except OSError as exc:
+-        return False, f"no se pudo abrir '/' como directorio con O_NOFOLLOW ({exc})"
+-
+-    try:
+-        st_slash_f = os.fstat(cur_fd)
+-        if not stat.S_ISDIR(st_slash_f.st_mode) or (
+-            int(st_slash_f.st_dev),
+-            int(st_slash_f.st_ino),
+-        ) != (int(st_slash_l.st_dev), int(st_slash_l.st_ino)):
+-            os.close(cur_fd)
+-            return False, "inconsistencia de identidad lstat/fstat al abrir '/'"
+-
+-        steps = [(comp, "allowed_root", idx == len(root_parts) - 1) for idx, comp in enumerate(root_parts)]
+-        steps.extend((comp, "target_subpath", True) for comp in rel_parts)
+-
+-        for comp, role, check_protected in steps:
++    cands = _h3_anchor_candidates(cleaned, allowed_root)
++    rep["candidates_planned"] = list(cands)
++    if not cands:
++        return _rechazo("no hay ancla candidata para la ruta (no se usa '/')")
++
++    fd_dest = None
++    try:
++        fd_dest = None
++        for cand in cands:
++            intento = {"path": cand, "ok": False, "reason": None, "flags": None}
++            rep["candidates"].append(intento)
+             try:
+-                st_l = os.lstat(comp, dir_fd=cur_fd)
++                st_l = os.lstat(cand)
+             except OSError as exc:
+-                os.close(cur_fd)
+-                return False, f"componente '{comp}' ({role}) inaccesible o inexistente ({exc})"
++                intento["reason"] = f"lstat del ancla falló ({exc})"
++                continue
+             if stat.S_ISLNK(st_l.st_mode):
+-                os.close(cur_fd)
+-                return False, f"enlace simbólico rechazado en componente '{comp}' ({role})"
++                return _rechazo(f"ancla candidata '{cand}' es un enlace simbólico")
+             if not stat.S_ISDIR(st_l.st_mode):
+-                os.close(cur_fd)
+-                return False, f"componente '{comp}' ({role}) no es directorio real"
+-
++                intento["reason"] = "el ancla no es un directorio"
++                continue
+             try:
+-                next_fd = os.open(comp, dir_flags, dir_fd=cur_fd)
++                real = os.path.realpath(cand)
+             except OSError as exc:
+-                os.close(cur_fd)
+-                return False, f"fallo al abrir componente '{comp}' ({role}) con O_DIRECTORY|O_NOFOLLOW ({exc})"
+-            os.close(cur_fd)
+-            cur_fd = next_fd
++                intento["reason"] = f"realpath del ancla falló ({exc})"
++                continue
++            if real != cand:
++                return _rechazo(
++                    f"ancla candidata '{cand}' no es canónica (realpath={real!r}); "
++                    "la ruta atraviesa enlaces"
++                )
+ 
+-            st_f = os.fstat(cur_fd)
+-            ident_f = (int(st_f.st_dev), int(st_f.st_ino))
+-            if not stat.S_ISDIR(st_f.st_mode) or ident_f != (
++            fd_anchor, flags_anchor, motivo_anchor = _h3_open_component(cand, None, "ancla")
++            if fd_anchor is None:
++                intento["reason"] = motivo_anchor
++                continue
++            try:
++                st_f = os.fstat(fd_anchor)
++            except OSError as exc:
++                _h3_close_quiet(fd_anchor)
++                intento["reason"] = f"fstat del ancla falló ({exc})"
++                continue
++            if not stat.S_ISDIR(st_f.st_mode) or (
+                 int(st_l.st_dev),
+                 int(st_l.st_ino),
++            ) != (
++                int(st_f.st_dev),
++                int(st_f.st_ino),
+             ):
+-                os.close(cur_fd)
+-                return False, f"inconsistencia lstat/fstat en componente '{comp}' ({role})"
+-            if check_protected and ident_f in protected_inos:
+-                os.close(cur_fd)
+-                return False, f"componente '{comp}' ({role}) coincide con inodo protegido"
+-
+-        fd_scan = os.open(".", dir_flags, dir_fd=cur_fd)
+-        try:
+-            st_scan = os.fstat(fd_scan)
+-            st_target = os.fstat(cur_fd)
+-            if (int(st_scan.st_dev), int(st_scan.st_ino)) != (
+-                int(st_target.st_dev),
+-                int(st_target.st_ino),
++                _h3_close_quiet(fd_anchor)
++                intento["reason"] = "identidad lstat/fstat discordante en el ancla"
++                continue
++
++            rep["anchor_path"] = cand
++            rep["anchor_flags"] = flags_anchor
++            rep["anchor_identity_confirmed"] = True
++            rep["anchor_realpath_matches"] = True
++            rep["anchor_opath_only"] = flags_anchor.startswith("O_PATH")
++            intento["ok"] = True
++            intento["flags"] = flags_anchor
++
++            rest = [c for c in cleaned[len(cand) :].split("/") if c]
++            fd_desc, motivo_desc = _h3_descender(
++                fd_anchor, cand, rest, allowed_root, protected_inos, rep
++            )
++            if fd_desc is None:
++                return _rechazo(motivo_desc)
++            fd_dest = fd_desc
++            break
++
++        if fd_dest is None:
++            return _rechazo(
++                "ningún ancla accesible para el destino (anclas probadas: "
++                + ", ".join(cands)
++                + "); no se usa '/' como ancla"
++            )
++
++        # El destino debe quedar con un descriptor O_RDONLY para poder enumerarlo.
++        try:
++            fd_ro = os.open(".", _h3_dir_flags_readonly(), dir_fd=fd_dest)
++        except OSError as exc:
++            return _rechazo(
++                "no se pudo reabrir el destino con O_RDONLY|O_DIRECTORY|O_NOFOLLOW "
++                f"({exc}); O_PATH no basta para acreditar el contenido"
++            )
++        try:
++            st_ro = os.fstat(fd_ro)
++            st_dst = os.fstat(fd_dest)
++            if (int(st_ro.st_dev), int(st_ro.st_ino)) != (
++                int(st_dst.st_dev),
++                int(st_dst.st_ino),
+             ):
+-                os.close(cur_fd)
+-                return False, "inconsistencia de inodo al verificar directorio vacío"
+-            with os.scandir(fd_scan) as it:
+-                if next(it, None) is not None:
+-                    os.close(cur_fd)
+-                    return False, "el directorio destino NO está vacío"
+-        finally:
+-            os.close(fd_scan)
++                _h3_close_quiet(fd_ro)
++                return _rechazo("inconsistencia de identidad al reabrir el destino")
++        except OSError as exc:
++            _h3_close_quiet(fd_ro)
++            return _rechazo(f"fstat falló al reabrir el destino ({exc})")
++        _h3_close_quiet(fd_dest)
++        fd_dest = fd_ro
++        rep["destination_identity_confirmed"] = True
+ 
+-        return True, (cur_fd, cleaned)
+-    except BaseException as exc:
+         try:
+-            os.close(cur_fd)
+-        except OSError:
+-            pass
+-        if not isinstance(exc, Exception):
+-            raise
+-        return False, f"error validando directorio aislado ({type(exc).__name__}: {exc})"
++            with os.scandir(fd_dest) as it:
++                if next(it, None) is not None:
++                    return _rechazo("el directorio destino NO está vacío")
++        except OSError as exc:
++            return _rechazo(f"no se pudo enumerar el destino ({exc})")
++
++        rep["empty_dir_confirmed"] = True
++        rep["status"] = "PASS"
++        rep["reason"] = None
++        salida, fd_dest = fd_dest, None
++        return True, (salida, cleaned)
++    finally:
++        _h3_close_quiet(fd_dest)
+ 
+ 
+ def _validate_isolated_target_dir(raw_path, expected_domain="termux_privado"):
+@@ -2673,13 +2936,16 @@
+ 
+ 
+ def _run_pc02_on_location(label, raw_dir, sf_mod, np_mod):
+-    ok_path, open_res = _validate_and_open_isolated_empty_dir(raw_dir, label)
++    h3_report = {}
++    ok_path, open_res = _validate_and_open_isolated_empty_dir(raw_dir, label, h3_report)
+     if not ok_path:
+         return {
+             "location_label": label,
+             "status": "FAIL",
+             "reason": f"Ruta rechazada por validación de directorio aislado (H3): {open_res}",
++            "h3_destination_validation": h3_report,
+             "generated_artifacts": [],
++            "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
+         }
+ 
+     fd_base, base_clean = open_res
+@@ -2738,6 +3004,7 @@
+                 "Evaluación independiente sin ganador predeclarado; la selección "
+                 "entre B1 y B2 corresponde a Cris/Usuario sobre evidencia completa."
+             ),
++            "h3_destination_validation": h3_report,
+             "generated_artifacts": artifacts,
+             "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
+         }
+@@ -2747,6 +3014,7 @@
+             "run_dir_path": run_full_path,
+             "status": "UNKNOWN",
+             "error": f"{type(exc).__name__}: {exc}",
++            "h3_destination_validation": h3_report,
+             "generated_artifacts": artifacts,
+             "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
+         }
+@@ -2810,9 +3078,14 @@
+         if out_path.startswith("/storage/emulated/0/")
+         else "termux_privado"
+     )
+-    ok_d, res_d = _validate_and_open_isolated_empty_dir(parent_dir, domain)
++    h3_diag = {}
++    ok_d, res_d = _validate_and_open_isolated_empty_dir(parent_dir, domain, h3_diag)
+     if not ok_d:
+-        raise RuntimeError(f"Directorio de --json-out rechazado (H3): {res_d}")
++        raise RuntimeError(
++            f"Directorio de --json-out rechazado (H3): {res_d} | "
++            f"ancla={h3_diag.get('anchor_path')!r} "
++            f"flags={h3_diag.get('anchor_flags')!r}"
++        )
+     fd_parent, _ = res_d
+     try:
+         data = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+@@ -2830,6 +3103,43 @@
+         os.close(fd_parent)
+ 
+ 
++def _attempt_json_out(out_path, payload):
++    """
++    Intenta escribir el informe canónico en `out_path` SIN ocultar el diagnóstico.
++
++    - Un fallo de escritura (validación H3 del directorio de salida, EEXIST, EACCES,
++      ENOSPC, ...) se devuelve como bloque de transporte y NO interrumpe la emisión
++      del informe: el diagnóstico original del intento sigue estando en `report`.
++    - `KeyboardInterrupt` y `SystemExit` (BaseException que no es Exception) NO se
++      capturan: se propagan intactos para preservar el contrato H2.
++    """
++    try:
++        _write_json_exclusive(out_path, payload)
++    except BaseException as exc:
++        if not isinstance(exc, Exception):
++            raise
++        return {
++            "attempted": True,
++            "path": out_path,
++            "written": False,
++            "error_type": type(exc).__name__,
++            "error": str(exc),
++            "diagnostic_preserved": True,
++            "note": (
++                "el fallo de --json-out no sustituye el diagnóstico: el informe completo "
++                "se emite por stdout y el estado no puede ser PASS"
++            ),
++        }
++    return {
++        "attempted": True,
++        "path": out_path,
++        "written": True,
++        "error_type": None,
++        "error": None,
++        "payload_excludes": ["json_out"],
++    }
++
++
+ def main(argv=None):
+     parser = build_arg_parser()
+     args = parser.parse_args(argv)
+@@ -2863,7 +3173,11 @@
+             "reason": f"Dependencia requerida no disponible en este entorno: {exc}",
+         }
+         if args.json_out:
+-            _write_json_exclusive(args.json_out, rep)
++            rep["json_out"] = _attempt_json_out(args.json_out, rep)
++            if not rep["json_out"]["written"]:
++                rep["status_reason"] = (
++                    "dependencia ausente (UNKNOWN) y escritura de --json-out fallida"
++                )
+         print(json.dumps(rep, indent=2, ensure_ascii=False))
+         return 1
+ 
+@@ -2911,8 +3225,23 @@
+     else:
+         report["status"] = _aggregate_statuses(exec_st)
+ 
++    # --- ALANCE B (AT-01-R5): la escritura de --json-out no puede ocultar el diagnóstico ---
++    # El informe se serializa primero SIN el bloque de transporte; si la escritura falla,
++    # el bloque `json_out` lo declara y el estado degrada: nunca se declara PASS sin la
++    # evidencia canónica exigida por el protocolo. El resultado de CADA ubicación se
++    # conserva tal cual, con su motivo original.
+     if args.json_out:
+-        _write_json_exclusive(args.json_out, report)
++        report["json_out"] = _attempt_json_out(args.json_out, report)
++    else:
++        report["json_out"] = {"attempted": False, "written": False, "path": None}
++
++    if args.json_out and not report["json_out"]["written"] and report["status"] == "PASS":
++        report["status"] = "UNKNOWN"
++        report["status_reason"] = (
++            "escritura de --json-out fallida: la evidencia canónica exigida por el "
++            "protocolo no quedó persistida; PASS no declarable"
++        )
++
+     print(json.dumps(report, indent=2, ensure_ascii=False))
+     return 0 if report["status"] == "PASS" else 1
+ 

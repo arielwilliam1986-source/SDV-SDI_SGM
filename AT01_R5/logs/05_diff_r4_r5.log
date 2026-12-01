@@ -1,0 +1,17 @@
+AT-01-R5 — diferencias R4 -> R5
+=================================
+R4: AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py
+R5: AT01_R5/candidata/sonda_pc02_soundfile_io_at01r5.py
+
+resumen (diffstat manual):
+  lineas añadidas : 399
+  lineas quitadas : 102
+  lineas R4       : 2921
+  lineas R5       : 3250
+
+hunks:
+12
+
+identidades:
+a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266  AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py
+ffe79ba1e03d5168f9481684a325eb70ed1f3ecda60f4b5e69d56fae6f001013  AT01_R5/candidata/sonda_pc02_soundfile_io_at01r5.py
