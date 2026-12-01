@@ -1,4 +1,4 @@
-# PC-02-ANDROID-PREP-01 — Comandos de Termux propuestos (revisión PC-02-ANDROID-PREP-03)
+# PC-02-ANDROID-PREP-01 — Comandos de Termux propuestos (revisión PC-02-ANDROID-PREP-04)
 
 > **Aviso obligatorio.** Estos comandos son **propuestas**. **No han sido ejecutados ni probados en
 > Android, ni en Termux, ni en el Poco X6 Pro.** Su corrección se ha razonado sobre POSIX, sobre el
@@ -6,15 +6,14 @@
 > **sintaxis** (`bash -n`) y la **compilación** de los scripts Python embebidos (§E). Ningún bloque de
 > este documento se ejecutó en las misiones PREP-01, PREP-02 ni PREP-03.
 
-**Correcciones de esta revisión (auditoría de Cris sobre PREP-02):**
+**Correcciones de esta revisión (auditoría de Cris sobre PREP-03):**
 
-| Hallazgo | Corrección aplicada |
-| --- | --- |
-| **C-01** el sellado C7 podía comparar universos distintos y referenciar `hashes.diff` antes de existir | C7 se reescribe: **lista congelada** del universo antes de las pasadas, **artefactos de control en `registro/control/`** (fuera del universo por construcción), dos pasadas sobre **las mismas rutas** en orden determinista, comparación byte a byte, estado `OK` sólo si son idénticas, errores nunca ocultos |
-| **C-02** `[ ! -e ]` no detecta enlaces simbólicos rotos | todos los ficheros se crean con `O_CREAT\|O_EXCL\|O_NOFOLLOW` mediante el helper `crear_exclusivo`; la comprobación previa pasa a ser **informativa**; se documenta qué garantiza `O_EXCL` y qué **no** es atómico |
-| **C-03** precondiciones de C6 incompletas | C6 verifica base permitida, sesión **hija directa** con prefijo `fase0_pc02_`, los cuatro directorios (tipo, enlace, resolución física), destinos vacíos, **evidencia previa presente y legible** y **ausencia** de sus propias salidas y de `registro/control` |
-| **C-04** C0 declaraba verificar el blob Git pero sólo comparaba SHA-256 | C0 calcula y **compara** `sha256` **y** `git_blob` de la candidata (`e62f5530…0c51`) y, si está configurada, de la fuente congelada (`428f43e6…5081f` / `6a07dbdc…8618`); si no puede calcularse, **aborta** |
-| **C-05** nombres de evidencia con y sin sufijo temporal | tabla canónica única (§A.4): nombres **fijos**, sin sufijos; la unicidad la aporta la raíz de sesión `fase0_pc02_<UTC>` |
+| Hallazgo | Defecto real | Corrección |
+| --- | --- | --- |
+| **H-01** | C7 escribía en `registro/control/` sin que nadie creara el directorio | C7 valida la sesión, comprueba que `control/` no existe (incluido **enlace roto**), lo crea con `mkdir` **exclusivo**, confirma que es un directorio real y que se resuelve dentro de la sesión, y **sólo entonces** congela y hashea (§C7 pasos 1–4) |
+| **H-02** | C6 leía `PIPESTATUS` dos veces con asignaciones sucesivas: la segunda lectura devolvía el estado de la asignación (siempre 0) | C6 ejecuta el pipeline con `set +e`, copia **el arreglo completo** `pipeline_status=("${PIPESTATUS[@]}")` en una sola orden y extrae `[0]`/`[1]` después; restaura `errexit` según `$-`; registra ambos códigos y aborta si `rc_helper≠0` (§C6, §B.2) |
+| **H-03** | un fichero creado o borrado **después** de congelar el inventario pasaba desapercibido | C7 añade un **inventario final** con las mismas reglas y exclusiones, comparado con el congelado: nuevos, eliminados/renombrados, metadatos cambiados, cambios de tipo y enlaces → `FAIL_INVENTARIO*`; `OK` sólo si es idéntico (§C7 pasos 9–10 y tabla H-03) |
+| **H-04** | no había barrera que impidiera ejecutar fuera de Termux o como root | nueva **barrera de entorno obligatoria** (§A.5), ejecutada **antes de leer configuración o crear nada** en los diez bloques: `PREFIX` con forma `*/com.termux/files/usr`, directorio real, `PREFIX/bin`, `HOME == dirname(PREFIX)/home`, y `id -u` numérico distinto de 0; aborta con **A-22**/**A-23** |
 
 Reglas que cumplen todos los bloques:
 
@@ -97,9 +96,12 @@ Todos los nombres son **relativos a la raíz de sesión** y **únicos**. No exis
 | `privado/pc02_run_<UTC>_<pid>/sintetico_pc02.flac` | sonda | C7 | fixture FLAC PCM_16 |
 | `registro/control/sellado_lista.txt` | C7 | auditoría | universo congelado del sellado |
 | `registro/control/listado.txt` | C7 | auditoría | tamaño/inodo/modo por fichero |
+| `registro/control/sellado_metadatos.txt` | C7 | auditoría | tamaño, `mtime_ns` y modo congelados por ruta |
+| `registro/control/inventario_final.txt` | C7 | auditoría | inventario final (mismas reglas) |
 | `registro/control/hashes_1.txt` | C7 | auditoría | manifiesto, pasada 1 |
 | `registro/control/hashes_2.txt` | C7 | auditoría | manifiesto, pasada 2 |
 | `registro/control/hashes.diff` | C7 (sólo si inestable) | auditoría | diferencia entre pasadas |
+| `registro/control/discrepancias.txt` | C7 (sólo si difiere el inventario) | auditoría | nuevos / eliminados / cambiados |
 | `registro/control/raiz_inesperada.txt` | C7 (sólo si hay entradas extra) | auditoría | entradas no contempladas |
 | `registro/control/errores.txt` | C7 (sólo si hay fallo) | auditoría | detalle del fallo |
 | `registro/control/sellado_estado.txt` | C7 | matriz §5, auditoría | `sellado=OK` o `FAIL_*` |
@@ -112,7 +114,57 @@ propia sonda** (su contrato interno, `DOCUMENTED_FACT` del código), no el proto
 misma en todos los documentos y se cita siempre como `pc02_run_<UTC>_<pid>`; el protocolo no lo
 renombra ni lo replica.
 
-### A.5. Creación segura de archivos (C-02)
+### A.5. Barrera de entorno obligatoria (H-04)
+
+Esta barrera se ejecuta **antes de cualquier lectura de configuración, creación de ficheros,
+directorios o registros**, en **todos** los bloques (C0-PREP, C0–C8) y en cualquier ruta de entrada
+alternativa. No es informativa ni opcional: si falla, **aborta** y no se crea ninguna evidencia.
+
+```sh
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
+```
+
+**Qué se comprueba y por qué (justificación explícita):**
+
+| Comprobación | Por qué identifica Termux | Alternativa **rechazada** como prueba |
+| --- | --- | --- |
+| `PREFIX` presente y no vacío | Termux define `PREFIX`; sin él no hay raíz de instalación | — |
+| `PREFIX` termina en `/com.termux/files/usr` | es la disposición documentada de Termux | que `python` esté en `PATH` |
+| `$PREFIX` es directorio **real** (no enlace) | descarta prefijos simulados por enlace | que `uname` diga `Android` |
+| `$PREFIX/bin` existe | estructura mínima de la instalación de Termux | que exista `/system/build.prop` |
+| `HOME == dirname(PREFIX)/home` | relación estructural de Termux; delata entornos mixtos | `$TERMUX_VERSION` (puede faltar) |
+| `id -u` numérico | el UID efectivo debe ser determinable | el nombre del usuario |
+| `id -u != 0` | no-root obligatorio | «no soy root» declarado |
+
+Si dos comprobaciones se contradicen (por ejemplo `PREFIX` con forma de Termux pero `HOME`
+incoherente) ⇒ **aborto**. La barrera no crea ni modifica nada: sólo lee variables y ejecuta `id -u`.
+
+Códigos: **A-22** entorno no-Termux / contradictorio; **A-23** root o UID indeterminable.
+
+### A.6. Creación segura de archivos (C-02 de PREP-03)
 
 **Problema:** `[ ! -e "$archivo" ]` es **insuficiente**: un enlace simbólico **roto** no satisface
 `-e`, de modo que `> archivo` seguiría el enlace y escribiría en su destino (o fallaría a medias).
@@ -194,6 +246,31 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
+
 crear_exclusivo() {
   python -B -c '
 import os, sys
@@ -249,6 +326,31 @@ de la candidata —versión, `sha256` **y Git blob SHA**— y, si está configur
 set -euo pipefail
 umask 077
 export LC_ALL=C
+
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
 
 CONF="${PC02_CONF:-$HOME/.pc02_rutas.env}"
 { [ -f "$CONF" ] && [ ! -L "$CONF" ]; } || { echo "NOT_READY: falta el fichero de rutas $CONF (ejecutar C0-PREP)"; exit 3; }
@@ -343,6 +445,31 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
+
 crear_exclusivo() {
   python -B -c '
 import os, sys
@@ -411,6 +538,31 @@ echo "SESION=$SESION"
 set -euo pipefail
 umask 077
 export LC_ALL=C
+
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
 
 crear_exclusivo() {
   python -B -c '
@@ -494,6 +646,31 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
+
 crear_exclusivo() {
   python -B -c '
 import os, sys
@@ -574,6 +751,31 @@ cat logs/preflight.txt
 set -euo pipefail
 umask 077
 export LC_ALL=C
+
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
 
 crear_exclusivo() {
   python -B -c '
@@ -702,6 +904,31 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
+
 crear_exclusivo() {
   python -B -c '
 import os, sys
@@ -777,27 +1004,53 @@ cat logs/plan.txt
 > precondiciones verificadas. **No se ha ejecutado ni parcialmente.** C6 **no crea, corrige, limpia
 > ni reemplaza** directorios ni archivos: si algo falta, aborta.
 
-**Precondiciones (verificadas en el propio bloque, antes de invocar):**
+**Precondiciones (verificadas antes de invocar):**
 
 | # | Precondición | Comprobación | Aborto |
 | --- | --- | --- | --- |
-| 1 | `PC02_BASE` es exactamente `$HOME` o `/storage/emulated/0`, directorio real | `case` + `-d` + `! -L` | A-15 |
+| 0 | entorno Termux y usuario no-root | `barrera_entorno` (§A.5) | A-22 / A-23 |
+| 1 | `PC02_BASE` exactamente `$HOME` o `/storage/emulated/0`, directorio real | `case` + `-d` + `! -L` | A-15 |
 | 2 | la sesión es **hija directa** de `PC02_BASE` | `dirname "$SESION"` = `$PC02_BASE` | A-15 |
 | 3 | nombre de sesión con prefijo `fase0_pc02_` | `case` sobre `basename` | A-15 |
 | 4 | sesión resuelta físicamente = ruta declarada | `pwd -P` | A-15 |
-| 5 | `privado/ json/ logs/ registro/` existen, son directorios **reales** (no enlaces) | `-d` + `! -L` | A-16 |
+| 5 | `privado/ json/ logs/ registro/` existen, directorios **reales** | `-d` + `! -L` | A-16 |
 | 6 | los cuatro se resuelven físicamente dentro de la sesión | `pwd -P` de cada uno | A-16 |
 | 7 | `privado/` y `json/` vacíos | `ls -A` | A-06 |
-| 8 | evidencia previa presente y legible: `registro/sesion.txt`, `registro/entrada.txt`, `logs/preflight.txt`, `logs/dependencias.txt`, `logs/plan.txt`, `logs/plan_rc.txt` | `-f` + `! -L` + `-r` | A-20 |
-| 9 | `json/resultado.json`, `logs/run.txt`, `logs/run_rc.txt` **no** existen (ni como enlace) | `[ ! -e ]` + `[ ! -L ]` | A-10 |
-| 10 | `registro/control/` **no** existe (el sellado va después) | `[ ! -e ]` + `[ ! -L ]` | A-19 |
+| 8 | evidencia previa presente y legible (6 ficheros) | `-f` + `! -L` + `-r` | A-20 |
+| 9 | `json/resultado.json`, `logs/run.txt`, `logs/run_rc.txt` ausentes (ni enlace) | `[ ! -e ]` + `[ ! -L ]` | A-10 |
+| 10 | `registro/control/` ausente (el sellado va después) | `[ ! -e ]` + `[ ! -L ]` | A-19 |
 | 11 | candidata regular, no enlace, `sha256` y `PROBE_VERSION` esperados | `-f` + `! -L` + `sha256sum` + `grep` | A-01 / `NOT_READY` |
 | 12 | `python` disponible para el helper de creación | `command -v python` | A-19 |
 
 ```sh
-set -uo pipefail          # sin -e: hay que capturar el código de salida de la sonda
+set -uo pipefail          # sin -e: C6 debe capturar códigos en lugar de abortar
 umask 077
 export LC_ALL=C
+
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
 
 crear_exclusivo() {
   python -B -c '
@@ -818,6 +1071,7 @@ finally:
 ' "$1"
 }
 
+# --- prólogo común (ver §A.3) ---
 CONF="${PC02_CONF:-$HOME/.pc02_rutas.env}"
 { [ -f "$CONF" ] && [ ! -L "$CONF" ]; } || { echo "NOT_READY: falta el fichero de rutas $CONF (ver C0-PREP)"; exit 3; }
 set -a
@@ -832,6 +1086,7 @@ else
   [ "$#" -eq 1 ] && [ -d "$1" ] && [ ! -L "$1" ] || { echo "ABORTO A-15: no hay una única sesión bajo $PC02_BASE"; exit 1; }
   SESION="$1"
 fi
+[ -d "$SESION" ] && [ ! -L "$SESION" ] || { echo "ABORTO A-15: sesión inexistente o es enlace: $SESION"; exit 1; }
 
 # 1-4) base y forma de la sesión
 case "$PC02_BASE" in
@@ -889,53 +1144,126 @@ command -v python >/dev/null 2>&1 || { echo "ABORTO A-19: no hay python para cre
 cd "$SESION" || { echo "ABORTO: no se pudo entrar en la sesión"; exit 1; }
 [ "$PWD" = "$SESION" ] || { echo "ABORTO: directorio de trabajo inesperado"; exit 1; }
 
+# --- H-02: captura íntegra de PIPESTATUS en una sola operación ---
+# Se preserva el estado de `errexit` (aquí está desactivado), se ejecuta el pipeline y se copia el
+# arreglo COMPLETO de PIPESTATUS inmediatamente después, antes de cualquier otra orden. Copiar el
+# arreglo en una asignación de arreglo no ejecuta ningún proceso externo y no altera PIPESTATUS;
+# por eso ${pipeline_status[0]} y ${pipeline_status[1]} son los códigos REALES de la sonda y del
+# helper. Consultar PIPESTATUS dos veces con asignaciones sucesivas sí los perdería (la primera
+# asignación reemplaza el arreglo), y ése era el defecto corregido.
+case "$-" in *e*) _tenia_errexit=1 ;; *) _tenia_errexit=0 ;; esac
+set +e
 python -B "$PC02_CAND" \
   --ejecutar-sonda-fase0 \
   --dir-privado "$SESION/privado" \
   --json-out "$SESION/json/resultado.json" \
   2>&1 | crear_exclusivo "$SESION/logs/run.txt"
-rcsonda=${PIPESTATUS[0]}; rchelper=${PIPESTATUS[1]}
+pipeline_status=("${PIPESTATUS[@]}")
+[ "$_tenia_errexit" -eq 1 ] && set -e
+unset _tenia_errexit
 
+rcsonda="${pipeline_status[0]:-}"
+rchelper="${pipeline_status[1]:-}"
+[ -n "$rcsonda" ] && [ -n "$rchelper" ] \
+  || { echo "ABORTO A-24: no se pudieron capturar los dos códigos del pipeline"; exit 1; }
+echo "rc_run=$rcsonda rc_helper=$rchelper"
+
+# Los dos códigos se registran SIEMPRE, aunque uno de los procesos haya fallado.
 printf 'rc_run=%s\nrc_helper=%s\n' "$rcsonda" "$rchelper" | crear_exclusivo "$SESION/logs/run_rc.txt"
-[ "$rchelper" -eq 0 ] || { echo "ABORTO A-19: no se pudo escribir logs/run.txt (rc_helper=$rchelper)"; exit 1; }
+rc_escritura=$?
+[ "$rc_escritura" -eq 0 ] || { echo "ABORTO A-19: no se pudo escribir logs/run_rc.txt (rc=$rc_escritura); códigos: rc_run=$rcsonda rc_helper=$rchelper"; exit 1; }
 
-echo "rc_run=$rcsonda"
+if [ "$rchelper" -ne 0 ]; then
+  echo "ABORTO A-19: el helper de escritura falló (rc_helper=$rchelper); logs/run.txt puede estar incompleto"
+  exit 1
+fi
+if [ "$rcsonda" -ne 0 ]; then
+  echo "resultado_sonda=NO_PASS (rc_run=$rcsonda): no se declara PASS con código distinto de 0"
+fi
 echo "interpretacion_segun_rc: 0=PASS_agregado 1=no_PASS_o_dependencia 2=uso_incorrecto"
 ```
 
-**Salida esperada:** `rc_run` ∈ {0, 1} (2 = uso incorrecto; con `ImportError` la sonda devuelve 1 y
-**escribe** un JSON `UNKNOWN` si se pasó `--json-out`).
-**Aborta:** cualquier precondición fallida, sin crear ni corregir nada.
-**No hace:** no usa `--dir-compartido`, no borra, no repite si falló.
+**Por qué la captura conserva los valores originales (`H-02`, explicación estática):**
+
+| Hecho | Consecuencia |
+| --- | --- |
+| `set +e` antes del pipeline | un código distinto de 0 en la sonda o en el helper **no** termina el shell antes de la captura |
+| `pipeline_status=("${PIPESTATUS[@]}")` es **la primera** orden tras el pipeline | `PIPESTATUS` describe todavía ese pipeline; la asignación de un arreglo no lanza procesos ni lo reescribe |
+| las lecturas `${pipeline_status[0]}` y `${pipeline_status[1]}` vienen **después** | ya no dependen del `PIPESTATUS` vivo: los dos códigos están preservados en variables |
+| dos asignaciones sucesivas a `PIPESTATUS` (patrón anterior) | **defecto**: la primera asignación ya reemplaza el arreglo y el segundo código se perdía (siempre 0) |
+| `set -e` se restaura según `$-` | no se cambian las opciones del bloque más allá del pipeline |
+| ambos códigos se escriben en `logs/run_rc.txt` | evidencia aunque uno de los dos falle |
+
+**Salida esperada:** `rc_run` ∈ {0, 1} y `rc_helper=0`.
+**Aborta:** cualquier precondición fallida (sin crear ni corregir nada), `rc_helper≠0` (A-19) o
+imposibilidad de capturar los dos códigos (A-24).
+**No hace:** no usa `--dir-compartido`, no borra, no repite si falló, **no declara PASS** cuando
+`rc_run≠0` ni cuando `rc_helper≠0`.
 
 ---
 
-## C7 — Sellado de toda la evidencia (sólo lectura + registro) — **rediseñado (C-01)**
+## C7 — Sellado de la evidencia (sólo lectura + registro) — **rediseñado (H-01 y H-03)**
 
-**Qué hace:** sella el árbol completo en **dos pasadas sobre la misma lista congelada de rutas**.
-Todos los artefactos del sellado viven en `registro/control/`, que **no forma parte del universo**;
-por eso no pueden contaminar la comparación ni autorreferenciarse, y no hace falta una lista de
-exclusiones por nombre.
+**Orden inequívoco** (cada paso verificado antes del siguiente):
 
-**Orden exacto de operaciones (resuelve los dos defectos señalados):**
+| # | Paso | Si falla |
+| --- | --- | --- |
+| 0 | **barrera de entorno** Termux + no-root (§A.5) | A-22 / A-23 |
+| 1 | validar sesión y los cuatro directorios (tipo, enlace, resolución) | A-15 / A-16 |
+| 2 | comprobar que `registro/control/` **no** existe, incluido **enlace roto** | A-19 |
+| 3 | crear `registro/control/` con `mkdir` (**exclusivo**, no sigue enlaces finales) | A-19 |
+| 4 | confirmar que es un directorio real y que se resuelve donde debe | A-19 |
+| 5 | **congelar** inventario inicial (rutas + metadatos) | `FAIL_*` |
+| 6 | pasada 1 de hash sobre la lista congelada | `FAIL_LECTURA` |
+| 7 | pasada 2 sobre **la misma** lista | `FAIL_LECTURA` |
+| 8 | comparar las dos pasadas byte a byte | `FAIL_INESTABLE` |
+| 9 | **inventario final** con las mismas reglas y comparación con el congelado | `FAIL_INVENTARIO*` |
+| 10 | escribir `listado.txt` y, **lo más tarde posible**, el estado | — |
 
-1. comprobar que la sesión está bien formada y que `registro/control/` **no** existe;
-2. crear `registro/control/` en modo exclusivo (`mkdir` falla si existe);
-3. comprobar que en la raíz de sesión sólo hay `privado/ json/ logs/ registro/` (si hay algo más,
-   listarlo en `control/raiz_inesperada.txt` y fallar);
-4. **congelar el universo**: recorrer los cuatro directorios sin seguir enlaces, rechazar enlaces y
-   tipos no regulares, y escribir `control/sellado_lista.txt` (rutas relativas, orden determinista);
-5. **pasada 1**: hashear **exactamente** las rutas de la lista → `control/hashes_1.txt`;
-6. **pasada 2**: hashear **la misma lista** → `control/hashes_2.txt`;
-7. comparar ambos ficheros **byte a byte**; si difieren, escribir `control/hashes.diff` y fallar;
-8. escribir `control/listado.txt` (tamaño, modo, inodo, dispositivo por ruta) y, al final,
-   `control/sellado_estado.txt` con `OK` o el `FAIL_*` correspondiente.
+> **H-01.** En PREP-03 el script escribía en `registro/control/` sin que nadie hubiera creado el
+> directorio. Ahora se crea con `mkdir` (que falla con `EEXIST` si el nombre existe, incluso como
+> enlace roto) y se confirma antes de invocar nada.
+>
+> **Alcance real de estas garantías (no se afirma más de lo que se cumple):** `mkdir` es exclusivo
+> respecto del **último** componente del nombre y no sigue un enlace final; `O_EXCL` hace lo propio
+> para los ficheros. **Ninguno de los dos protege los componentes intermedios de la ruta**: si un
+> componente previo fuese un enlace simbólico, el núcleo lo resolvería. Eso lo cubren las
+> validaciones de sesión (paso 1, con `pwd -P` y `! -L` sobre `privado/ json/ logs/ registro/` y
+> sobre la propia sesión), que se ejecutan **antes**; queda como ventana teórica únicamente la
+> sustitución de un componente entre la comprobación y el `mkdir`, no cubierta y declarada como
+> limitación de concurrencia.
 
 ```sh
 set -euo pipefail
 umask 077
 export LC_ALL=C
 
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
+
+# --- prólogo común (ver §A.3) ---
 CONF="${PC02_CONF:-$HOME/.pc02_rutas.env}"
 { [ -f "$CONF" ] && [ ! -L "$CONF" ]; } || { echo "NOT_READY: falta el fichero de rutas $CONF (ver C0-PREP)"; exit 3; }
 set -a
@@ -955,14 +1283,31 @@ fi
 cd "$SESION" || { echo "ABORTO: no se pudo entrar en la sesión"; exit 1; }
 [ "$PWD" = "$SESION" ] || { echo "ABORTO: directorio de trabajo inesperado"; exit 1; }
 
+# 1) sesión y cuatro directorios
+[ "$(cd "$SESION" && pwd -P)" = "$SESION" ] || { echo "ABORTO A-15: la sesión atraviesa enlaces"; exit 1; }
 for d in privado json logs registro; do
-  { [ -d "$d" ] && [ ! -L "$d" ]; } || { echo "ABORTO A-16: $d no es un directorio real"; exit 1; }
+  { [ -d "$SESION/$d" ] && [ ! -L "$SESION/$d" ]; } \
+    || { echo "ABORTO A-16: $d no es un directorio real"; exit 1; }
+  [ "$(cd "$SESION/$d" && pwd -P)" = "$SESION/$d" ] \
+    || { echo "ABORTO A-16: $d se resuelve fuera de la sesión"; exit 1; }
 done
+
+# 2) el control no puede existir (ni como enlace roto)
 if [ -e registro/control ] || [ -L registro/control ]; then
   echo "ABORTO A-19: registro/control ya existe; el sellado no se repite ni se sobrescribe"
   exit 1
 fi
 
+# 3) creación EXCLUSIVA del directorio de control (mkdir falla si el nombre existe)
+mkdir -m 700 registro/control || { echo "ABORTO A-19: no se pudo crear registro/control"; exit 1; }
+
+# 4) confirmación: directorio real y resuelto donde debe
+{ [ -d registro/control ] && [ ! -L registro/control ]; } \
+  || { echo "ABORTO A-19: registro/control no quedó como directorio real"; exit 1; }
+[ "$(cd registro/control && pwd -P)" = "$SESION/registro/control" ] \
+  || { echo "ABORTO A-19: registro/control se resuelve fuera de la sesión"; exit 1; }
+
+# 5-10) inventario congelado, dos pasadas, inventario final y estado
 rc=0
 python -B - <<'PY' || rc=$?
 import difflib, hashlib, os, stat, sys
@@ -970,7 +1315,7 @@ import difflib, hashlib, os, stat, sys
 SESION = os.getcwd()
 EVID = ("privado", "json", "logs", "registro")
 CONTROL = "registro/control"
-ESPERADAS_EN_RAIZ = sorted(EVID)
+RAIZ_ESPERADA = sorted(EVID)
 FLAGS = os.O_WRONLY | os.O_CREAT | os.O_EXCL
 FLAGS |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
 
@@ -990,79 +1335,84 @@ def escribir(ruta, texto):
 
 
 def estado(nombre, detalle, extra=""):
+    """Se escribe lo mas tarde posible: es la conclusion del sellado."""
     escribir(f"{CONTROL}/sellado_estado.txt",
              f"sellado={nombre}\ndetalle={detalle}\n{extra}")
     print(f"sellado={nombre}")
     print(f"detalle={detalle}")
 
 
-def fallo_walk(exc):
-    """os.walk silencia errores por defecto: aquí se convierten en FAIL_* y aborto."""
-    try:
-        escribir(f"{CONTROL}/errores.txt", f"enumeracion_fallida: {exc!r}\n")
-    finally:
-        estado("FAIL_ENUMERACION", "no se pudo enumerar una parte del arbol", "")
+def abortar(nombre, detalle, archivo=None, contenido=None):
+    if archivo and contenido is not None:
+        escribir(f"{CONTROL}/{archivo}", contenido)
+    estado(nombre, detalle)
     sys.exit(1)
 
 
-# 1) la raíz de la sesión sólo admite los cuatro directorios previstos
+def fallo_walk(exc):
+    """os.walk silencia errores por defecto: aqui se convierten en FAIL_* y aborto."""
+    abortar("FAIL_ENUMERACION", "no se pudo enumerar una parte del arbol",
+            "errores.txt", f"enumeracion_fallida: {exc!r}\n")
+
+
+def inventariar():
+    """Mismas reglas de clasificacion y exclusion que el inventario inicial."""
+    regulares, enlaces, otros = [], [], []
+    for base in EVID:
+        for raiz, dirs, ficheros in os.walk(base, followlinks=False, onerror=fallo_walk):
+            for nombre in sorted(dirs):
+                p = os.path.join(raiz, nombre)
+                if os.path.islink(p):
+                    enlaces.append(p)
+            dirs[:] = [
+                d for d in sorted(dirs)
+                if not os.path.islink(os.path.join(raiz, d))
+                and os.path.join(raiz, d) != CONTROL
+            ]
+            for nombre in sorted(ficheros):
+                p = os.path.join(raiz, nombre)
+                if p == CONTROL or p.startswith(CONTROL + os.sep):
+                    continue
+                if os.path.islink(p):
+                    enlaces.append(p)
+                    continue
+                st = os.lstat(p)
+                if stat.S_ISREG(st.st_mode):
+                    regulares.append((p, st.st_size, int(st.st_mtime_ns), stat.S_IMODE(st.st_mode)))
+                else:
+                    otros.append(p)
+    regulares.sort(key=lambda t: t[0])
+    return regulares, sorted(enlaces), sorted(otros)
+
+
+# 1) la raiz de la sesion solo admite los cuatro directorios previstos
 try:
     entradas = sorted(os.listdir(SESION))
 except OSError as exc:
-    escribir(f"{CONTROL}/errores.txt", f"listado_raiz_fallido: {exc!r}\n")
-    estado("FAIL_LISTADO_RAIZ", "no se pudo listar la raiz de la sesion", "")
-    sys.exit(1)
-if entradas != ESPERADAS_EN_RAIZ:
-    escribir(f"{CONTROL}/raiz_inesperada.txt", "\n".join(entradas) + "\n")
-    estado("FAIL_ENTRADAS_INESPERADAS",
-           "la raiz de la sesion contiene entradas no previstas",
-           "entradas=" + ",".join(entradas) + "\n")
-    sys.exit(1)
+    abortar("FAIL_LISTADO_RAIZ", "no se pudo listar la raiz de la sesion",
+            "errores.txt", f"listado_raiz_fallido: {exc!r}\n")
+if entradas != RAIZ_ESPERADA:
+    abortar("FAIL_ENTRADAS_INESPERADAS", "la raiz de la sesion contiene entradas no previstas",
+            "raiz_inesperada.txt", "\n".join(entradas) + "\n")
 
-# 2) universo congelado: rutas relativas ordenadas, sin seguir enlaces
-rutas = []
-enlaces = []
-otros = []
-for base in EVID:
-    for raiz, dirs, ficheros in os.walk(base, followlinks=False, onerror=fallo_walk):
-        for nombre in sorted(dirs):
-            p = os.path.join(raiz, nombre)
-            if os.path.islink(p):
-                enlaces.append(p)
-        dirs[:] = [
-            d for d in sorted(dirs)
-            if not os.path.islink(os.path.join(raiz, d))
-            and os.path.join(raiz, d) != CONTROL
-        ]
-        for nombre in sorted(ficheros):
-            p = os.path.join(raiz, nombre)
-            if p == CONTROL or p.startswith(CONTROL + os.sep):
-                continue
-            if os.path.islink(p):
-                enlaces.append(p)
-                continue
-            modo = os.lstat(p).st_mode
-            if stat.S_ISREG(modo):
-                rutas.append(p)
-            else:
-                otros.append(p)
+# 2) inventario inicial congelado (lista + metadatos) — antes de cualquier pasada
+inv1, enl1, otr1 = inventariar()
+if enl1:
+    abortar("FAIL_ENLACE", "hay enlaces simbolicos dentro de la evidencia",
+            "errores.txt", "enlaces_simbolicos:\n" + "\n".join(enl1) + "\n")
+if otr1:
+    abortar("FAIL_TIPO", "hay ficheros que no son regulares",
+            "errores.txt", "tipos_no_regulares:\n" + "\n".join(otr1) + "\n")
+if not inv1:
+    abortar("FAIL_VACIO", "el universo de sellado esta vacio: no hay evidencia que sellar")
 
-if enlaces:
-    escribir(f"{CONTROL}/errores.txt", "enlaces_simbolicos:\n" + "\n".join(enlaces) + "\n")
-    estado("FAIL_ENLACE", "hay enlaces simbolicos dentro de la evidencia", f"n={len(enlaces)}\n")
-    sys.exit(1)
-if otros:
-    escribir(f"{CONTROL}/errores.txt", "tipos_no_regulares:\n" + "\n".join(otros) + "\n")
-    estado("FAIL_TIPO", "hay ficheros que no son regulares", f"n={len(otros)}\n")
-    sys.exit(1)
-
-rutas.sort()
-if not rutas:
-    estado("FAIL_VACIO", "el universo de sellado esta vacio: no hay evidencia que sellar", "")
-    sys.exit(1)
-escribir(f"{CONTROL}/sellado_lista.txt", "\n".join(rutas) + ("\n" if rutas else ""))
+rutas = [t[0] for t in inv1]
+escribir(f"{CONTROL}/sellado_lista.txt", "\n".join(rutas) + "\n")
+escribir(f"{CONTROL}/sellado_metadatos.txt",
+         "".join(f"{s}\t{m}\t{oct(k)}\t{p}\n" for p, s, m, k in inv1))
 
 
+# 3) dos pasadas sobre exactamente la misma lista congelada
 def hashear(lista):
     salida = []
     for p in lista:
@@ -1070,9 +1420,8 @@ def hashear(lista):
             with open(p, "rb") as fh:
                 h = hashlib.sha256(fh.read()).hexdigest()
         except OSError as exc:
-            escribir(f"{CONTROL}/errores.txt", f"lectura_fallida: {p}: {exc}\n")
-            estado("FAIL_LECTURA", f"no se pudo leer {p}", "")
-            sys.exit(1)
+            abortar("FAIL_LECTURA", f"no se pudo leer {p}",
+                    "errores.txt", f"lectura_fallida: {p}: {exc!r}\n")
         salida.append(f"{h}  {p}")
     return "\n".join(salida) + ("\n" if salida else "")
 
@@ -1085,24 +1434,36 @@ escribir(f"{CONTROL}/hashes_2.txt", t2)
 if t1 != t2:
     diff = "".join(difflib.unified_diff(t1.splitlines(True), t2.splitlines(True),
                                         "hashes_1.txt", "hashes_2.txt"))
-    escribir(f"{CONTROL}/hashes.diff", diff)
-    estado("FAIL_INESTABLE", "los hashes difieren entre dos pasadas consecutivas")
-    sys.exit(1)
+    abortar("FAIL_INESTABLE", "los hashes difieren entre dos pasadas consecutivas",
+            "hashes.diff", diff)
 
-# 3) listado con metadatos (sólo lectura)
-lineas = []
-for p in rutas:
-    try:
-        st = os.lstat(p)
-    except OSError as exc:
-        escribir(f"{CONTROL}/errores.txt", f"lstat_fallido: {p}: {exc}\n")
-        estado("FAIL_LSTAT", f"no se pudo leer metadatos de {p}", "")
-        sys.exit(1)
-    lineas.append(f"{st.st_size}\t{oct(st.st_mode & 0o777)}\t{st.st_dev}\t{st.st_ino}\t{p}")
-escribir(f"{CONTROL}/listado.txt", "\n".join(lineas) + ("\n" if lineas else ""))
+# 4) inventario FINAL: mismo recorrido y mismas reglas, al final de todo
+inv2, enl2, otr2 = inventariar()
+if enl2 or otr2:
+    abortar("FAIL_INVENTARIO_ENLACE", "aparecieron enlaces o tipos no regulares durante el sellado",
+            "errores.txt", "enlaces:\n" + "\n".join(enl2) + "\ntipos:\n" + "\n".join(otr2) + "\n")
 
-estado("OK", "dos pasadas identicas sobre la lista congelada",
-       f"ficheros={len(rutas)}\ncontrol_excluido={CONTROL}\nrepetible=false\n")
+mapa1 = {p: (s, m, k) for p, s, m, k in inv1}
+mapa2 = {p: (s, m, k) for p, s, m, k in inv2}
+nuevos = sorted(set(mapa2) - set(mapa1))
+faltan = sorted(set(mapa1) - set(mapa2))
+cambiados = sorted(p for p in set(mapa1) & set(mapa2) if mapa1[p] != mapa2[p])
+
+escribir(f"{CONTROL}/inventario_final.txt",
+         "".join(f"{s}\t{m}\t{oct(k)}\t{p}\n" for p, s, m, k in inv2))
+
+if nuevos or faltan or cambiados:
+    detalle = ["nuevos:"] + nuevos + ["eliminados_o_renombrados:"] + faltan + ["metadatos_cambiados:"] + cambiados
+    abortar("FAIL_INVENTARIO", "el inventario final difiere del inventario congelado",
+            "discrepancias.txt", "\n".join(detalle) + "\n")
+
+# 5) listado de metadatos y, por ultimo, el estado
+lineas = [f"{s}\t{oct(k)}\t{p}" for p, s, m, k in inv1]
+escribir(f"{CONTROL}/listado.txt", "\n".join(lineas) + "\n")
+
+estado("OK", "dos pasadas identicas e inventario final identico al congelado",
+       f"ficheros={len(rutas)}\ncontrol_excluido={CONTROL}\n"
+       f"snapshot_atomico=false\nexclusividad_frente_a_terceros=false\n")
 print(f"ficheros={len(rutas)}")
 PY
 
@@ -1114,35 +1475,46 @@ fi
 echo "sellado=OK"
 ```
 
-> El script usa `sys.exit(1)` tras escribir el `FAIL_*`; el bloque captura ese código en `rc` para
-> poder **mostrar** el estado antes de abortar. No hay ningún `|| true` ni supresión de errores.
-
 **Universo sellado y exclusiones (definición única):**
 
 | Conjunto | Contenido | Motivo |
 | --- | --- | --- |
-| **Universo hasheado** | todos los ficheros **regulares** bajo `privado/`, `json/`, `logs/` y `registro/`, **excepto** `registro/control/**` | es la evidencia de la sesión |
-| **Excluido: `registro/control/**`** | `sellado_lista.txt`, `hashes_1.txt`, `hashes_2.txt`, `hashes.diff`, `listado.txt`, `errores.txt`, `raiz_inesperada.txt`, `sellado_estado.txt` | son el **aparato de sellado**: hashearlos crearía autorreferencia y rompería la comparación; se conservan para auditoría |
-| **Excluido: directorios** | los propios directorios | no tienen contenido propio que hashear |
-| **Rechazado (falla)** | enlaces simbólicos y cualquier tipo no regular | no se siguen enlaces; su presencia es un `FAIL_*` |
+| **Universo** | ficheros **regulares** bajo `privado/`, `json/`, `logs/` y `registro/`, **excepto** `registro/control/**` | es la evidencia de la sesión |
+| **Excluido** | `registro/control/**`: `sellado_lista.txt`, `sellado_metadatos.txt`, `hashes_1.txt`, `hashes_2.txt`, `hashes.diff`, `inventario_final.txt`, `discrepancias.txt`, `listado.txt`, `errores.txt`, `raiz_inesperada.txt`, `sellado_estado.txt` | es el **aparato de sellado**: hashearlo crearía autorreferencia; se conserva para auditoría |
+| **Rechazado (falla)** | enlaces simbólicos (incluidos los **rotos**) y cualquier tipo no regular | no se siguen enlaces; su presencia es `FAIL_*` |
 
-**Qué garantiza el diseño (y qué no):**
+**H-03 — detección de cambios tras congelar el inventario:**
 
-| Requisito | Cómo se cumple | Límite declarado |
+| Comprobación | Implementación | Estado si difiere |
 | --- | --- | --- |
-| lista definida antes de las pasadas | `sellado_lista.txt` se escribe antes de la pasada 1 | si un fichero **nuevo** aparece después, no entra en el manifiesto (queda fuera por definición, no por error) |
-| artefactos de control fuera de la comparación | viven en `registro/control/`, excluido del universo | — |
-| mismas rutas en ambas pasadas | ambas iteran `rutas` en memoria, ya congelada | — |
-| mismo formato y orden determinista | `"<sha256>  <ruta>"`, `rutas.sort()` con comparación estable | — |
-| errores no ocultos | `FAIL_ENTRADAS_INESPERADAS`, `FAIL_ENUMERACION` (`onerror` de `os.walk`, que por defecto **silencia**), `FAIL_LISTADO_RAIZ`, `FAIL_ENLACE`, `FAIL_TIPO`, `FAIL_VACIO`, `FAIL_LECTURA`, `FAIL_LSTAT`, `FAIL_INESTABLE` + `exit 1` | — |
-| `OK` sólo si no cambia nada | comparación byte a byte `t1 == t2` | detecta cambios **entre** pasadas, no congela el sistema de archivos |
-| no borrar ni sobrescribir | creación exclusiva; `control/` debe no existir; sin `rm`/`mv` | — |
-| portabilidad Termux | sólo Python estándar (`os`, `hashlib`, `stat`, `difflib`) | no usa `find -printf`, `xargs -r`, `stat`, `ls -i` ni otras dependencias GNU |
+| ficheros **nuevos** | `set(inventario_final) - set(inventario_inicial)` sobre rutas relativas | `FAIL_INVENTARIO` |
+| **eliminados o renombrados** | diferencia inversa (un renombrado aparece como eliminado + nuevo) | `FAIL_INVENTARIO` |
+| **metadatos cambiados** | `(size, mtime_ns, mode)` por ruta, comparados uno a uno | `FAIL_INVENTARIO` |
+| **cambios de tipo** | el clasificador sólo acepta `S_ISREG`; lo demás va a `enlaces`/`otros` | `FAIL_TIPO` / `FAIL_INVENTARIO_ENLACE` |
+| enlaces nuevos, incluidos rotos | `os.path.islink` en cada entrada, también en directorios | `FAIL_INVENTARIO_ENLACE` |
+| orden y formato | listas ordenadas, rutas relativas | — |
 
-**Salida esperada:** `sellado=OK` con `ficheros=<n>`, y `registro/control/sellado_estado.txt`.
-**Aborta (código 1):** entradas inesperadas, fallo de enumeración (`onerror`), enlaces, tipos no
-regulares, universo vacío, fallo de lectura o de `lstat`, o hashes inestables. En todos los casos el motivo queda en `control/sellado_estado.txt`
-(y en `control/errores.txt` / `control/hashes.diff` cuando aplica) y **no se borra nada**.
+El inventario final se calcula **después** de la segunda pasada y **antes** de escribir
+`listado.txt`/`sellado_estado.txt`, es decir, lo más tarde posible. Si hay discrepancia se escribe
+`control/discrepancias.txt` con el detalle y **no se borra ni se corrige nada**.
+
+**Limitaciones de concurrencia (declaradas, no simuladas):**
+
+1. Dos recorridos y dos pasadas **no** son un *snapshot* atómico: no existe bloqueo ni congelación
+   del sistema de archivos.
+2. No se garantiza **exclusividad** frente a otros procesos ni inmunidad a modificaciones
+   concurrentes; un cambio posterior a la última comprobación no es detectable dentro de este bloque.
+3. `sellado=OK` significa «dos pasadas idénticas **y** inventario final idéntico al congelado», **no**
+   «nada cambió nunca».
+4. No se usan bloqueos, `chattr`, cambios de permisos, limpieza ni mecanismos destructivos para
+   simular exclusividad.
+5. `sellado_estado.txt` incluye `snapshot_atomico=false` y `exclusividad_frente_a_terceros=false`
+   para que la conclusión viaje con el propio artefacto.
+
+**Salida esperada:** `sellado=OK` con `ficheros=<n>` y `registro/control/sellado_estado.txt`.
+**Aborta (código 1):** entorno no-Termux o root (barrera), sesión o directorios inválidos, control
+preexistente, fallo de `mkdir`, entradas inesperadas, fallo de enumeración, enlaces o tipos no
+regulares, universo vacío, fallo de lectura, hashes inestables o inventario final distinto.
 **No hace:** no modifica la evidencia, no reejecuta el sellado en la misma sesión, no toca la sonda.
 
 ---
@@ -1153,6 +1525,31 @@ regulares, universo vacío, fallo de lectura o de `lstat`, o hashes inestables. 
 set -uo pipefail
 umask 077
 export LC_ALL=C
+
+barrera_entorno() {
+  # 1) Termux: PREFIX no vacío, absoluto, con la disposición documentada y coherente con HOME.
+  [ -n "${PREFIX:-}" ] || { echo "ABORTO A-22: PREFIX ausente: el entorno no es Termux"; exit 1; }
+  case "$PREFIX" in
+    /*/com.termux/files/usr) : ;;
+    *) echo "ABORTO A-22: PREFIX no tiene la forma de Termux (*/com.termux/files/usr): $PREFIX"; exit 1 ;;
+  esac
+  { [ -d "$PREFIX" ] && [ ! -L "$PREFIX" ]; } || { echo "ABORTO A-22: PREFIX no es un directorio real"; exit 1; }
+  [ -d "$PREFIX/bin" ] || { echo "ABORTO A-22: no existe PREFIX/bin"; exit 1; }
+  [ -n "${HOME:-}" ] || { echo "ABORTO A-22: HOME ausente"; exit 1; }
+  [ "$HOME" = "$(dirname "$PREFIX")/home" ] \
+    || { echo "ABORTO A-22: HOME no corresponde a la raiz de Termux derivada de PREFIX"; exit 1; }
+  # 2) Usuario no-root: UID efectivo determinable y distinto de 0.
+  uid_actual="$(id -u 2>/dev/null)" || { echo "ABORTO A-23: no se pudo determinar el UID"; exit 1; }
+  case "$uid_actual" in
+    ''|*[!0-9]*) echo "ABORTO A-23: UID no numerico: [$uid_actual]"; exit 1 ;;
+  esac
+  [ "$uid_actual" != "0" ] || { echo "ABORTO A-23: ejecucion como root prohibida"; exit 1; }
+  BARRERA_PREFIX="$PREFIX"
+  BARRERA_UID="$uid_actual"
+  echo "barrera=OK prefix=$BARRERA_PREFIX uid=$BARRERA_UID"
+}
+
+barrera_entorno
 
 crear_exclusivo() {
   python -B -c '
@@ -1240,8 +1637,12 @@ vacíos. Si algo de eso falla, C5 queda **PENDIENTE** (`NOT_RUN`).
 ### B.2. `set -euo pipefail` y C6/C8
 
 C6 y C8 usan `set -uo pipefail` (sin `-e`) porque necesitan **capturar** el código de salida de la
-sonda; todas las precondiciones se comprueban con `exit` explícito antes de invocarla, y
-`${PIPESTATUS[0]}` / `${PIPESTATUS[1]}` distinguen el resultado de la sonda y del helper de escritura.
+sonda; todas las precondiciones se comprueban con `exit` explícito antes de invocarla.
+
+**Captura de códigos (H-02):** tras el pipeline se copia el arreglo completo en una sola orden —
+`pipeline_status=("${PIPESTATUS[@]}")` — y sólo después se leen `[0]` y `[1]`. Dos asignaciones
+sucesivas sobre `PIPESTATUS` perderían el segundo código, porque la primera ya reemplaza el arreglo.
+El estado de `errexit` se guarda con `case "$-"` y se restaura después del pipeline.
 
 ---
 
@@ -1249,10 +1650,11 @@ sonda; todas las precondiciones se comprueban con `exit` explícito antes de inv
 
 | Comprobación | Dónde |
 | --- | --- |
+| **barrera de entorno obligatoria** (Termux + no-root) en **todos** los bloques | C0-PREP, C0–C8 |
 | `set -euo pipefail` | C0-PREP, C0–C5, C7 (C6/C8: `set -uno pipefail`, §B.2) |
 | `cd` + verificación de `$PWD` | C1–C8 |
 | rutas exclusivamente del fichero del usuario | C0–C8 |
-| creación exclusiva (`O_CREAT\|O_EXCL\|O_NOFOLLOW`) | **todas** las evidencias (§A.5) |
+| creación exclusiva (`O_CREAT\|O_EXCL\|O_NOFOLLOW`) | **todas** las evidencias (§A.6) |
 | comprobación informativa `[ -e ] \|\| [ -L ]` antes de crear | C0-PREP, C2–C8 |
 | aborto si la sesión o el control existen | C1, C6, C7, C8 |
 | aborto si el destino no está vacío | C1, C5 (post), C6, C8 |
@@ -1269,8 +1671,10 @@ sonda; todas las precondiciones se comprueban con `exit` explícito antes de inv
 
 ## E. Verificación realizada sobre los comandos
 
-- Todos los bloques `sh` pasan `bash -n` (comprobación **sintáctica**) en el contenedor de
-  preparación; los scripts Python embebidos (helper `crear_exclusivo`, `ids_de`, diagnóstico de C4 y
-  sellado de C7) compilan con `compile()`, sin ejecutarse.
+- Los **13** bloques `sh` pasan `bash -n` (comprobación **sintáctica**) en el contenedor de
+  preparación; los scripts Python embebidos (helpers `crear_exclusivo` e `ids_de`, diagnóstico de C4,
+  barrera y sellado de C7) compilan con `compile()`, sin ejecutarse.
+- Los **11** bloques que definen y llaman a `barrera_entorno` se han contado uno a uno (§A.5 + los
+  diez bloques del protocolo).
 - Esa comprobación **no** es prueba de ejecución ni de comportamiento: no se ejecutó ningún bloque,
   no se ejecutó la sonda y no se probó nada en Android.

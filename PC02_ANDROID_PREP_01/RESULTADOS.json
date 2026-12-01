@@ -1,7 +1,7 @@
 {
   "schema": "pc02-android-prep/1",
   "mission": "PC-02-ANDROID-PREP-01",
-  "prepared_at_utc": "2026-12-01T11:48:35Z",
+  "prepared_at_utc": "2026-12-01T11:58:02Z",
   "mode": "DOCUMENTAL_ONLY_STATIC_REVIEW",
   "executed": false,
   "device_access": false,
@@ -477,6 +477,22 @@
       "state_class": "NO_INTENTADO",
       "justification": "no se ha ejecutado la sonda",
       "evidence": null
+    },
+    {
+      "id": "M-19",
+      "text": "captura integra de los codigos del pipeline (C6)",
+      "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "C6 no se ha ejecutado; H-02 solo esta validado sintacticamente",
+      "evidence": null
+    },
+    {
+      "id": "M-20",
+      "text": "sellado con inventario final identico (C7)",
+      "status": "NOT_RUN",
+      "state_class": "NO_INTENTADO",
+      "justification": "C7 no se ha ejecutado; H-01 y H-03 solo estan validados sintacticamente",
+      "evidence": null
     }
   ],
   "aggregate_status": "NOT_EXECUTED",
@@ -535,6 +551,11 @@
       "id": "U-11",
       "text": "semantica de O_EXCL frente a enlaces en ext4/FUSE del dispositivo",
       "missing_evidence": "prueba autorizada en $HOME y en /storage/emulated/0"
+    },
+    {
+      "id": "U-12",
+      "text": "comportamiento real de la barrera en el dispositivo (PREFIX/HOME/UID)",
+      "missing_evidence": "ejecucion autorizada de cualquier bloque en Termux; hoy solo validacion sintactica"
     }
   ],
   "proposals_not_implemented": [
@@ -580,7 +601,10 @@
     "A-18",
     "A-19",
     "A-20",
-    "A-21"
+    "A-21",
+    "A-22",
+    "A-23",
+    "A-24"
   ],
   "safety_stops": [
     "S-01",
@@ -591,9 +615,9 @@
     "S-06"
   ],
   "risk_summary": {
-    "total": 25,
-    "critica": 6,
-    "alta": 9,
+    "total": 27,
+    "critica": 7,
+    "alta": 10,
     "media": 7,
     "baja": 3,
     "materialized": 0
@@ -651,11 +675,12 @@
   "checksums_file": "SHA256SUMS.txt",
   "checksums_entries": 7,
   "checksums_self_excluded": true,
-  "mission_revision": "PC-02-ANDROID-PREP-03",
-  "revision_base_commit": "dcd6f110b38a5a1f8e527c6ce7cad169dc5ed0d1",
+  "mission_revision": "PC-02-ANDROID-PREP-04",
+  "revision_base_commit": "1b521b5a612dc60adeed4f6cad6baad95a80414b",
   "revision_of": [
     "PC-02-ANDROID-PREP-01",
-    "PC-02-ANDROID-PREP-02"
+    "PC-02-ANDROID-PREP-02",
+    "PC-02-ANDROID-PREP-03"
   ],
   "state_semantics": {
     "PASS": "el criterio se cumplio y quedo registrado de forma verificable",
@@ -714,7 +739,33 @@
     "deletes_or_moves_evidence": false,
     "overwrites_previous_records": false,
     "gnu_only_utilities_used": false,
-    "runtime_behaviour": "NOT_RUN"
+    "runtime_behaviour": "NOT_RUN",
+    "metadata_sealed": [
+      "size",
+      "mtime_ns",
+      "mode"
+    ],
+    "metadata_file": "registro/control/sellado_metadatos.txt",
+    "final_inventory": {
+      "computed": true,
+      "same_rules_and_exclusions": true,
+      "compared_against": "inventario inicial congelado",
+      "detects": [
+        "nuevos",
+        "eliminados_o_renombrados",
+        "metadatos_cambiados",
+        "cambios_de_tipo",
+        "enlaces_nuevos"
+      ],
+      "file": "registro/control/inventario_final.txt",
+      "discrepancies_file": "registro/control/discrepancias.txt",
+      "failure_state": "FAIL_INVENTARIO"
+    },
+    "control_dir_created_exclusively": true,
+    "control_dir_creation_step": "mkdir -m 700 registro/control (falla con EEXIST, incluido enlace roto)",
+    "snapshot_atomico": false,
+    "exclusividad_frente_a_terceros": false,
+    "state_declares_limitations": true
   },
   "invocation_contract": {
     "module_import": {
@@ -863,6 +914,52 @@
         "PROTOCOLO_TERMUX.md",
         "MATRIZ_PASS_FAIL_UNKNOWN.md"
       ]
+    },
+    {
+      "id": "H-01",
+      "round": "PREP-04",
+      "status": "CORREGIDO",
+      "defect": "C7 escribia en registro/control sin crear el directorio",
+      "correction": "orden explicito: validar sesion y directorios, comprobar control inexistente (incluido enlace roto), mkdir exclusivo, confirmar directorio real y resolucion, y solo despues congelar y hashear",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md"
+      ]
+    },
+    {
+      "id": "H-02",
+      "round": "PREP-04",
+      "status": "CORREGIDO",
+      "defect": "C6 leia PIPESTATUS con asignaciones sucesivas: el segundo codigo se perdia",
+      "correction": "set +e, copia del arreglo completo en una orden, restauracion de errexit segun $-, extraccion posterior de indices, registro de ambos codigos y aborto A-24 si no se capturan",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "MATRIZ_PASS_FAIL_UNKNOWN.md"
+      ]
+    },
+    {
+      "id": "H-03",
+      "round": "PREP-04",
+      "status": "CORREGIDO",
+      "defect": "no se detectaban ficheros nuevos o eliminados despues de congelar el inventario",
+      "correction": "inventario final con las mismas reglas y exclusion, comparado por rutas y metadatos; FAIL_INVENTARIO* y limitaciones de concurrencia declaradas en el propio estado",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "MATRIZ_PASS_FAIL_UNKNOWN.md"
+      ]
+    },
+    {
+      "id": "H-04",
+      "round": "PREP-04",
+      "status": "CORREGIDO",
+      "defect": "sin barrera efectiva de Termux ni de no-root",
+      "correction": "barrera obligatoria en los diez bloques antes de leer configuracion o crear nada; A-22/A-23; no crea evidencia",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "RIESGOS_Y_CONDICIONES_ABORTO.md",
+        "ANALISIS_COMPATIBILIDAD_ANDROID.md"
+      ]
     }
   ],
   "exit_codes": {
@@ -899,7 +996,59 @@
     "registro/control/hashes.diff": "C7 (solo si inestable)",
     "registro/control/raiz_inesperada.txt": "C7 (solo si hay entradas extra)",
     "registro/control/errores.txt": "C7 (solo si falla)",
-    "registro/control/sellado_estado.txt": "C7"
+    "registro/control/sellado_estado.txt": "C7",
+    "registro/control/sellado_metadatos.txt": "C7",
+    "registro/control/inventario_final.txt": "C7",
+    "registro/control/discrepancias.txt": "C7 (solo si difiere el inventario)"
   },
-  "canonical_evidence_rule": "nombres fijos, sin sufijos temporales; la unicidad la aporta la raiz de sesion fase0_pc02_<UTC>"
+  "canonical_evidence_rule": "nombres fijos, sin sufijos temporales; la unicidad la aporta la raiz de sesion fase0_pc02_<UTC>",
+  "env_barrier": {
+    "mandatory": true,
+    "runs_before_any_config_read_or_file_creation": true,
+    "applied_in_blocks": [
+      "C0-PREP",
+      "C0",
+      "C1",
+      "C2",
+      "C3",
+      "C4",
+      "C5",
+      "C6",
+      "C7",
+      "C8"
+    ],
+    "checks": [
+      "PREFIX presente y no vacio",
+      "PREFIX con forma */com.termux/files/usr",
+      "PREFIX es directorio real (no enlace)",
+      "PREFIX/bin existe",
+      "HOME == dirname(PREFIX)/home",
+      "id -u numerico",
+      "id -u != 0"
+    ],
+    "rejected_as_sufficient": [
+      "python disponible",
+      "uname dice Android",
+      "/system/build.prop presente",
+      "TERMUX_VERSION"
+    ],
+    "abort_codes": [
+      "A-22",
+      "A-23"
+    ],
+    "creates_evidence": false,
+    "runtime_behaviour": "NOT_RUN"
+  },
+  "pipeline_capture": {
+    "block": "C6",
+    "errexit_disabled_around_pipeline": true,
+    "array_copied_in_one_operation": "pipeline_status=(\"${PIPESTATUS[@]}\")",
+    "indexes_read_after_copy": true,
+    "successive_assignments_over_pipestatus": false,
+    "errexit_restored_from_dollar_dash": true,
+    "both_codes_recorded_in": "logs/run_rc.txt",
+    "abort_if_helper_fails": "A-19",
+    "abort_if_codes_cannot_be_captured": "A-24",
+    "declares_pass_with_nonzero_rc": false
+  }
 }

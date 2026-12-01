@@ -118,6 +118,8 @@ Mismas reglas de `FAIL`/`UNKNOWN`/`NOT_RUN` que B1.
 | M-16 | Registro del entorno | `platform.metadata`, `dependencies.*` | todas las versiones no nulas (`python_version`, `numpy_version`, `soundfile_version`, `libsndfile_version`) | incoherencia con el preflight P1 | faltan campos | no ejecutado |
 | M-17 | Independencia B1 → B2 | ambos bloques con `status` propio y `phases` propios | un `FAIL`/`UNKNOWN` de B1 coexiste con B2 evaluado | B2 ausente o abortado a causa de B1 | B2 presente pero vacío | no ejecutado |
 | M-18 | Sin limpieza automática | árbol de ejecución intacto tras el proceso | fixtures y directorio presentes tras el cierre | algún artefacto eliminado | no verificable | no ejecutado |
+| M-19 | Captura íntegra de los códigos del pipeline (C6) | `logs/run_rc.txt` con `rc_run` y `rc_helper`; `status` del JSON | ambos numéricos, `rc_helper=0`, y `rc_run` coherente con el `status` (0 ⇔ `PASS`; 1 ⇔ no `PASS`; 2 ⇒ uso incorrecto) | `rc_helper≠0`, códigos ausentes o no numéricos, o `rc_run=0` con `status≠PASS` | fichero presente pero incompleto por interrupción externa | C6 no ejecutado |
+| M-20 | Sellado con inventario final idéntico (C7) | `registro/control/sellado_estado.txt` + `hashes_1` vs `hashes_2` + `inventario_final.txt` | `sellado=OK`, pasadas idénticas e inventario final idéntico | cualquier `FAIL_*` | estado ausente habiendo artefactos de sellado | C7 no ejecutado |
 
 ---
 
@@ -145,6 +147,8 @@ Ninguna prueba se ha ejecutado. Los estados siguientes son los que declaran **am
 | M-16 | registro del entorno | `NOT_RUN` | `NO_INTENTADO` | idem |
 | M-17 | independencia B1 → B2 | `NOT_RUN` | `NO_INTENTADO` | idem |
 | M-18 | sin limpieza automática | `NOT_RUN` | `NO_INTENTADO` | idem |
+| M-19 | captura de códigos del pipeline (C6) | `NOT_RUN` | `NO_INTENTADO` | C6 no se ha ejecutado; H-02 sólo está validado sintácticamente |
+| M-20 | sellado con inventario final idéntico (C7) | `NOT_RUN` | `NO_INTENTADO` | C7 no se ha ejecutado; H-01 y H-03 sólo están validados sintácticamente |
 
 **Regla de actualización:** al ejecutar una sesión autorizada, cada fila pasa de `NOT_RUN` a
 `PASS`/`FAIL`/`UNKNOWN` **sólo** con la evidencia indicada en §1 y §2; M-13 permanece `UNKNOWN`
@@ -190,16 +194,17 @@ status_final =
 | --- | --- | --- |
 | Hash de la candidata = `a340b099…b266` y blob `e62f5530…0c51` | `registro/entrada.txt` | ☐ |
 | Hash de la fuente congelada = `428f43e6…5081f`, blob `6a07dbdc…8618` (si configurada) | idem | ☐ |
-| `id -u` ≠ 0 | `logs/preflight.txt` | ☐ |
+| Barrera Termux: `PREFIX` con forma correcta y `HOME` coherente | salida `barrera=OK` del bloque | ☐ |
+| `id -u` ≠ 0 (barrera A-23) | salida `barrera=OK uid=…` + `logs/preflight.txt` | ☐ |
 | ABI `aarch64` | `logs/preflight.txt` | ☐ |
 | Versiones de Python/numpy/soundfile/cffi/libsndfile registradas | `logs/dependencias.txt` + `dependencies` del JSON | ☐ |
 | Destino vacío, canónico, sin symlinks | `platform.destination_validation` | ☐ |
 | Modo planificación sin efectos | `logs/plan.txt` + `logs/plan_rc.txt` | ☐ |
 | B1 WAV / B1 FLAC | JSON | ☐ |
 | B2 WAV / B2 FLAC | JSON | ☐ |
-| Código de salida de la sonda | `logs/run_rc.txt` | ☐ |
+| Códigos de la sonda y del helper | `logs/run_rc.txt` (`rc_run`, `rc_helper`) | ☐ |
 | Hashes estables en dos pasadas | `registro/control/hashes_1.txt` vs `hashes_2.txt` | ☐ |
-| Sellado concluido | `registro/control/sellado_estado.txt` | ☐ |
+| Sellado concluido (pasadas + inventario final) | `registro/control/sellado_estado.txt` | ☐ |
 | Árbol intacto tras el cierre | `registro/control/listado.txt` | ☐ |
 | Criterios `UNKNOWN` enumerados con la evidencia faltante | informe de sesión | ☐ |
 

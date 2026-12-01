@@ -43,6 +43,8 @@ Severidad: **C** crítica (invalida o pone en peligro la prueba), **A** alta, **
 | R-21 | La candidata no está en el dispositivo o la ruta declarada es errónea | ruta inventada o repositorio ausente en Termux | la prueba no puede empezar | C0: `NOT_READY` (código 3) | A | nunca descargar ni instalar automáticamente; el usuario declara `PC02_CAND` en `$HOME/.pc02_rutas.env` |
 | R-22 | Manifiesto incompleto o autorreferente | sellar sólo parte del árbol, comparar universos distintos o incluir los propios hashes | la integridad no sería verificable y podría declararse `PASS` sin base | C7: lista congelada, `registro/control/` fuera del universo, comparación byte a byte, `FAIL_*` explícitos | A | C7 sella `privado/ json/ logs/ registro/`; todo su aparato vive en `registro/control/` (excluido por construcción); sin `\|\| true` |
 | R-24 | Enlace simbólico roto o preexistente provoca truncado/sobrescritura | confiar en `[ ! -e ]`, que no detecta enlaces rotos | pérdida de evidencia o escritura fuera del destino | C0-PREP, C2–C8: `[ -e ] \|\| [ -L ]` informativo y creación con `O_CREAT\|O_EXCL` | A | toda creación es exclusiva (`EEXIST` si el nombre existe, aunque sea enlace roto); no se usa `>`, `>>`, `tee`, `cat >`, `cp` ni `mv` sobre evidencia |
+| R-26 | Ejecución fuera de Termux o como root | sin barrera, cualquier shell POSIX podría iniciar el protocolo | evidencia no representativa del dispositivo y riesgo de escribir con privilegios elevados | barrera §A.5 en los diez bloques (`PREFIX`, `HOME`, `id -u`) | C | barrera **obligatoria** antes de leer configuración o crear nada; aborta con A-22/A-23 |
+| R-27 | Cambios concurrentes que un sellado de dos pasadas no detecta | otro proceso escribe entre la última comprobación y la publicación del estado | `sellado=OK` podría convivir con un cambio posterior | inventario final + campos `snapshot_atomico=false` y `exclusividad_frente_a_terceros=false` en `sellado_estado.txt` | M | comprobación final lo más tarde posible; limitación declarada; no se simula exclusividad |
 | R-25 | Enumeración silenciada por `os.walk`/`find` | `os.walk` ignora errores por defecto | ficheros omitidos del manifiesto sin aviso | C7: `onerror` que produce `FAIL_ENUMERACION`; sin `find \|\| true` | A | todo error de enumeración, lectura o `lstat` termina en `FAIL_*` y código 1 |
 | R-23 | Confundir importación, CLI, `--plan` y ejecución real | afirmar «no se invoca `main()`» cuando `--plan` entra en él | conclusión falsa sobre los efectos del bloque C5 | §B de `COMANDOS_TERMUX_PROPUESTOS.md`: acreditación estática + comprobación de que `privado/`/`json/` siguen vacíos | M | C5 declara que entra en `main()`; si no se acredita, queda `NOT_RUN` |
 
@@ -76,6 +78,9 @@ se cumple cualquiera de estas condiciones. En todos los casos: **no se borra nad
 | A-19 | Secuencia incompleta o repetida: `registro/control/` ya existe, o falta `python` para crear evidencia | P2/P4 | C6, C7 |
 | A-20 | Falta evidencia previa o no es legible en C6 (`sesion.txt`, `entrada.txt`, `preflight.txt`, `dependencias.txt`, `plan.txt`, `plan_rc.txt`) | P2 | C6 |
 | A-21 | La verificación de identidad (SHA-256 o blob Git) no puede realizarse | P0 | C0 |
+| A-22 | El entorno no es Termux o es contradictorio (`PREFIX` ausente/forma/HOME incoherente) | P0 | barrera §A.5, todos los bloques |
+| A-23 | Root (`id -u` = 0) o UID indeterminable | P0 | barrera §A.5, todos los bloques |
+| A-24 | No se pudieron capturar los dos códigos del pipeline en C6 | P2 | C6 |
 
 **Consecuencia de un aborto técnico:** la sesión se marca `ABORTADA` con el identificador A-xx; **no**
 se emite juicio sobre B1/B2 (ni `PASS` ni `FAIL`); se conserva toda la evidencia existente.
@@ -108,6 +113,7 @@ se emite juicio sobre B1/B2 (ni `PASS` ni `FAIL`); se conserva toda la evidencia
 | U-09 | Rutas del dispositivo no acreditadas | C0 completo | el usuario declara `PC02_CAND`/`PC02_BASE` reales y C0 los acredita |
 | U-10 | Comportamiento en ejecución de C7 (sellado) | no verificado | ejecución autorizada de C7 sobre una sesión de prueba; hoy sólo hay validación sintáctica (`NOT_RUN`) |
 | U-11 | Semántica de `O_EXCL` frente a enlaces en el FS del dispositivo (ext4/FUSE) | `DOCUMENTED_FACT` POSIX, no verificado en el equipo | prueba autorizada en `$HOME` y en `/storage/emulated/0` |
+| U-12 | Comportamiento real de la barrera en el dispositivo (`PREFIX`/`HOME`/UID) | no ejecutada | ejecución autorizada de cualquier bloque en Termux; hoy sólo validación sintáctica |
 | U-07 | Interrupción externa antes de terminar | resultados parciales | repetición en raíz nueva |
 | U-08 | `KeyboardInterrupt`/`SystemExit` no provocados | M-08, M-09 | prueba específica autorizada |
 
@@ -138,6 +144,7 @@ si rc = 0 y matriz completa     -> PASS agregado de lo ejecutado (con los UNKNOW
 si rc = 1                       -> aplicar matriz fila a fila; FAIL sólo con evidencia
 si rc = 2                       -> uso incorrecto del comando; repetir en raíz nueva (no es FAIL de la sonda)
 si código 3 / NOT_READY         -> falta la candidata o la configuración; no se descarga nada; no hay juicio
+si A-22 / A-23 (barrera)        -> no se inició nada; no hay evidencia creada; no hay juicio
 si C7 devuelve FAIL_*           -> integridad NO acreditada; no se declara PASS; se conserva todo
 si dependencia ausente          -> UNKNOWN de entorno; no se declara nada sobre B1/B2
 en todos los casos              -> no se declara ganador; adjudica Cris con el usuario

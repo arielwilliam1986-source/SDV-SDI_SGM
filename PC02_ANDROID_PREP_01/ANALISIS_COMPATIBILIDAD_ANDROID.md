@@ -269,6 +269,33 @@ rutas relativas ordenadas antes de las dos pasadas; el aparato de sellado vive e
 haría). `UNKNOWN`/`NOT_RUN`: no se ha ejecutado, así que su comportamiento en el dispositivo no está
 verificado (`RIESGOS` U-10).
 
+### 6.4. Barrera de entorno, captura de códigos e inventario final (H-02…H-04)
+
+**Barrera Termux/no-root (`DOCUMENTED_FACT` + `THEORETICAL_DEDUCTION`).** Termux instala en
+`$PREFIX = …/com.termux/files/usr` y sitúa su `$HOME` en `…/com.termux/files/home`; la relación
+`HOME == dirname(PREFIX)/home` es estructural y permite descartar entornos mixtos o prefijos
+simulados. Se exige además que `$PREFIX` sea un **directorio real** y que exista `$PREFIX/bin`.
+**No** se aceptan como prueba la presencia de `python`, que `uname` diga `Android` ni la existencia de
+`/system/build.prop`: describen Android, no Termux. El UID se obtiene con `id -u` y debe ser numérico
+y distinto de 0; si no puede determinarse, se aborta. **`UNKNOWN`:** el valor real de estas variables
+en el dispositivo (no medido).
+
+**Captura de `PIPESTATUS` (`DOCUMENTED_FACT`, manual de bash).** `PIPESTATUS` se reescribe tras
+**cada** pipeline y también tras una orden simple. Por eso `rcsonda=${PIPESTATUS[0]}` seguido de
+`rchelper=${PIPESTATUS[1]}` es incorrecto: la segunda lectura corresponde a la propia asignación
+(arreglo de un elemento, valor 0). La forma correcta es copiar el arreglo completo en una sola
+asignación —`pipeline_status=("${PIPESTATUS[@]}")`— inmediatamente después del pipeline y leer los
+índices después; `set +e` evita que `errexit` corte antes de la copia y `$-` permite restaurar el
+estado previo.
+
+**Inventario final (`THEORETICAL_DEDUCTION`).** Dos recorridos no son un *snapshot* atómico: sin
+bloqueos del sistema de archivos no puede garantizarse que nada cambie tras la última comprobación.
+El protocolo, por tanto, (a) repite el recorrido con **las mismas reglas y exclusiones**, (b) compara
+rutas relativas ordenadas y metadatos `(size, mtime_ns, mode)`, (c) lo hace lo más tarde posible y
+(d) escribe en el propio estado `snapshot_atomico=false` y `exclusividad_frente_a_terceros=false`.
+`OK` significa «pasadas idénticas **e** inventario idéntico», nunca «nada cambió nunca». Los cambios
+posteriores a la última comprobación quedan fuera de lo demostrable (`UNKNOWN` por diseño).
+
 ## 7. Riesgos específicos del dispositivo (declarados, no verificados)
 
 | Riesgo | Efecto | Clase |

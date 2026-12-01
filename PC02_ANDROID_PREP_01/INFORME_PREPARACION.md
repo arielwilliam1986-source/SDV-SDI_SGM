@@ -6,8 +6,8 @@ PC-02 para su validación **futura** en Poco X6 Pro (Android 16 / HyperOS 3, Ter
 accedió al teléfono, **no** se instaló nada.
 **Estado global de los ocho entregables:** `NOT_RUN` en lo dinámico (salvo M-13, `UNKNOWN` por
 limitación de plataforma); `COMPLETADO` en lo documental.
-**Revisión vigente:** PC-02-ANDROID-PREP-03 — corrige los hallazgos C-01…C-05 de la auditoría de
-Cris sobre PREP-02 (commit base `dcd6f11…`).
+**Revisión vigente:** PC-02-ANDROID-PREP-04 — corrige los hallazgos H-01…H-04 de la auditoría de
+Cris sobre PREP-03 (commit base `1b521b5…`).
 
 ---
 
@@ -67,13 +67,25 @@ Cris sobre PREP-02 (commit base `dcd6f11…`).
 | Hallazgo | Defecto real | Corrección | Documentos |
 | --- | --- | --- | --- |
 | **C-01** | C7 ejecutaba `find` dos veces: el universo podía diferir entre pasadas (los `.err` de la pasada 1 aparecían después) y `listado.txt`/`hashes.diff` se referenciaban antes de existir | C7 reescrito: **lista congelada** del universo antes de las pasadas; **todo el aparato de sellado en `registro/control/`**, excluido por construcción; dos pasadas sobre la misma lista en memoria; comparación byte a byte; `FAIL_ENUMERACION` vía `onerror` (que por defecto silencia); `FAIL_VACIO` si el universo está vacío; sin `find`, sin `rm`, sin `mv` | `COMANDOS_TERMUX_PROPUESTOS.md` C7, `PROTOCOLO_TERMUX.md` §2/§3/§7, `ANALISIS_COMPATIBILIDAD_ANDROID.md` §6.3 |
-| **C-02** | `[ ! -e ]` no detecta enlaces simbólicos **rotos** | todas las evidencias se crean con `crear_exclusivo` (`O_CREAT\|O_EXCL\|O_NOFOLLOW`); la comprobación previa pasa a ser informativa; se documenta qué garantiza `O_EXCL` y qué **no** es atómico; no se usa `set -C` | idem §A.5 y bloques C0-PREP, C1–C8 |
+| **C-02** | `[ ! -e ]` no detecta enlaces simbólicos **rotos** | todas las evidencias se crean con `crear_exclusivo` (`O_CREAT\|O_EXCL\|O_NOFOLLOW`); la comprobación previa pasa a ser informativa; se documenta qué garantiza `O_EXCL` y qué **no** es atómico; no se usa `set -C` | idem §A.6 y bloques C0-PREP, C1–C8 |
 | **C-03** | precondiciones de C6 incompletas | C6 exige base permitida, sesión **hija directa** con prefijo `fase0_pc02_`, los cuatro directorios con tipo/enlace/resolución física, destinos vacíos, **evidencia previa legible** (6 ficheros) y **ausencia** de `resultado.json`, `run.txt`, `run_rc.txt` y `registro/control/` | `COMANDOS_TERMUX_PROPUESTOS.md` C6, `RIESGOS_Y_CONDICIONES_ABORTO.md` A-19/A-20 |
 | **C-04** | C0 decía verificar el blob Git pero sólo comparaba SHA-256 | `ids_de` calcula `sha256`, `git_blob` (`sha1("blob <n>\0"+datos)`) y `bytes`; `verificar` compara **ambos** para la candidata (`e62f5530…0c51`) y para la congelada (`6a07dbdc…8618`); si no se puede calcular, **aborta** (A-21) | `COMANDOS_TERMUX_PROPUESTOS.md` C0, `MATRIZ_PASS_FAIL_UNKNOWN.md` §5 |
 | **C-05** | nombres de evidencia con y sin sufijo temporal | tabla canónica única (§A.4) con **nombres fijos**; `logs/plan_rc.txt` y `logs/run_rc.txt` separan códigos de salida; PROTOCOLO §7 y MATRIZ §5 usan los mismos nombres | `COMANDOS_TERMUX_PROPUESTOS.md`, `PROTOCOLO_TERMUX.md`, `MATRIZ_PASS_FAIL_UNKNOWN.md` |
 
 **Estado de estas correcciones:** documental y sintáctico. C7 y los helpers **no se han ejecutado**:
 su comportamiento en ejecución es `NOT_RUN` (y su portabilidad a bionic, `UNKNOWN`).
+
+## 2quater. Correcciones PREP-04 (H-01…H-04 de la auditoría sobre PREP-03)
+
+| Hallazgo | Defecto real | Corrección | Documentos |
+| --- | --- | --- | --- |
+| **H-01** | C7 escribía en `registro/control/` sin crear el directorio: el primer `os.open` habría fallado con `ENOENT` | C7 hace explícito el orden: validar sesión y cuatro directorios → comprobar que `control/` no existe **ni como enlace roto** → `mkdir` **exclusivo** → confirmar directorio real y resolución física → sólo entonces congela, hashea e inventaría. Si `mkdir` falla, aborta **sin** intentar escribir control | `COMANDOS_TERMUX_PROPUESTOS.md` C7 (pasos 1–4 y tabla) |
+| **H-02** | `rcsonda=${PIPESTATUS[0]}; rchelper=${PIPESTATUS[1]}`: la primera asignación ya reemplaza el arreglo, así que `rc_helper` valía siempre 0 | captura del **arreglo completo** en una sola orden, `set +e` alrededor del pipeline, restauración de `errexit` según `$-`, extracción posterior de `[0]`/`[1]`, registro de ambos códigos y aborto si `rc_helper≠0` (A-24 si no se pueden capturar) | `COMANDOS_TERMUX_PROPUESTOS.md` C6 + §B.2 |
+| **H-03** | un fichero creado o borrado tras congelar el inventario no se detectaba | **inventario final** con las mismas reglas y exclusión `registro/control/**`: nuevos, eliminados/renombrados, cambios de `(size, mtime_ns, mode)`, cambios de tipo y enlaces ⇒ `FAIL_INVENTARIO*`; `OK` sólo si es idéntico; comprobación lo más tarde posible; concurrencia declarada como limitación | `COMANDOS_TERMUX_PROPUESTOS.md` C7 (H-03 y limitaciones), `PROTOCOLO_TERMUX.md` §3/§6 |
+| **H-04** | ninguna barrera impedía ejecutar el protocolo fuera de Termux o como root | **barrera obligatoria** (§A.5) en los diez bloques, antes de leer configuración o crear nada: `PREFIX` con forma `*/com.termux/files/usr`, directorio real, `PREFIX/bin`, `HOME == dirname(PREFIX)/home`, `id -u` numérico ≠ 0; aborta con A-22/A-23 y no deja evidencia | `COMANDOS_TERMUX_PROPUESTOS.md` §A.5, `PROTOCOLO_TERMUX.md` P0, `RIESGOS_Y_CONDICIONES_ABORTO.md` R-26 |
+
+**Estado de estas correcciones:** sintáctico y de revisión estática. Ni la barrera, ni C6, ni C7 se
+han ejecutado: su comportamiento real es `NOT_RUN` (y su portabilidad a bionic, `UNKNOWN`).
 
 ## 3. Hallazgos
 
@@ -127,7 +139,7 @@ Sin los seis puntos, el estado máximo es `UNKNOWN`.
 | Repositorio | `arielwilliam1986-source/SDV-SDI_SGM` |
 | Rama | `arena/745dadaf-sdv-sdi-sgm` |
 | Commit base (AT-01-R4) | `359bc06a591b4c142f4ea54c0979778f093817c5` |
-| Commit base de esta revisión | `dcd6f110b38a5a1f8e527c6ce7cad169dc5ed0d1` (PC-02-ANDROID-PREP-02) |
+| Commit base de esta revisión | `1b521b5a612dc60adeed4f6cad6baad95a80414b` (PC-02-ANDROID-PREP-03) |
 | Candidata revisada | `AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py`, `1.5.0-at01r4`, SHA-256 `a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266` |
 | Fuente congelada | `herramientas/fase0_termux_6g1/sonda_pc02_soundfile_io.py`, SHA-256 `428f43e669471504a7e53d2ca57869c300f23659e113fc3f5f49479c7105081f`, blob `6a07dbdc…8618` — **intacta** |
 | Artefactos históricos | `AT01_R2/`, `AT01_R3/`, `AT01_R4/` — **no modificados** |
@@ -191,6 +203,10 @@ anteriores.
    sobre ninguna sesión, así que su salida `OK` y su comportamiento real son `NOT_RUN`.
 9. **Creación exclusiva no ejercitada:** la semántica de `O_EXCL` frente a enlaces es
    `DOCUMENTED_FACT` POSIX, pero no se probó en el sistema de archivos del dispositivo (`UNKNOWN`).
+10. **Barrera no ejercitada:** las comprobaciones de Termux (`PREFIX`, `HOME`, `id -u`) son
+    estáticas; no se ejecutaron en el dispositivo (`U-12`).
+11. **Captura de códigos y inventario final no ejercitados:** H-02 y H-03 están razonados y
+    compilados, no ejecutados; su comportamiento es `NOT_RUN`.
 
 ---
 

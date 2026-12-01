@@ -6,9 +6,9 @@ probada en Android ni en Termux; los comandos están en `COMANDOS_TERMUX_PROPUES
 SHA-256 `a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266`.
 **Base:** commit `359bc06a591b4c142f4ea54c0979778f093817c5` (AT-01-R4);
 preparación revisada en `d60babe51a962fd019c98b860ed3701750f1e4f7` (PC-02-ANDROID-PREP-01).
-**Revisión vigente:** PC-02-ANDROID-PREP-03 (correcciones C-01…C-05 de la auditoría de Cris sobre
-PREP-02: sellado con lista congelada, creación exclusiva, precondiciones de C6, blob Git en C0 y
-nombres canónicos de evidencia).
+**Revisión vigente:** PC-02-ANDROID-PREP-04 (correcciones H-01…H-04 de la auditoría sobre PREP-03:
+creación del directorio de control en C7, captura íntegra de `PIPESTATUS` en C6, inventario final del
+sellado y **barrera de entorno** Termux/no-root obligatoria).
 **Prohibido en esta misión:** ejecutar la sonda, su `main()`, pruebas, instalaciones o cualquier
 acción sobre el teléfono. Este documento describe **lo que se hará después**, con autorización.
 
@@ -97,8 +97,12 @@ Reglas:
 Cada bloque es un comando del documento de comandos, con su descripción previa, control de errores
 y criterio de parada.
 
-### Bloque P0 — Configuración y verificación estática de artefactos (sin ejecutar nada)
+### Bloque P0 — Barrera de entorno y verificación estática de artefactos (sin ejecutar nada)
 
+- **Barrera obligatoria** (§A.5 de los comandos), ejecutada **antes** de leer la configuración o
+  crear cualquier fichero, directorio o registro: `PREFIX` con forma `*/com.termux/files/usr`,
+  directorio real, `PREFIX/bin` presente, `HOME == dirname(PREFIX)/home`, y `id -u` numérico distinto
+  de 0. Si el entorno es ambiguo o contradictorio ⇒ **aborto A-22/A-23**, sin crear evidencias.
 - Toda creación de ficheros usa creación **exclusiva** (`O_CREAT|O_EXCL|O_NOFOLLOW`), de modo que un
   nombre existente —incluido un **enlace simbólico roto**— hace fallar el bloque en vez de
   sobrescribirse.
@@ -150,9 +154,14 @@ y criterio de parada.
 
 - Detección de entradas inesperadas en la raíz de sesión (si las hay ⇒ **aborto**, nada queda fuera
   del manifiesto por descuido).
-- **Congelación del universo**: lista única de rutas relativas, ordenada, antes de cualquier pasada.
+- **Creación exclusiva** de `registro/control/` (`mkdir`), con confirmación de que es un directorio
+  real y de que se resuelve dentro de la sesión.
+- **Congelación del universo**: lista única de rutas relativas, ordenada, más los metadatos
+  (tamaño, `mtime_ns`, modo) antes de cualquier pasada.
 - Dos pasadas de SHA-256 **sobre esa misma lista**, con comparación byte a byte entre manifiestos.
-- Listado con tamaño, modo, inodo y dispositivo de cada ruta.
+- **Inventario final** con las mismas reglas: nuevos, eliminados/renombrados, cambios de metadatos,
+  cambios de tipo y enlaces ⇒ `FAIL_INVENTARIO*`; `OK` sólo si es idéntico al congelado.
+- Listado de metadatos por ruta y estado final escrito lo más tarde posible.
 - Comparación de los tamaños observados con `generated_artifacts[].size_bytes` del JSON.
 - Registro del resultado en `registro/control/sellado_estado.txt` (`OK` o motivo del fallo).
 - **Parada:** al terminar. **No** se mueve, renombra ni elimina nada; un fallo de listado o de
@@ -213,6 +222,11 @@ ejecución en el dispositivo.
 | tras P3 | sí | igual que P2, con su propia raíz |
 | tras P4 | sí | P4 es sólo lectura: repetible |
 
+**Concurrencia (declarado):** dos recorridos y dos pasadas **no** son un *snapshot* atómico; el
+protocolo no bloquea el sistema de archivos ni garantiza inmunidad a escrituras de terceros. Por eso
+la comprobación final se hace lo más tarde posible y `sellado=OK` significa «pasadas idénticas **e**
+inventario final idéntico», no «nada cambió nunca».
+
 **Fallo de B1 y B2 en la misma ejecución:** la candidata ejecuta B1 y B2 con límites de excepción
 independientes; un `FAIL` de B1 no impide evaluar B2 y ambos quedan registrados
 (`DOCUMENTED_FACT` del código). La limitación es que **no existe** una opción para ejecutar sólo
@@ -239,7 +253,10 @@ con `<ts>`, y ningún bloque escribe un nombre ya existente.
 | `logs/run_rc.txt` | C6 | `rc_run=<n>`, `rc_helper=<n>` |
 | `json/resultado.json` | sonda | informe de resultados |
 | `registro/control/sellado_lista.txt` | C7 | universo congelado (rutas relativas ordenadas) |
+| `registro/control/sellado_metadatos.txt` | C7 | tamaño, `mtime_ns` y modo congelados |
 | `registro/control/hashes_1.txt`, `hashes_2.txt` | C7 | manifiestos de las dos pasadas |
+| `registro/control/inventario_final.txt` | C7 | inventario final (mismas reglas) |
+| `registro/control/discrepancias.txt` | C7 (sólo si difiere) | nuevos / eliminados / cambiados |
 | `registro/control/hashes.diff` | C7 (sólo inestable) | diferencia entre pasadas |
 | `registro/control/listado.txt` | C7 | tamaño, modo, inodo y dispositivo por fichero |
 | `registro/control/raiz_inesperada.txt` | C7 (sólo si hay entradas extra) | entradas no previstas |
