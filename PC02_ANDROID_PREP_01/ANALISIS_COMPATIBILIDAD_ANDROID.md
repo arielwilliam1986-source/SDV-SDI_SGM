@@ -296,6 +296,20 @@ rutas relativas ordenadas y metadatos `(size, mtime_ns, mode)`, (c) lo hace lo m
 `OK` significa «pasadas idénticas **e** inventario idéntico», nunca «nada cambió nunca». Los cambios
 posteriores a la última comprobación quedan fuera de lo demostrable (`UNKNOWN` por diseño).
 
+**Inventario de directorios (PREP-05) (`DOCUMENTED_FACT` sobre POSIX).** Un directorio vacío no
+aparece en ninguna lista de ficheros, y su `st_size` no es un identificador de contenido: en ext4 es
+un múltiplo del tamaño de bloque y en f2fs/FUSE puede ser un valor arbitrario. Por eso el inventario
+registra para cada directorio su ruta relativa, su tipo explícito (`dir`), su `mode` y su `mtime_ns`
+—que cambia cuando se crea, borra o renombra una entrada dentro de él— y **no** su tamaño. La
+existencia y los metadatos detectan altas, bajas y renombrados de directorios (incluidos los vacíos);
+el contenido de los ficheros lo cubre el SHA-256 en dos pasadas. Los enlaces no se siguen: se
+clasifican como rechazo si aparecen, igual que cualquier tipo no regular.
+
+**Propagación del código de salida (PREP-05) (`DOCUMENTED_FACT`).** `exit N` con `N` en 0–255
+conserva el código del proceso hijo tal como lo reporta `PIPESTATUS`; no hay truncamiento ni
+normalización. Por eso C6 puede terminar con el código exacto de la sonda (`1` o `2`), y el valor
+`1` queda reservado para sus propios abortos técnicos.
+
 ## 7. Riesgos específicos del dispositivo (declarados, no verificados)
 
 | Riesgo | Efecto | Clase |

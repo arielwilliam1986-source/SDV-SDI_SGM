@@ -1,7 +1,7 @@
 {
   "schema": "pc02-android-prep/1",
   "mission": "PC-02-ANDROID-PREP-01",
-  "prepared_at_utc": "2026-12-01T11:58:02Z",
+  "prepared_at_utc": "2026-12-01T12:09:56Z",
   "mode": "DOCUMENTAL_ONLY_STATIC_REVIEW",
   "executed": false,
   "device_access": false,
@@ -615,10 +615,10 @@
     "S-06"
   ],
   "risk_summary": {
-    "total": 27,
+    "total": 28,
     "critica": 7,
     "alta": 10,
-    "media": 7,
+    "media": 8,
     "baja": 3,
     "materialized": 0
   },
@@ -675,12 +675,13 @@
   "checksums_file": "SHA256SUMS.txt",
   "checksums_entries": 7,
   "checksums_self_excluded": true,
-  "mission_revision": "PC-02-ANDROID-PREP-04",
-  "revision_base_commit": "1b521b5a612dc60adeed4f6cad6baad95a80414b",
+  "mission_revision": "PC-02-ANDROID-PREP-05",
+  "revision_base_commit": "b1c8cf871b2874c0752abc09b3ce96ee11c7ea1b",
   "revision_of": [
     "PC-02-ANDROID-PREP-01",
     "PC-02-ANDROID-PREP-02",
-    "PC-02-ANDROID-PREP-03"
+    "PC-02-ANDROID-PREP-03",
+    "PC-02-ANDROID-PREP-04"
   ],
   "state_semantics": {
     "PASS": "el criterio se cumplio y quedo registrado de forma verificable",
@@ -731,7 +732,10 @@
       "FAIL_VACIO",
       "FAIL_LECTURA",
       "FAIL_LSTAT",
-      "FAIL_INESTABLE"
+      "FAIL_INESTABLE",
+      "FAIL_INESTABLE_DIRECTORIOS",
+      "FAIL_INVENTARIO",
+      "FAIL_INVENTARIO_ENLACE"
     ],
     "walk_onerror_used": true,
     "os_walk_silences_errors_by_default": true,
@@ -765,7 +769,29 @@
     "control_dir_creation_step": "mkdir -m 700 registro/control (falla con EEXIST, incluido enlace roto)",
     "snapshot_atomico": false,
     "exclusividad_frente_a_terceros": false,
-    "state_declares_limitations": true
+    "state_declares_limitations": true,
+    "inventory_includes": [
+      "ficheros_regulares",
+      "directorios_incluidos_vacios"
+    ],
+    "type_field_explicit": true,
+    "directory_metadata": [
+      "mtime_ns",
+      "mode"
+    ],
+    "directory_size_recorded": false,
+    "directory_size_rationale": "st_size de un directorio depende del sistema de archivos (multiplos de bloque en ext4, valores arbitrarios en f2fs/FUSE) y no identifica su contenido",
+    "directories_recorded_in": {
+      "frozen": "registro/control/sellado_metadatos.txt (lineas 'dir')",
+      "pass_1": "registro/control/directorios_1.txt",
+      "pass_2": "registro/control/directorios_2.txt",
+      "final": "registro/control/inventario_final.txt"
+    },
+    "directories_compared_between_passes": true,
+    "pass_instability_state": "FAIL_INESTABLE_DIRECTORIOS",
+    "symlinks_followed": false,
+    "inspection_error_state": "FAIL_LSTAT",
+    "enumeration_error_state": "FAIL_ENUMERACION"
   },
   "invocation_contract": {
     "module_import": {
@@ -960,13 +986,40 @@
         "RIESGOS_Y_CONDICIONES_ABORTO.md",
         "ANALISIS_COMPATIBILIDAD_ANDROID.md"
       ]
+    },
+    {
+      "id": "H-02b",
+      "round": "PREP-05",
+      "status": "CORREGIDO",
+      "defect": "C6 registraba resultado_sonda=NO_PASS pero terminaba en 0: exito falso con la sonda fallida",
+      "correction": "etiquetas resultado_sonda/resultado_global escritas en logs/run_rc.txt junto a los codigos originales; exit \"$rcsonda\" con el codigo original (sin normalizar); fallo de evidencia obligatoria = A-19 sin PASS; ninguna sentencia ejecutable despues del exit de fallo",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "MATRIZ_PASS_FAIL_UNKNOWN.md"
+      ]
+    },
+    {
+      "id": "H-03b",
+      "round": "PREP-05",
+      "status": "CORREGIDO",
+      "defect": "el inventario no registraba directorios: los vacios eran invisibles y su creacion, borrado o renombrado no se detectaba",
+      "correction": "inventario con tipo explicito (file/dir) y orden determinista; directorios registrados en el congelado y en ambas pasadas (directorios_1/2.txt); comparacion por existencia y por mtime_ns/mode, sin st_size; FAIL_INESTABLE_DIRECTORIOS y FAIL_LSTAT; enlaces no seguidos",
+      "documents": [
+        "COMANDOS_TERMUX_PROPUESTOS.md",
+        "PROTOCOLO_TERMUX.md",
+        "MATRIZ_PASS_FAIL_UNKNOWN.md",
+        "RIESGOS_Y_CONDICIONES_ABORTO.md",
+        "ANALISIS_COMPATIBILIDAD_ANDROID.md"
+      ]
     }
   ],
   "exit_codes": {
     "0": "bloque completado",
     "1": "aborto tecnico o fallo de integridad",
     "2": "uso incorrecto o configuracion invalida",
-    "3": "NOT_READY: falta la candidata, la configuracion o un requisito previo"
+    "3": "NOT_READY: falta la candidata, la configuracion o un requisito previo",
+    "c6_propagation": "si rc_run != 0, C6 termina con ese mismo codigo (exit \"$rcsonda\"), sin normalizar; 1 queda para abortos tecnicos propios (A-19/A-24) y 3 para NOT_READY"
   },
   "safe_creation_policy": {
     "mechanism": "os.open con O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW (+O_CLOEXEC si existe), modo 0600, os.fsync antes de cerrar",
@@ -999,7 +1052,10 @@
     "registro/control/sellado_estado.txt": "C7",
     "registro/control/sellado_metadatos.txt": "C7",
     "registro/control/inventario_final.txt": "C7",
-    "registro/control/discrepancias.txt": "C7 (solo si difiere el inventario)"
+    "registro/control/discrepancias.txt": "C7 (solo si difiere el inventario)",
+    "registro/control/directorios_1.txt": "C7",
+    "registro/control/directorios_2.txt": "C7",
+    "registro/control/directorios.diff": "C7 (solo si difieren los directorios entre pasadas)"
   },
   "canonical_evidence_rule": "nombres fijos, sin sufijos temporales; la unicidad la aporta la raiz de sesion fase0_pc02_<UTC>",
   "env_barrier": {
@@ -1049,6 +1105,22 @@
     "both_codes_recorded_in": "logs/run_rc.txt",
     "abort_if_helper_fails": "A-19",
     "abort_if_codes_cannot_be_captured": "A-24",
-    "declares_pass_with_nonzero_rc": false
+    "declares_pass_with_nonzero_rc": false,
+    "recorded_fields": [
+      "rc_run",
+      "rc_helper",
+      "resultado_sonda",
+      "resultado_global"
+    ],
+    "codes_normalized_in_record": false,
+    "derived_labels_are_not_codes": true,
+    "exit_code_on_probe_failure": "rc_run original (exit \"$rcsonda\"); nunca normalizado a 1",
+    "statements_after_probe_failure_exit": 0,
+    "pass_possible_with_nonzero_probe": false,
+    "evidence_write_failure_blocks_pass": true,
+    "forbidden_in_block": [
+      "|| true",
+      "desactivar pipefail"
+    ]
   }
 }

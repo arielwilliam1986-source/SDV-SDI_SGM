@@ -1,12 +1,19 @@
-# PC-02-ANDROID-PREP-01 — Comandos de Termux propuestos (revisión PC-02-ANDROID-PREP-04)
+# PC-02-ANDROID-PREP-01 — Comandos de Termux propuestos (revisión PC-02-ANDROID-PREP-05)
 
 > **Aviso obligatorio.** Estos comandos son **propuestas**. **No han sido ejecutados ni probados en
 > Android, ni en Termux, ni en el Poco X6 Pro.** Su corrección se ha razonado sobre POSIX, sobre el
 > código de la candidata y sobre la semántica documentada de `O_CREAT|O_EXCL`; sólo se validó su
 > **sintaxis** (`bash -n`) y la **compilación** de los scripts Python embebidos (§E). Ningún bloque de
-> este documento se ejecutó en las misiones PREP-01, PREP-02 ni PREP-03.
+> este documento se ejecutó en las misiones PREP-01, PREP-02, PREP-03, PREP-04 ni PREP-05.
 
-**Correcciones de esta revisión (auditoría de Cris sobre PREP-03):**
+**Correcciones de PREP-05 (auditoría de Cris sobre PREP-04):**
+
+| Hallazgo | Defecto real | Corrección |
+| --- | --- | --- |
+| **H-02** | C6 registraba `resultado_sonda=NO_PASS` pero terminaba en `0`: éxito falso cuando la sonda devolvía código ≠ 0 | etiquetas `resultado_sonda`/`resultado_global` escritas en `logs/run_rc.txt` junto a los códigos **originales**, y `exit "$rcsonda"` —C6 termina no-cero con el **mismo** código de la sonda—; fallo de la evidencia obligatoria ⇒ A-19 sin PASS (§C6) |
+| **H-03** | el inventario no registraba directorios: los directorios vacíos eran invisibles y su creación/borrado/renombrado no se detectaba | inventario con **tipo explícito** (`file`/`dir`), directorios registrados en el congelado **y en ambas pasadas** (`directorios_1/2.txt`), comparación por tipo con `mtime_ns`/`mode` y `size` sólo en ficheros; nuevos `FAIL_INESTABLE_DIRECTORIOS` y `FAIL_LSTAT` (§C7) |
+
+**Correcciones de PREP-04 (auditoría de Cris sobre PREP-03) — vigentes, no revisadas aquí:**
 
 | Hallazgo | Defecto real | Corrección |
 | --- | --- | --- |
@@ -39,7 +46,9 @@ Reglas que cumplen todos los bloques:
 | `2` | uso incorrecto / configuración inválida |
 | `3` | **`NOT_READY`**: falta la candidata, la configuración o un requisito previo |
 
-Los códigos de la **sonda** son distintos y se documentan en C6 (`0/1/2`).
+Los códigos de la **sonda** son distintos y se documentan en C6 (`0/1/2`). **C6 propaga el código
+de la sonda**: si `rc_run` ≠ 0, C6 termina con ese mismo código (`exit "$rcsonda"`), y sólo usa `1`
+para los abortos técnicos propios (A-19/A-24) y `3` para `NOT_READY`.
 
 ### A.2. Fichero de rutas aportado por el usuario
 
@@ -90,17 +99,20 @@ Todos los nombres son **relativos a la raíz de sesión** y **únicos**. No exis
 | `logs/plan.txt` | C5 | C5 (verificación), C6, C7 | salida del modo planificación |
 | `logs/plan_rc.txt` | C5 | C6 | `rc_plan=<n>` |
 | `logs/run.txt` | C6 | matriz §5, C7 | stdout+stderr de la sonda |
-| `logs/run_rc.txt` | C6 | matriz §5 | `rc_run=<n>`, `rc_helper=<n>` |
+| `logs/run_rc.txt` | C6 | matriz §5 | `rc_run=<n>`, `rc_helper=<n>`, `resultado_sonda=…`, `resultado_global=…` (etiquetas derivadas) |
 | `json/resultado.json` | sonda (C6) | matriz §1–§2, C7 | informe de resultados |
 | `privado/pc02_run_<UTC>_<pid>/sintetico_pc02.wav` | sonda | C7 | fixture WAV float32 |
 | `privado/pc02_run_<UTC>_<pid>/sintetico_pc02.flac` | sonda | C7 | fixture FLAC PCM_16 |
 | `registro/control/sellado_lista.txt` | C7 | auditoría | universo congelado del sellado |
-| `registro/control/listado.txt` | C7 | auditoría | tamaño/inodo/modo por fichero |
-| `registro/control/sellado_metadatos.txt` | C7 | auditoría | tamaño, `mtime_ns` y modo congelados por ruta |
-| `registro/control/inventario_final.txt` | C7 | auditoría | inventario final (mismas reglas) |
+| `registro/control/listado.txt` | C7 | auditoría | listado tipado (`file`/`dir`) con metadatos y ruta |
+| `registro/control/sellado_metadatos.txt` | C7 | auditoría | inventario congelado con tipo: ficheros (`size`, `mtime_ns`, modo) y directorios (`mtime_ns`, modo) |
+| `registro/control/inventario_final.txt` | C7 | auditoría | inventario final de ficheros y directorios (mismas reglas) |
 | `registro/control/hashes_1.txt` | C7 | auditoría | manifiesto, pasada 1 |
 | `registro/control/hashes_2.txt` | C7 | auditoría | manifiesto, pasada 2 |
 | `registro/control/hashes.diff` | C7 (sólo si inestable) | auditoría | diferencia entre pasadas |
+| `registro/control/directorios_1.txt` | C7 | auditoría | directorios registrados en la pasada 1 |
+| `registro/control/directorios_2.txt` | C7 | auditoría | directorios registrados en la pasada 2 |
+| `registro/control/directorios.diff` | C7 (sólo si inestable) | auditoría | diferencia de directorios entre pasadas |
 | `registro/control/discrepancias.txt` | C7 (sólo si difiere el inventario) | auditoría | nuevos / eliminados / cambiados |
 | `registro/control/raiz_inesperada.txt` | C7 (sólo si hay entradas extra) | auditoría | entradas no contempladas |
 | `registro/control/errores.txt` | C7 (sólo si hay fallo) | auditoría | detalle del fallo |
@@ -1168,19 +1180,45 @@ rchelper="${pipeline_status[1]:-}"
   || { echo "ABORTO A-24: no se pudieron capturar los dos códigos del pipeline"; exit 1; }
 echo "rc_run=$rcsonda rc_helper=$rchelper"
 
-# Los dos códigos se registran SIEMPRE, aunque uno de los procesos haya fallado.
-printf 'rc_run=%s\nrc_helper=%s\n' "$rcsonda" "$rchelper" | crear_exclusivo "$SESION/logs/run_rc.txt"
-rc_escritura=$?
-[ "$rc_escritura" -eq 0 ] || { echo "ABORTO A-19: no se pudo escribir logs/run_rc.txt (rc=$rc_escritura); códigos: rc_run=$rcsonda rc_helper=$rchelper"; exit 1; }
+# --- H-02 (PREP-05): los códigos deciden el resultado y el código de salida de C6 ---
+case "$rcsonda$rchelper" in
+  *[!0-9]*) echo "ABORTO A-24: códigos no numéricos: rc_run=[$rcsonda] rc_helper=[$rchelper]"; exit 1 ;;
+esac
 
+resultado_sonda="NO_PASS"
+[ "$rcsonda" -eq 0 ] && resultado_sonda="PASS"
+resultado_global="NO_PASS"
+[ "$rcsonda" -eq 0 ] && [ "$rchelper" -eq 0 ] && resultado_global="PASS"
+
+# Los dos códigos se registran SIEMPRE y SIN normalizar, junto a la interpretación derivada.
+printf 'rc_run=%s\nrc_helper=%s\nresultado_sonda=%s\nresultado_global=%s\n' \
+  "$rcsonda" "$rchelper" "$resultado_sonda" "$resultado_global" \
+  | crear_exclusivo "$SESION/logs/run_rc.txt"
+rc_escritura=$?
+[ "$rc_escritura" -eq 0 ] \
+  || { echo "ABORTO A-19: no se pudo escribir logs/run_rc.txt (rc=$rc_escritura); códigos originales: rc_run=$rcsonda rc_helper=$rchelper"; exit 1; }
+
+echo "rc_run=$rcsonda rc_helper=$rchelper resultado_sonda=$resultado_sonda resultado_global=$resultado_global"
+
+# El helper que escribe logs/run.txt falló: la evidencia puede estar incompleta.
 if [ "$rchelper" -ne 0 ]; then
   echo "ABORTO A-19: el helper de escritura falló (rc_helper=$rchelper); logs/run.txt puede estar incompleto"
+  echo "resultado_sonda=$resultado_sonda resultado_global=$resultado_global"
   exit 1
 fi
+
+# La sonda devolvió un código distinto de 0: C6 termina NO_PASS con ese MISMO código.
 if [ "$rcsonda" -ne 0 ]; then
-  echo "resultado_sonda=NO_PASS (rc_run=$rcsonda): no se declara PASS con código distinto de 0"
+  echo "resultado_sonda=NO_PASS"
+  echo "resultado_global=NO_PASS"
+  echo "c6_salida=$rcsonda (código original de la sonda, sin normalizar)"
+  exit "$rcsonda"
 fi
-echo "interpretacion_segun_rc: 0=PASS_agregado 1=no_PASS_o_dependencia 2=uso_incorrecto"
+
+echo "resultado_sonda=PASS"
+echo "resultado_global=PASS"
+echo "c6_salida=0"
+exit 0
 ```
 
 **Por qué la captura conserva los valores originales (`H-02`, explicación estática):**
@@ -1194,15 +1232,29 @@ echo "interpretacion_segun_rc: 0=PASS_agregado 1=no_PASS_o_dependencia 2=uso_inc
 | `set -e` se restaura según `$-` | no se cambian las opciones del bloque más allá del pipeline |
 | ambos códigos se escriben en `logs/run_rc.txt` | evidencia aunque uno de los dos falle |
 
-**Salida esperada:** `rc_run` ∈ {0, 1} y `rc_helper=0`.
-**Aborta:** cualquier precondición fallida (sin crear ni corregir nada), `rc_helper≠0` (A-19) o
-imposibilidad de capturar los dos códigos (A-24).
-**No hace:** no usa `--dir-compartido`, no borra, no repite si falló, **no declara PASS** cuando
-`rc_run≠0` ni cuando `rc_helper≠0`.
+**H-02 (PREP-05) — el resultado de la sonda decide la salida de C6:**
+
+| Situación | `logs/run_rc.txt` | Etiquetas derivadas | Salida de C6 |
+| --- | --- | --- | --- |
+| sonda y helper en `0` | `rc_run=0`, `rc_helper=0` | `resultado_sonda=PASS`, `resultado_global=PASS` | **0** |
+| sonda ≠ 0 (helper `0`) | códigos **originales**, sin normalizar | `resultado_sonda=NO_PASS`, `resultado_global=NO_PASS` | **`rc_run` original** (≠ 0) |
+| helper ≠ 0 | códigos **originales** si se pudieron escribir | `NO_PASS` | 1 (A-19) |
+| evidencia obligatoria no escribible | sin registro; los dos códigos van a `stderr` | — | 1 (A-19) |
+| códigos no capturables o no numéricos | — | — | 1 (A-24) |
+
+`resultado_sonda` y `resultado_global` son **etiquetas de interpretación derivadas**, no códigos. El
+código de salida de C6 es el **de la sonda** cuando ésta falla —nunca se normaliza a `1`— y `0` sólo
+si sonda y helper terminaron en `0`. Después de `exit "$rcsonda"` no hay ninguna sentencia, de modo
+que **no existe ruta** por la que C6 termine en `0` con una sonda fallida.
+
+**Aborta:** cualquier precondición fallida (sin crear ni corregir nada), `rc_helper≠0` (A-19),
+evidencia obligatoria no escribible (A-19) o captura imposible/no numérica (A-24).
+**No hace:** no usa `--dir-compartido`, no borra, no repite si falló, no emplea `|| true`, no
+desactiva `pipefail`, **no declara PASS** cuando `rc_run≠0` ni cuando `rc_helper≠0`.
 
 ---
 
-## C7 — Sellado de la evidencia (sólo lectura + registro) — **rediseñado (H-01 y H-03)**
+## C7 — Sellado de la evidencia (sólo lectura + registro) — **rediseñado (H-01, H-03 de PREP-04 y PREP-05)**
 
 **Orden inequívoco** (cada paso verificado antes del siguiente):
 
@@ -1213,11 +1265,11 @@ imposibilidad de capturar los dos códigos (A-24).
 | 2 | comprobar que `registro/control/` **no** existe, incluido **enlace roto** | A-19 |
 | 3 | crear `registro/control/` con `mkdir` (**exclusivo**, no sigue enlaces finales) | A-19 |
 | 4 | confirmar que es un directorio real y que se resuelve donde debe | A-19 |
-| 5 | **congelar** inventario inicial (rutas + metadatos) | `FAIL_*` |
-| 6 | pasada 1 de hash sobre la lista congelada | `FAIL_LECTURA` |
-| 7 | pasada 2 sobre **la misma** lista | `FAIL_LECTURA` |
-| 8 | comparar las dos pasadas byte a byte | `FAIL_INESTABLE` |
-| 9 | **inventario final** con las mismas reglas y comparación con el congelado | `FAIL_INVENTARIO*` |
+| 5 | **congelar** inventario inicial (ficheros regulares **y directorios**, con metadatos) | `FAIL_*` |
+| 6 | pasada 1: hash de los ficheros congelados **y** registro de directorios | `FAIL_LECTURA` |
+| 7 | pasada 2: lo mismo sobre **la misma** lista congelada | `FAIL_LECTURA` |
+| 8 | comparar hashes entre pasadas **y** directorios entre pasadas | `FAIL_INESTABLE` / `FAIL_INESTABLE_DIRECTORIOS` |
+| 9 | **inventario final** con las mismas reglas y comparación con el congelado (ficheros **y** directorios) | `FAIL_INVENTARIO*` |
 | 10 | escribir `listado.txt` y, **lo más tarde posible**, el estado | — |
 
 > **H-01.** En PREP-03 el script escribía en `registro/control/` sin que nadie hubiera creado el
@@ -1307,7 +1359,7 @@ mkdir -m 700 registro/control || { echo "ABORTO A-19: no se pudo crear registro/
 [ "$(cd registro/control && pwd -P)" = "$SESION/registro/control" ] \
   || { echo "ABORTO A-19: registro/control se resuelve fuera de la sesión"; exit 1; }
 
-# 5-10) inventario congelado, dos pasadas, inventario final y estado
+# 5-10) inventario congelado (ficheros y directorios), dos pasadas, inventario final y estado
 rc=0
 python -B - <<'PY' || rc=$?
 import difflib, hashlib, os, stat, sys
@@ -1336,8 +1388,7 @@ def escribir(ruta, texto):
 
 def estado(nombre, detalle, extra=""):
     """Se escribe lo mas tarde posible: es la conclusion del sellado."""
-    escribir(f"{CONTROL}/sellado_estado.txt",
-             f"sellado={nombre}\ndetalle={detalle}\n{extra}")
+    escribir(f"{CONTROL}/sellado_estado.txt", f"sellado={nombre}\ndetalle={detalle}\n{extra}")
     print(f"sellado={nombre}")
     print(f"detalle={detalle}")
 
@@ -1350,39 +1401,92 @@ def abortar(nombre, detalle, archivo=None, contenido=None):
 
 
 def fallo_walk(exc):
-    """os.walk silencia errores por defecto: aqui se convierten en FAIL_* y aborto."""
+    """os.walk silencia errores por defecto: aqui se convierten en fallo explicito."""
     abortar("FAIL_ENUMERACION", "no se pudo enumerar una parte del arbol",
             "errores.txt", f"enumeracion_fallida: {exc!r}\n")
 
 
-def inventariar():
-    """Mismas reglas de clasificacion y exclusion que el inventario inicial."""
-    regulares, enlaces, otros = [], [], []
+def lstat(ruta):
+    """Un fallo de inspeccion es un FAIL explicito, nunca 'no hay nada'."""
+    try:
+        return os.lstat(ruta)
+    except OSError as exc:
+        abortar("FAIL_LSTAT", f"no se pudo inspeccionar {ruta}",
+                "errores.txt", f"lstat_fallido: {ruta}: {exc!r}\n")
+
+
+def linea_fichero(t):
+    p, s, m, k = t
+    return f"file\t{s}\t{m}\t{oct(k)}\t{p}"
+
+
+def linea_directorio(t):
+    # El tamano NO se registra para directorios: st_size de un directorio depende del sistema de
+    # archivos (multiplos de bloque en ext4, valores arbitrarios en f2fs/FUSE) y no identifica su
+    # contenido. Se registran modo y mtime_ns, y la identidad la da la ruta relativa.
+    p, m, k = t
+    return f"dir\t-\t{m}\t{oct(k)}\t{p}"
+
+
+def manifiesto(ficheros, dirs):
+    """Orden determinista por ruta relativa; el tipo va como primer campo."""
+    pares = [(t[0], linea_fichero(t)) for t in ficheros]
+    pares += [(t[0], linea_directorio(t)) for t in dirs]
+    pares.sort(key=lambda par: par[0])
+    return "".join(linea + "\n" for _, linea in pares)
+
+
+def recorrer():
+    """Un unico recorrido con las mismas reglas para ficheros y directorios.
+
+    No sigue enlaces simbolicos ni desciende por ellos; registro/control queda excluido.
+    Devuelve listas ordenadas por ruta relativa:
+      ficheros [(ruta, size, mtime_ns, mode)], dirs [(ruta, mtime_ns, mode)],
+      enlaces [ruta], otros [ruta]
+    """
+    ficheros, dirs, enlaces, otros = [], [], [], []
     for base in EVID:
-        for raiz, dirs, ficheros in os.walk(base, followlinks=False, onerror=fallo_walk):
-            for nombre in sorted(dirs):
+        st = lstat(base)
+        if stat.S_ISLNK(st.st_mode):
+            enlaces.append(base)
+            continue
+        if not stat.S_ISDIR(st.st_mode):
+            otros.append(base)
+            continue
+        dirs.append((base, int(st.st_mtime_ns), stat.S_IMODE(st.st_mode)))
+        for raiz, subdirs, nombres in os.walk(base, followlinks=False, onerror=fallo_walk):
+            for nombre in sorted(subdirs):
                 p = os.path.join(raiz, nombre)
+                if p == CONTROL:
+                    continue
                 if os.path.islink(p):
                     enlaces.append(p)
-            dirs[:] = [
-                d for d in sorted(dirs)
-                if not os.path.islink(os.path.join(raiz, d))
-                and os.path.join(raiz, d) != CONTROL
+                    continue
+                st = lstat(p)
+                if stat.S_ISDIR(st.st_mode):
+                    dirs.append((p, int(st.st_mtime_ns), stat.S_IMODE(st.st_mode)))
+                else:
+                    otros.append(p)
+            subdirs[:] = [
+                d for d in sorted(subdirs)
+                if os.path.join(raiz, d) != CONTROL
+                and not os.path.islink(os.path.join(raiz, d))
             ]
-            for nombre in sorted(ficheros):
+            for nombre in sorted(nombres):
                 p = os.path.join(raiz, nombre)
                 if p == CONTROL or p.startswith(CONTROL + os.sep):
                     continue
                 if os.path.islink(p):
                     enlaces.append(p)
                     continue
-                st = os.lstat(p)
+                st = lstat(p)
                 if stat.S_ISREG(st.st_mode):
-                    regulares.append((p, st.st_size, int(st.st_mtime_ns), stat.S_IMODE(st.st_mode)))
+                    ficheros.append((p, st.st_size, int(st.st_mtime_ns), stat.S_IMODE(st.st_mode)))
                 else:
                     otros.append(p)
-    regulares.sort(key=lambda t: t[0])
-    return regulares, sorted(enlaces), sorted(otros)
+    ficheros.sort(key=lambda t: t[0])
+    dirs.sort(key=lambda t: t[0])
+    return ficheros, dirs, sorted(enlaces), sorted(otros)
 
 
 # 1) la raiz de la sesion solo admite los cuatro directorios previstos
@@ -1395,24 +1499,23 @@ if entradas != RAIZ_ESPERADA:
     abortar("FAIL_ENTRADAS_INESPERADAS", "la raiz de la sesion contiene entradas no previstas",
             "raiz_inesperada.txt", "\n".join(entradas) + "\n")
 
-# 2) inventario inicial congelado (lista + metadatos) — antes de cualquier pasada
-inv1, enl1, otr1 = inventariar()
+# 2) inventario inicial congelado: ficheros regulares Y directorios (incluidos los vacios)
+f1, d1, enl1, otr1 = recorrer()
 if enl1:
     abortar("FAIL_ENLACE", "hay enlaces simbolicos dentro de la evidencia",
             "errores.txt", "enlaces_simbolicos:\n" + "\n".join(enl1) + "\n")
 if otr1:
-    abortar("FAIL_TIPO", "hay ficheros que no son regulares",
+    abortar("FAIL_TIPO", "hay entradas que no son ficheros regulares ni directorios",
             "errores.txt", "tipos_no_regulares:\n" + "\n".join(otr1) + "\n")
-if not inv1:
-    abortar("FAIL_VACIO", "el universo de sellado esta vacio: no hay evidencia que sellar")
+if not f1:
+    abortar("FAIL_VACIO", "el universo de sellado no contiene ficheros regulares")
 
-rutas = [t[0] for t in inv1]
+rutas = [t[0] for t in f1]
 escribir(f"{CONTROL}/sellado_lista.txt", "\n".join(rutas) + "\n")
-escribir(f"{CONTROL}/sellado_metadatos.txt",
-         "".join(f"{s}\t{m}\t{oct(k)}\t{p}\n" for p, s, m, k in inv1))
+escribir(f"{CONTROL}/sellado_metadatos.txt", manifiesto(f1, d1))
 
 
-# 3) dos pasadas sobre exactamente la misma lista congelada
+# 3) dos pasadas sobre la lista congelada; los directorios se registran en AMBAS
 def hashear(lista):
     salida = []
     for p in lista:
@@ -1426,45 +1529,83 @@ def hashear(lista):
     return "\n".join(salida) + ("\n" if salida else "")
 
 
-t1 = hashear(rutas)
-escribir(f"{CONTROL}/hashes_1.txt", t1)
-t2 = hashear(rutas)
-escribir(f"{CONTROL}/hashes_2.txt", t2)
+def pasada(n):
+    h = hashear(rutas)
+    escribir(f"{CONTROL}/hashes_{n}.txt", h)
+    fc, dc, enlc, otc = recorrer()
+    if enlc or otc:
+        abortar("FAIL_INVENTARIO_ENLACE",
+                "aparecieron enlaces o tipos no previstos durante el sellado",
+                "errores.txt",
+                "enlaces:\n" + "\n".join(enlc) + "\ntipos:\n" + "\n".join(otc) + "\n")
+    d = manifiesto([], dc)
+    escribir(f"{CONTROL}/directorios_{n}.txt", d)
+    return h, d
 
-if t1 != t2:
-    diff = "".join(difflib.unified_diff(t1.splitlines(True), t2.splitlines(True),
+
+h1, dl1 = pasada(1)
+h2, dl2 = pasada(2)
+
+if h1 != h2:
+    diff = "".join(difflib.unified_diff(h1.splitlines(True), h2.splitlines(True),
                                         "hashes_1.txt", "hashes_2.txt"))
     abortar("FAIL_INESTABLE", "los hashes difieren entre dos pasadas consecutivas",
             "hashes.diff", diff)
 
+if dl1 != dl2:
+    diff = "".join(difflib.unified_diff(dl1.splitlines(True), dl2.splitlines(True),
+                                        "directorios_1.txt", "directorios_2.txt"))
+    abortar("FAIL_INESTABLE_DIRECTORIOS",
+            "el conjunto de directorios cambio entre las dos pasadas",
+            "directorios.diff", diff)
+
 # 4) inventario FINAL: mismo recorrido y mismas reglas, al final de todo
-inv2, enl2, otr2 = inventariar()
+f2, d2, enl2, otr2 = recorrer()
 if enl2 or otr2:
-    abortar("FAIL_INVENTARIO_ENLACE", "aparecieron enlaces o tipos no regulares durante el sellado",
-            "errores.txt", "enlaces:\n" + "\n".join(enl2) + "\ntipos:\n" + "\n".join(otr2) + "\n")
+    abortar("FAIL_INVENTARIO_ENLACE",
+            "aparecieron enlaces o tipos no previstos al final del sellado",
+            "errores.txt",
+            "enlaces:\n" + "\n".join(enl2) + "\ntipos:\n" + "\n".join(otr2) + "\n")
 
-mapa1 = {p: (s, m, k) for p, s, m, k in inv1}
-mapa2 = {p: (s, m, k) for p, s, m, k in inv2}
-nuevos = sorted(set(mapa2) - set(mapa1))
-faltan = sorted(set(mapa1) - set(mapa2))
-cambiados = sorted(p for p in set(mapa1) & set(mapa2) if mapa1[p] != mapa2[p])
+escribir(f"{CONTROL}/inventario_final.txt", manifiesto(f2, d2))
 
-escribir(f"{CONTROL}/inventario_final.txt",
-         "".join(f"{s}\t{m}\t{oct(k)}\t{p}\n" for p, s, m, k in inv2))
+mf1 = {t[0]: t[1:] for t in f1}
+mf2 = {t[0]: t[1:] for t in f2}
+md1 = {t[0]: t[1:] for t in d1}
+md2 = {t[0]: t[1:] for t in d2}
 
-if nuevos or faltan or cambiados:
-    detalle = ["nuevos:"] + nuevos + ["eliminados_o_renombrados:"] + faltan + ["metadatos_cambiados:"] + cambiados
+
+def diferencias(antes, despues):
+    nuevos = sorted(set(despues) - set(antes))
+    faltan = sorted(set(antes) - set(despues))
+    cambian = sorted(p for p in set(antes) & set(despues) if antes[p] != despues[p])
+    return nuevos, faltan, cambian
+
+
+nf, ff, cf = diferencias(mf1, mf2)
+nd, fd, cd = diferencias(md1, md2)
+
+if nf or ff or cf or nd or fd or cd:
+    detalle = (["ficheros_nuevos:"] + nf
+               + ["ficheros_eliminados_o_renombrados:"] + ff
+               + ["ficheros_metadatos_cambiados:"] + cf
+               + ["directorios_nuevos:"] + nd
+               + ["directorios_eliminados_o_renombrados:"] + fd
+               + ["directorios_metadatos_cambiados:"] + cd)
     abortar("FAIL_INVENTARIO", "el inventario final difiere del inventario congelado",
             "discrepancias.txt", "\n".join(detalle) + "\n")
 
-# 5) listado de metadatos y, por ultimo, el estado
-lineas = [f"{s}\t{oct(k)}\t{p}" for p, s, m, k in inv1]
-escribir(f"{CONTROL}/listado.txt", "\n".join(lineas) + "\n")
+# 5) listado tipado de metadatos y, por ultimo, el estado
+lineas = [linea_fichero(t) for t in f1] + [linea_directorio(t) for t in d1]
+lineas.sort(key=lambda linea: linea.rsplit("\t", 1)[-1])
+escribir(f"{CONTROL}/listado.txt", "".join(linea + "\n" for linea in lineas))
 
-estado("OK", "dos pasadas identicas e inventario final identico al congelado",
-       f"ficheros={len(rutas)}\ncontrol_excluido={CONTROL}\n"
-       f"snapshot_atomico=false\nexclusividad_frente_a_terceros=false\n")
-print(f"ficheros={len(rutas)}")
+estado("OK", "dos pasadas identicas (hashes y directorios) e inventario final identico al congelado",
+       f"ficheros={len(rutas)}\ndirectorios={len(d1)}\ncontrol_excluido={CONTROL}\n"
+       "metadatos_directorio=mtime_ns,mode\n"
+       "metadatos_directorio_size=no_registrado\n"
+       "snapshot_atomico=false\nexclusividad_frente_a_terceros=false\n")
+print(f"ficheros={len(rutas)} directorios={len(d1)}")
 PY
 
 echo "--- estado del sellado ---"
@@ -1479,24 +1620,56 @@ echo "sellado=OK"
 
 | Conjunto | Contenido | Motivo |
 | --- | --- | --- |
-| **Universo** | ficheros **regulares** bajo `privado/`, `json/`, `logs/` y `registro/`, **excepto** `registro/control/**` | es la evidencia de la sesión |
-| **Excluido** | `registro/control/**`: `sellado_lista.txt`, `sellado_metadatos.txt`, `hashes_1.txt`, `hashes_2.txt`, `hashes.diff`, `inventario_final.txt`, `discrepancias.txt`, `listado.txt`, `errores.txt`, `raiz_inesperada.txt`, `sellado_estado.txt` | es el **aparato de sellado**: hashearlo crearía autorreferencia; se conserva para auditoría |
-| **Rechazado (falla)** | enlaces simbólicos (incluidos los **rotos**) y cualquier tipo no regular | no se siguen enlaces; su presencia es `FAIL_*` |
+| **Universo** | **ficheros regulares y directorios** (también los **vacíos**) bajo `privado/`, `json/`, `logs/` y `registro/`, **excepto** `registro/control/**` | es la evidencia de la sesión |
+| **Raíces registradas** | los propios `privado/`, `json/`, `logs/` y `registro/` se registran como directorios | una sustitución de cualquiera de ellos es una modificación observable |
+| **No registrado** | la raíz de la sesión (cubierta por el listado de la raíz, paso 1 del script) | no forma parte del universo de evidencia |
+| **Excluido** | `registro/control/**`: `sellado_lista.txt`, `sellado_metadatos.txt`, `hashes_1.txt`, `hashes_2.txt`, `hashes.diff`, `directorios_1.txt`, `directorios_2.txt`, `directorios.diff`, `inventario_final.txt`, `discrepancias.txt`, `listado.txt`, `errores.txt`, `raiz_inesperada.txt`, `sellado_estado.txt` | es el **aparato de sellado**: inventariarlo crearía autorreferencia; se conserva para auditoría |
+| **Rechazado (falla)** | enlaces simbólicos (incluidos los **rotos**) y cualquier tipo no regular ni directorio | no se siguen enlaces; su presencia es `FAIL_*` |
 
-**H-03 — detección de cambios tras congelar el inventario:**
+**Formato del inventario (tipo explícito, orden determinista):**
+
+| Fichero | Líneas |
+| --- | --- |
+| `sellado_metadatos.txt` (congelado) | `file<TAB><size><TAB><mtime_ns><TAB><modo octal><TAB><ruta>` y `dir<TAB>-<TAB><mtime_ns><TAB><modo octal><TAB><ruta>` |
+| `directorios_1.txt` / `directorios_2.txt` | sólo líneas `dir …`, mismas columnas |
+| `inventario_final.txt` | mismas líneas `file`/`dir` que el congelado |
+| `listado.txt` | las mismas líneas tipadas del inventario congelado, ordenadas por ruta |
+
+El campo de tamaño es `-` para los directorios: **no se registra `st_size`** porque depende del
+sistema de archivos (múltiplos de bloque en ext4, valores arbitrarios en f2fs/FUSE) y no identifica
+el contenido de un directorio.
+
+**Metadatos registrados y por qué (H-03 de PREP-05):**
+
+| Campo | Ficheros | Directorios | Justificación |
+| --- | --- | --- | --- |
+| tipo (`file`/`dir`) | sí | sí | distingue tipos sin ambigüedad y permite comparar por tipo |
+| ruta relativa | sí | sí | identidad estable y orden determinista |
+| `size` | sí | **no** (`-`) | en ficheros es contenido; en directorios depende del FS y no lo identifica |
+| `mtime_ns` | sí | sí | en un directorio cambia cuando se crea, borra o renombra una entrada |
+| `mode` (permisos) | sí | sí | un cambio de permisos es una modificación observable |
+| inodo/dispositivo | no | no | no es portátil entre montajes ni copias; no aporta a la comparación |
+
+**H-03 — detección de cambios tras congelar el inventario (ficheros y directorios):**
 
 | Comprobación | Implementación | Estado si difiere |
 | --- | --- | --- |
-| ficheros **nuevos** | `set(inventario_final) - set(inventario_inicial)` sobre rutas relativas | `FAIL_INVENTARIO` |
-| **eliminados o renombrados** | diferencia inversa (un renombrado aparece como eliminado + nuevo) | `FAIL_INVENTARIO` |
-| **metadatos cambiados** | `(size, mtime_ns, mode)` por ruta, comparados uno a uno | `FAIL_INVENTARIO` |
-| **cambios de tipo** | el clasificador sólo acepta `S_ISREG`; lo demás va a `enlaces`/`otros` | `FAIL_TIPO` / `FAIL_INVENTARIO_ENLACE` |
-| enlaces nuevos, incluidos rotos | `os.path.islink` en cada entrada, también en directorios | `FAIL_INVENTARIO_ENLACE` |
-| orden y formato | listas ordenadas, rutas relativas | — |
+| **ficheros nuevos** | `set(final) - set(congelado)` sobre rutas relativas | `FAIL_INVENTARIO` |
+| **directorios nuevos**, también vacíos | idem sobre el conjunto de directorios | `FAIL_INVENTARIO` |
+| **eliminados o renombrados** (ambos tipos) | diferencia inversa; un renombrado aparece como eliminado + nuevo | `FAIL_INVENTARIO` |
+| **metadatos cambiados** | `(size, mtime_ns, mode)` en ficheros y `(mtime_ns, mode)` en directorios | `FAIL_INVENTARIO` |
+| **cambios de tipo** | mapas separados por tipo: un `file` que pasa a `dir` aparece como eliminado + nuevo | `FAIL_INVENTARIO` |
+| **entre las dos pasadas** | `hashes_1` vs `hashes_2` y `directorios_1` vs `directorios_2` | `FAIL_INESTABLE` / `FAIL_INESTABLE_DIRECTORIOS` |
+| **enlaces nuevos**, incluidos rotos | `os.path.islink` en cada entrada, también en subdirectorios | `FAIL_INVENTARIO_ENLACE` |
+| **error de enumeración o inspección** | `onerror` de `os.walk` y `os.lstat` envuelto | `FAIL_ENUMERACION` / `FAIL_LSTAT` (nunca ausencia silenciosa) |
 
 El inventario final se calcula **después** de la segunda pasada y **antes** de escribir
 `listado.txt`/`sellado_estado.txt`, es decir, lo más tarde posible. Si hay discrepancia se escribe
-`control/discrepancias.txt` con el detalle y **no se borra ni se corrige nada**.
+`control/discrepancias.txt` con el detalle por tipo y **no se borra ni se corrige nada**.
+
+**Códigos de fallo de C7:** `FAIL_ENTRADAS_INESPERADAS`, `FAIL_LISTADO_RAIZ`, `FAIL_ENUMERACION`,
+`FAIL_ENLACE`, `FAIL_TIPO`, `FAIL_VACIO`, `FAIL_LECTURA`, `FAIL_LSTAT`, `FAIL_INESTABLE`,
+`FAIL_INESTABLE_DIRECTORIOS`, `FAIL_INVENTARIO`, `FAIL_INVENTARIO_ENLACE`.
 
 **Limitaciones de concurrencia (declaradas, no simuladas):**
 
@@ -1504,17 +1677,21 @@ El inventario final se calcula **después** de la segunda pasada y **antes** de 
    del sistema de archivos.
 2. No se garantiza **exclusividad** frente a otros procesos ni inmunidad a modificaciones
    concurrentes; un cambio posterior a la última comprobación no es detectable dentro de este bloque.
-3. `sellado=OK` significa «dos pasadas idénticas **y** inventario final idéntico al congelado», **no**
+3. `sellado=OK` significa «pasadas idénticas **y** inventario final idéntico al congelado», **no**
    «nada cambió nunca».
-4. No se usan bloqueos, `chattr`, cambios de permisos, limpieza ni mecanismos destructivos para
+4. El inventario de directorios detecta cambios **observables en sus metadatos** (`mtime_ns`, `mode`)
+   y en su existencia; no identifica el contenido de un directorio por sí mismo ni sustituye al hash
+   de los ficheros, que se calcula aparte.
+5. No se usan bloqueos, `chattr`, cambios de permisos, limpieza ni mecanismos destructivos para
    simular exclusividad.
-5. `sellado_estado.txt` incluye `snapshot_atomico=false` y `exclusividad_frente_a_terceros=false`
+6. `sellado_estado.txt` incluye `snapshot_atomico=false` y `exclusividad_frente_a_terceros=false`
    para que la conclusión viaje con el propio artefacto.
 
-**Salida esperada:** `sellado=OK` con `ficheros=<n>` y `registro/control/sellado_estado.txt`.
+**Salida esperada:** `sellado=OK` con `ficheros=<n> directorios=<m>` y `registro/control/sellado_estado.txt`.
 **Aborta (código 1):** entorno no-Termux o root (barrera), sesión o directorios inválidos, control
-preexistente, fallo de `mkdir`, entradas inesperadas, fallo de enumeración, enlaces o tipos no
-regulares, universo vacío, fallo de lectura, hashes inestables o inventario final distinto.
+preexistente, fallo de `mkdir`, entradas inesperadas, fallo de enumeración o de `lstat`, enlaces o
+tipos no admitidos, universo sin ficheros regulares, fallo de lectura, hashes o directorios inestables
+entre pasadas, o inventario final distinto del congelado.
 **No hace:** no modifica la evidencia, no reejecuta el sellado en la misma sesión, no toca la sonda.
 
 ---
@@ -1639,10 +1816,16 @@ vacíos. Si algo de eso falla, C5 queda **PENDIENTE** (`NOT_RUN`).
 C6 y C8 usan `set -uo pipefail` (sin `-e`) porque necesitan **capturar** el código de salida de la
 sonda; todas las precondiciones se comprueban con `exit` explícito antes de invocarla.
 
-**Captura de códigos (H-02):** tras el pipeline se copia el arreglo completo en una sola orden —
-`pipeline_status=("${PIPESTATUS[@]}")` — y sólo después se leen `[0]` y `[1]`. Dos asignaciones
+**Captura de códigos (H-02 de PREP-04):** tras el pipeline se copia el arreglo completo en una sola
+orden —`pipeline_status=("${PIPESTATUS[@]}")`— y sólo después se leen `[0]` y `[1]`. Dos asignaciones
 sucesivas sobre `PIPESTATUS` perderían el segundo código, porque la primera ya reemplaza el arreglo.
 El estado de `errexit` se guarda con `case "$-"` y se restaura después del pipeline.
+
+**Propagación del resultado (H-02 de PREP-05):** los códigos se escriben en `logs/run_rc.txt` **sin
+normalizar**, junto a dos etiquetas derivadas (`resultado_sonda`, `resultado_global`). Si `rc_run` ≠ 0,
+C6 termina con `exit "$rcsonda"` —el código **original** de la sonda, no un `1` normalizado— y no queda
+ninguna sentencia ejecutable después. `1` se reserva para los abortos técnicos (A-19/A-24) y `3` para
+`NOT_READY`. `|| true` y la desactivación de `pipefail` están prohibidos en este bloque.
 
 ---
 
@@ -1660,6 +1843,7 @@ El estado de `errexit` se guarda con `case "$-"` y se restaura después del pipe
 | aborto si el destino no está vacío | C1, C5 (post), C6, C8 |
 | aborto si falta un directorio requerido (no se crea) | C6 |
 | aborto si hay enlaces en la evidencia o en la sesión | C6, C7 |
+| propagación del código de la sonda en C6 (`exit "$rcsonda"`, sin normalizar) | C6 |
 | `umask 077` | todos |
 | `python -B` (sin `__pycache__`) | C0-PREP, C0, C1, C3, C4, C5, C6, C7, C8 |
 | importación del módulo de la candidata: **ninguna** | todos |
@@ -1676,5 +1860,8 @@ El estado de `errexit` se guarda con `case "$-"` y se restaura después del pipe
   barrera y sellado de C7) compilan con `compile()`, sin ejecutarse.
 - Los **11** bloques que definen y llaman a `barrera_entorno` se han contado uno a uno (§A.5 + los
   diez bloques del protocolo).
+- Revisión estática específica de PREP-05: C6 no tiene sentencias ejecutables después de
+  `exit "$rcsonda"`; el inventario de C7 escribe `directorios_1.txt` y `directorios_2.txt` en pasadas
+  distintas y compara ambas; no hay `|| true` en ningún bloque.
 - Esa comprobación **no** es prueba de ejecución ni de comportamiento: no se ejecutó ningún bloque,
   no se ejecutó la sonda y no se probó nada en Android.

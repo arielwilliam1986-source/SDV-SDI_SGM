@@ -6,8 +6,9 @@ PC-02 para su validación **futura** en Poco X6 Pro (Android 16 / HyperOS 3, Ter
 accedió al teléfono, **no** se instaló nada.
 **Estado global de los ocho entregables:** `NOT_RUN` en lo dinámico (salvo M-13, `UNKNOWN` por
 limitación de plataforma); `COMPLETADO` en lo documental.
-**Revisión vigente:** PC-02-ANDROID-PREP-04 — corrige los hallazgos H-01…H-04 de la auditoría de
-Cris sobre PREP-03 (commit base `1b521b5…`).
+**Revisión vigente:** PC-02-ANDROID-PREP-05 — corrige los dos puntos pendientes de PREP-04
+(propagación del código de la sonda en C6 e inventario de directorios en C7), commit base `b1c8cf8…`.
+Siguen vigentes las correcciones H-01…H-04 de PREP-04.
 
 ---
 
@@ -87,6 +88,16 @@ su comportamiento en ejecución es `NOT_RUN` (y su portabilidad a bionic, `UNKNO
 **Estado de estas correcciones:** sintáctico y de revisión estática. Ni la barrera, ni C6, ni C7 se
 han ejecutado: su comportamiento real es `NOT_RUN` (y su portabilidad a bionic, `UNKNOWN`).
 
+## 2quinquies. Correcciones PREP-05 (auditoría de Cris sobre PREP-04)
+
+| Hallazgo | Defecto real | Corrección | Documentos |
+| --- | --- | --- | --- |
+| **H-02** | C6 registraba `resultado_sonda=NO_PASS` pero **terminaba en `0`**: éxito falso con sonda fallida | se escriben los códigos **originales** y las etiquetas `resultado_sonda`/`resultado_global` en `logs/run_rc.txt`; si `rc_run≠0`, C6 hace `exit "$rcsonda"` (mismo código, sin normalizar) y no queda sentencia ejecutable después; fallo de la evidencia obligatoria ⇒ A-19, nunca PASS | `COMANDOS_TERMUX_PROPUESTOS.md` §C6 y §B.2; `PROTOCOLO_TERMUX.md` P2; `MATRIZ_PASS_FAIL_UNKNOWN.md` §5 |
+| **H-03** | el inventario no registraba directorios: los **vacíos** eran invisibles y su creación/borrado/renombrado no se detectaba | inventario con **tipo explícito** (`file`/`dir`) y orden determinista; directorios registrados en el congelado y en **ambas** pasadas (`directorios_1.txt`, `directorios_2.txt`); comparación de existencia y de `mtime_ns`/`mode` (sin `st_size`, que depende del FS); nuevos `FAIL_INESTABLE_DIRECTORIOS` y `FAIL_LSTAT`; enlaces siguen sin seguirse | `COMANDOS_TERMUX_PROPUESTOS.md` §C7; `PROTOCOLO_TERMUX.md` P4 y §7; `MATRIZ_PASS_FAIL_UNKNOWN.md` §5; `RIESGOS_Y_CONDICIONES_ABORTO.md` R-28 |
+
+**Estado de estas correcciones:** revisión estática y sintáctica. Ni C6 ni C7 se han ejecutado: su
+comportamiento sigue siendo `NOT_RUN`, y la ejecución en el dispositivo sigue sin autorización.
+
 ## 3. Hallazgos
 
 Clase: `DOCUMENTED_FACT` (D), `EXPERIMENTAL_RESULT` (E), `THEORETICAL_DEDUCTION` (T),
@@ -139,7 +150,7 @@ Sin los seis puntos, el estado máximo es `UNKNOWN`.
 | Repositorio | `arielwilliam1986-source/SDV-SDI_SGM` |
 | Rama | `arena/745dadaf-sdv-sdi-sgm` |
 | Commit base (AT-01-R4) | `359bc06a591b4c142f4ea54c0979778f093817c5` |
-| Commit base de esta revisión | `1b521b5a612dc60adeed4f6cad6baad95a80414b` (PC-02-ANDROID-PREP-03) |
+| Commit base de esta revisión | `b1c8cf871b2874c0752abc09b3ce96ee11c7ea1b` (PC-02-ANDROID-PREP-04) |
 | Candidata revisada | `AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py`, `1.5.0-at01r4`, SHA-256 `a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266` |
 | Fuente congelada | `herramientas/fase0_termux_6g1/sonda_pc02_soundfile_io.py`, SHA-256 `428f43e669471504a7e53d2ca57869c300f23659e113fc3f5f49479c7105081f`, blob `6a07dbdc…8618` — **intacta** |
 | Artefactos históricos | `AT01_R2/`, `AT01_R3/`, `AT01_R4/` — **no modificados** |
@@ -205,8 +216,13 @@ anteriores.
    `DOCUMENTED_FACT` POSIX, pero no se probó en el sistema de archivos del dispositivo (`UNKNOWN`).
 10. **Barrera no ejercitada:** las comprobaciones de Termux (`PREFIX`, `HOME`, `id -u`) son
     estáticas; no se ejecutaron en el dispositivo (`U-12`).
-11. **Captura de códigos y inventario final no ejercitados:** H-02 y H-03 están razonados y
-    compilados, no ejecutados; su comportamiento es `NOT_RUN`.
+11. **Captura de códigos e inventario final no ejercitados:** las correcciones de PREP-04 y PREP-05
+    están razonadas y compiladas, no ejecutadas; su comportamiento es `NOT_RUN`.
+12. **Inventario de directorios no ejercitado:** la detección de directorios vacíos creados o
+    borrados entre pasadas depende de `mtime_ns`/`mode` observados; no se probó en el sistema de
+    archivos del dispositivo (`UNKNOWN`).
+13. **Propagación del código de salida no ejercitada:** `exit "$rcsonda"` es correcto por
+    construcción, pero no se ha observado una ejecución real con sonda fallida.
 
 ---
 

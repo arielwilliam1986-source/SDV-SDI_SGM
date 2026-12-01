@@ -203,8 +203,11 @@ status_final =
 | B1 WAV / B1 FLAC | JSON | ☐ |
 | B2 WAV / B2 FLAC | JSON | ☐ |
 | Códigos de la sonda y del helper | `logs/run_rc.txt` (`rc_run`, `rc_helper`) | ☐ |
+| Etiquetas derivadas coherentes con los códigos | `logs/run_rc.txt` (`resultado_sonda`, `resultado_global`) | ☐ |
+| C6 terminó con el código de la sonda (no normalizado) | código de salida del bloque C6 | ☐ |
 | Hashes estables en dos pasadas | `registro/control/hashes_1.txt` vs `hashes_2.txt` | ☐ |
-| Sellado concluido (pasadas + inventario final) | `registro/control/sellado_estado.txt` | ☐ |
+| Directorios registrados en ambas pasadas e idénticos | `registro/control/directorios_1.txt` vs `directorios_2.txt` | ☐ |
+| Sellado concluido (pasadas + inventario final de ficheros y directorios) | `registro/control/sellado_estado.txt` + `inventario_final.txt` | ☐ |
 | Árbol intacto tras el cierre | `registro/control/listado.txt` | ☐ |
 | Criterios `UNKNOWN` enumerados con la evidencia faltante | informe de sesión | ☐ |
 

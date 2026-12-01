@@ -2,13 +2,16 @@
 
 **Estado:** protocolo **propuesto**. No ejecutado. Ninguna parte de este documento ha sido
 probada en Android ni en Termux; los comandos están en `COMANDOS_TERMUX_PROPUESTOS.md`.
+**Estado de ejecución:** `NOT_EXECUTED` — ningún bloque P0–P5 ni los bloques C0–C8 se han ejecutado;
+todos los criterios dinámicos siguen en `NOT_RUN` (salvo M-13, `UNKNOWN`).
 **Candidata:** `AT01_R4/candidata/sonda_pc02_soundfile_io_at01r4.py`, versión `1.5.0-at01r4`,
 SHA-256 `a340b099630ebb5ba6884a698a934d2040b666e4dac1effb14cb545e6dd7b266`.
 **Base:** commit `359bc06a591b4c142f4ea54c0979778f093817c5` (AT-01-R4);
 preparación revisada en `d60babe51a962fd019c98b860ed3701750f1e4f7` (PC-02-ANDROID-PREP-01).
-**Revisión vigente:** PC-02-ANDROID-PREP-04 (correcciones H-01…H-04 de la auditoría sobre PREP-03:
-creación del directorio de control en C7, captura íntegra de `PIPESTATUS` en C6, inventario final del
-sellado y **barrera de entorno** Termux/no-root obligatoria).
+**Revisión vigente:** PC-02-ANDROID-PREP-05 (correcciones de la auditoría sobre PREP-04: propagación
+del código de la sonda en C6 —sin éxito falso cuando la sonda falla— e inventario de **directorios**,
+incluidos los vacíos, en las dos pasadas y en el inventario final de C7). Siguen vigentes las
+correcciones H-01…H-04 de PREP-04.
 **Prohibido en esta misión:** ejecutar la sonda, su `main()`, pruebas, instalaciones o cualquier
 acción sobre el teléfono. Este documento describe **lo que se hará después**, con autorización.
 
@@ -140,8 +143,10 @@ y criterio de parada.
   siguen vacíos. Si esa acreditación no se cumple, C5 queda **PENDIENTE (`NOT_RUN`)** y no se ejecuta.
 - Ejecución real: `--ejecutar-sonda-fase0 --dir-privado <…>/privado --json-out <…>/json/resultado.json`.
 - La salida estándar y de error se guarda en `logs/`.
-- Código de salida registrado explícitamente (0 = PASS agregado; 1 = no PASS o dependencia
-  ausente; 2 = falta `--dir-*`).
+- Código de salida registrado explícitamente en `logs/run_rc.txt` (`rc_run`, `rc_helper`) con las
+  etiquetas derivadas `resultado_sonda`/`resultado_global`; **C6 termina con el código original de la
+  sonda** cuando éste no es 0 (0 = PASS agregado; 1 = no PASS o dependencia ausente; 2 = falta
+  `--dir-*`), y sólo usa 1 para sus propios abortos técnicos.
 - **Parada:** al terminar (éxito o no). **No** se borra nada; **no** se reintenta en la misma raíz.
 
 ### Bloque P3 — Ejecución compartida (opcional, requiere autorización específica)
@@ -156,12 +161,16 @@ y criterio de parada.
   del manifiesto por descuido).
 - **Creación exclusiva** de `registro/control/` (`mkdir`), con confirmación de que es un directorio
   real y de que se resuelve dentro de la sesión.
-- **Congelación del universo**: lista única de rutas relativas, ordenada, más los metadatos
-  (tamaño, `mtime_ns`, modo) antes de cualquier pasada.
-- Dos pasadas de SHA-256 **sobre esa misma lista**, con comparación byte a byte entre manifiestos.
-- **Inventario final** con las mismas reglas: nuevos, eliminados/renombrados, cambios de metadatos,
-  cambios de tipo y enlaces ⇒ `FAIL_INVENTARIO*`; `OK` sólo si es idéntico al congelado.
-- Listado de metadatos por ruta y estado final escrito lo más tarde posible.
+- **Congelación del universo**: lista única de rutas relativas ordenada, más los metadatos de los
+  ficheros (`size`, `mtime_ns`, modo) y de los **directorios** (`mtime_ns`, modo; **no** su `size`,
+  que depende del sistema de archivos y no identifica su contenido) antes de cualquier pasada.
+- Dos pasadas de SHA-256 **sobre esa misma lista** y, en cada pasada, registro de los directorios
+  (`directorios_1.txt`, `directorios_2.txt`), con comparación byte a byte entre manifiestos y entre
+  registros de directorios.
+- **Inventario final** con las mismas reglas para ficheros **y directorios**, incluidos los vacíos:
+  nuevos, eliminados/renombrados, cambios de metadatos, cambios de tipo y enlaces ⇒
+  `FAIL_INVENTARIO*`; `OK` sólo si es idéntico al congelado.
+- Listado tipado (`file`/`dir`) por ruta y estado final escrito lo más tarde posible.
 - Comparación de los tamaños observados con `generated_artifacts[].size_bytes` del JSON.
 - Registro del resultado en `registro/control/sellado_estado.txt` (`OK` o motivo del fallo).
 - **Parada:** al terminar. **No** se mueve, renombra ni elimina nada; un fallo de listado o de
@@ -250,15 +259,19 @@ con `<ts>`, y ningún bloque escribe un nombre ya existente.
 | `logs/plan.txt` | C5 | salida del modo planificación |
 | `logs/plan_rc.txt` | C5 | `rc_plan=<n>` |
 | `logs/run.txt` | C6 | stdout+stderr de la sonda |
-| `logs/run_rc.txt` | C6 | `rc_run=<n>`, `rc_helper=<n>` |
+| `logs/run_rc.txt` | C6 | `rc_run=<n>`, `rc_helper=<n>`, `resultado_sonda=…`, `resultado_global=…` |
 | `json/resultado.json` | sonda | informe de resultados |
 | `registro/control/sellado_lista.txt` | C7 | universo congelado (rutas relativas ordenadas) |
-| `registro/control/sellado_metadatos.txt` | C7 | tamaño, `mtime_ns` y modo congelados |
-| `registro/control/hashes_1.txt`, `hashes_2.txt` | C7 | manifiestos de las dos pasadas |
-| `registro/control/inventario_final.txt` | C7 | inventario final (mismas reglas) |
+| `registro/control/sellado_metadatos.txt` | C7 | inventario congelado con tipo: ficheros (`size`, `mtime_ns`, modo) y directorios (`mtime_ns`, modo) |
+| `registro/control/hashes_1.txt` | C7 | manifiesto de la pasada 1 |
+| `registro/control/hashes_2.txt` | C7 | manifiesto de la pasada 2 |
+| `registro/control/inventario_final.txt` | C7 | inventario final de ficheros y directorios |
+| `registro/control/directorios_1.txt` | C7 | directorios registrados en la pasada 1 |
+| `registro/control/directorios_2.txt` | C7 | directorios registrados en la pasada 2 |
+| `registro/control/directorios.diff` | C7 (sólo si inestable) | diferencia de directorios entre pasadas |
 | `registro/control/discrepancias.txt` | C7 (sólo si difiere) | nuevos / eliminados / cambiados |
 | `registro/control/hashes.diff` | C7 (sólo inestable) | diferencia entre pasadas |
-| `registro/control/listado.txt` | C7 | tamaño, modo, inodo y dispositivo por fichero |
+| `registro/control/listado.txt` | C7 | listado tipado (`file`/`dir`) con metadatos y ruta |
 | `registro/control/raiz_inesperada.txt` | C7 (sólo si hay entradas extra) | entradas no previstas |
 | `registro/control/errores.txt` | C7 (sólo si falla) | detalle del fallo |
 | `registro/control/sellado_estado.txt` | C7 | `sellado=OK` o `FAIL_*` |
