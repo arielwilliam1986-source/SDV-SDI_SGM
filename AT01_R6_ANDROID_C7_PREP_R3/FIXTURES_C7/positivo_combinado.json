@@ -1,0 +1,255 @@
+{
+  "_descripcion": [
+    "Informe completo con la forma exacta del JSON de la candidata congelada R6 (1.5.2-at01r6):",
+    "claves de primer nivel, locations, by_format, by_alternative, h3, generated_artifacts y json_out.",
+    "Los valores dependientes del sistema de ficheros son marcadores @@...@@ que el banco de pruebas",
+    "sustituye con datos reales (lstat) del directorio sintetico que acaba de crear. Los marcadores",
+    "numericos van entrecomillados para que este fichero sea JSON valido; el banco los convierte a",
+    "entero despues de sustituirlos. NO es una salida real de la sonda: es un fixture sintetico."
+  ],
+  "probe_id": "PC02-SOUNDFILE-IO-6G1",
+  "probe_name": "sonda_pc02_soundfile_io",
+  "probe_version": "1.5.2-at01r6",
+  "timestamp_utc": "2026-12-15T10:10:10Z",
+  "platform": {
+    "sys_platform": "linux",
+    "python_version": "3.14.6",
+    "machine": "aarch64",
+    "system": "Linux",
+    "release": "6.1.0",
+    "termux_version": "0.119.0-beta.3",
+    "has_termux_prefix": true
+  },
+  "dependencies": {
+    "numpy_version": "2.5.4",
+    "soundfile_version": "0.14.0",
+    "libsndfile_version": "1.2.2",
+    "cffi_exposed": true
+  },
+  "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
+  "locations": {
+    "termux_privado": {
+      "status": "NOT_EXECUTED"
+    },
+    "android_compartido": {
+      "location_label": "android_compartido",
+      "run_dir_path": "@@RUN_DIR@@",
+      "status": "PASS",
+      "by_format": {
+        "WAV": {
+          "container": "WAV",
+          "independent_reference": {
+            "status": "OK",
+            "phase": "reference_preparation",
+            "method": "independent_pread_and_math_cross_check",
+            "sealed_sha256": "@@SEALED_SHA_WAV@@",
+            "cross_check_max_abs_diff": 0.0
+          },
+          "B1": {
+            "alternative": "B1_PreadVirtualIO",
+            "status": "PASS",
+            "failure_category": null,
+            "phase": null,
+            "detail": null,
+            "phases": {
+              "reference_preparation": "OK",
+              "open": "OK",
+              "seek": "OK",
+              "read": "OK",
+              "eof_handling": "OK",
+              "truncation_detection": "OK",
+              "integrity": "OK",
+              "final_verification": "OK",
+              "close": "OK"
+            },
+            "teardown_errors": [],
+            "max_abs_diff_reader1": 0.0,
+            "max_abs_diff_reader2": 0.0,
+            "partial_read_reassembly_exercised": true,
+            "close_states": {
+              "r1": "CLOSED_CONFIRMED",
+              "r2": "CLOSED_CONFIRMED",
+              "rt_trunc": "CLOSED_CONFIRMED",
+              "anchor": "CLOSED_CONFIRMED"
+            },
+            "elapsed_ms": 12.5
+          },
+          "B2": {
+            "alternative": "B2_ReopenVerifiedFD",
+            "status": "PASS",
+            "failure_category": null,
+            "phase": null,
+            "detail": null,
+            "phases": {
+              "reference_preparation": "OK",
+              "open": "OK",
+              "seek": "OK",
+              "read": "OK",
+              "eof_handling": "OK",
+              "truncation_detection": "VALIDATED_BY_ANCHOR_STAMP_WINDOW",
+              "integrity": "OK",
+              "final_verification": "OK",
+              "close": "OK"
+            },
+            "teardown_errors": [],
+            "max_abs_diff_reader1": 0.0,
+            "max_abs_diff_reader2": 0.0,
+            "close_states": {
+              "q1": "CLOSED_CONFIRMED",
+              "q2": "CLOSED_CONFIRMED",
+              "anchor": "CLOSED_CONFIRMED"
+            },
+            "elapsed_ms": 9.0
+          },
+          "container_status": "PASS"
+        },
+        "FLAC": {
+          "container": "FLAC",
+          "independent_reference": {
+            "status": "OK",
+            "phase": "reference_preparation",
+            "method": "rfc9639_streaminfo_plus_inmemory",
+            "sealed_sha256": "@@SEALED_SHA_FLAC@@",
+            "cross_check_max_abs_diff": 0.0
+          },
+          "B1": {
+            "alternative": "B1_PreadVirtualIO",
+            "status": "PASS",
+            "failure_category": null,
+            "phase": null,
+            "detail": null,
+            "phases": {
+              "reference_preparation": "OK",
+              "open": "OK",
+              "seek": "OK",
+              "read": "OK",
+              "eof_handling": "OK",
+              "truncation_detection": "OK",
+              "integrity": "OK",
+              "final_verification": "OK",
+              "close": "OK"
+            },
+            "teardown_errors": [],
+            "max_abs_diff_reader1": 0.0,
+            "max_abs_diff_reader2": 0.0,
+            "partial_read_reassembly_exercised": true,
+            "close_states": {
+              "r1": "CLOSED_CONFIRMED",
+              "r2": "CLOSED_CONFIRMED",
+              "rt_trunc": "CLOSED_CONFIRMED",
+              "anchor": "CLOSED_CONFIRMED"
+            },
+            "elapsed_ms": 11.0
+          },
+          "B2": {
+            "alternative": "B2_ReopenVerifiedFD",
+            "status": "PASS",
+            "failure_category": null,
+            "phase": null,
+            "detail": null,
+            "phases": {
+              "reference_preparation": "OK",
+              "open": "OK",
+              "seek": "OK",
+              "read": "OK",
+              "eof_handling": "OK",
+              "truncation_detection": "VALIDATED_BY_ANCHOR_STAMP_WINDOW",
+              "integrity": "OK",
+              "final_verification": "OK",
+              "close": "OK"
+            },
+            "teardown_errors": [],
+            "max_abs_diff_reader1": 0.0,
+            "max_abs_diff_reader2": 0.0,
+            "close_states": {
+              "q1": "CLOSED_CONFIRMED",
+              "q2": "CLOSED_CONFIRMED",
+              "anchor": "CLOSED_CONFIRMED"
+            },
+            "elapsed_ms": 8.5
+          },
+          "container_status": "PASS"
+        }
+      },
+      "by_alternative": {
+        "B1": {
+          "WAV": "PASS",
+          "FLAC": "PASS",
+          "overall_status": "PASS"
+        },
+        "B2": {
+          "WAV": "PASS",
+          "FLAC": "PASS",
+          "overall_status": "PASS"
+        }
+      },
+      "winner_declared": null,
+      "adjudication_note": "Evaluación independiente sin ganador predeclarado; la selección entre B1 y B2 corresponde a Cris/Usuario sobre evidencia completa.",
+      "h3_destination_validation": {
+        "strategy": "anclaje_privado_descenso_relativo",
+        "probe_version": "1.5.2-at01r6",
+        "status": "PASS",
+        "reason": null,
+        "root_slash_used": false,
+        "symlinks_followed": false,
+        "anchor_path": "/storage/emulated",
+        "anchor_flags": "O_RDONLY|O_DIRECTORY|O_NOFOLLOW",
+        "anchor_identity_confirmed": true,
+        "anchor_realpath_matches": true,
+        "opath_used_for_traversal": false,
+        "destination_identity_confirmed": true,
+        "empty_dir_confirmed": true,
+        "descriptors_closed": true,
+        "components": [
+          {
+            "name": "0",
+            "ok": true
+          }
+        ],
+        "limits": [
+          "no se abre la raíz /",
+          "la ventana TOCTOU no se elimina",
+          "el mismo UID no se neutraliza"
+        ]
+      },
+      "generated_artifacts": [
+        {
+          "kind": "directory",
+          "path": "@@RUN_DIR@@",
+          "identity_confirmed": true,
+          "st_dev": "@@ST_DEV_DIR@@",
+          "st_ino": "@@ST_INO_DIR@@"
+        },
+        {
+          "kind": "file",
+          "format": "WAV",
+          "path": "@@RUN_DIR@@/sintetico_pc02.wav",
+          "identity_confirmed": true,
+          "st_dev": "@@ST_DEV_WAV@@",
+          "st_ino": "@@ST_INO_WAV@@",
+          "size_bytes": "@@SIZE_WAV@@",
+          "write_complete": true
+        },
+        {
+          "kind": "file",
+          "format": "FLAC",
+          "path": "@@RUN_DIR@@/sintetico_pc02.flac",
+          "identity_confirmed": true,
+          "st_dev": "@@ST_DEV_FLAC@@",
+          "st_ino": "@@ST_INO_FLAC@@",
+          "size_bytes": "@@SIZE_FLAC@@",
+          "write_complete": true
+        }
+      ],
+      "cleanup_policy": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION"
+    }
+  },
+  "status": "PASS",
+  "json_out": {
+    "attempted": true,
+    "path": "@@JSON_OUT@@",
+    "written": true,
+    "error_type": null,
+    "error": null
+  }
+}

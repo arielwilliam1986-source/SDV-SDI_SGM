@@ -1,0 +1,562 @@
+{
+  "_plantilla": true,
+  "_version_plantilla": "1.3-at01r6c7r3",
+  "_instrucciones": [
+    "Esta plantilla NO contiene resultados: todo valor medido es null y el estado es PENDIENTE.",
+    "Se rellena UNICAMENTE con datos observados durante la ejecucion autorizada de C7 (bloques B1-B9).",
+    "Un campo ausente NO es un PASS y null NO es un PASS: si no se midio, queda null y se clasifica UNKNOWN.",
+    "null, None, listas vacias y claves inexistentes no se convierten nunca en resultados favorables.",
+    "Los errores de acceso se registran con su errno como FAIL_ACCESO; nunca como ausencia de archivo.",
+    "El contrato de cierres y fases es distinto por alternativa (B1: r1, r2, rt_trunc, anchor; B2: q1, q2, anchor), tomado de la candidata congelada R6; no se impone a B2 un campo de B1.",
+    "winner_declarado debe permanecer null: C7 no elige entre B1 y B2.",
+    "La plantilla cubre las 16 comprobaciones de B8 y las 23 evidencias obligatorias que B9 exige, mas registro/estado_c7.txt y control/bloques/B9.txt, que produce el propio B9.",
+    "checks_fail es obligatorio y debe ser exactamente 0: ausente, nulo o no numerico impide PASS.",
+    "D3: un campo obligatorio ausente, nulo, vacio o de tipo incorrecto es UNKNOWN; presente y contradictorio es FAIL. Excepcion documentada: los campos numericos de diferencia PCM con tipo no numerico son FAIL.",
+    "D1/D2: el check 11 exige el destino compartido acreditado por B5 (ruta, estado, identidad) y que run_dir_path sea su hijo directo con la identidad declarada."
+  ],
+  "mision": "PC-02-R6-C7",
+  "paquete_documental": "AT01_R6_ANDROID_C7_PREP_R3",
+  "naturaleza": "resultados_android_compartido",
+  "estado": "PENDIENTE",
+  "base_documental": "3879c12dcd5a7572ae698e1a91e6487b18a6a94d",
+  "candidata": {
+    "path": "AT01_R6/candidata/sonda_pc02_soundfile_io_at01r6.py",
+    "probe_version_esperada": "1.5.2-at01r6",
+    "probe_version_observada": null,
+    "sha256_esperado": "cef96275a0f644549cb7412169e3986c699c034f5b4acfaf62f54b856044709f",
+    "sha256_observado": null,
+    "sha256_coincide": null,
+    "git_blob_esperado": "b986cf3d8c04349bd1128c85fd68ef16e2df0a56",
+    "git_blob_observado": null,
+    "git_blob_coincide": null,
+    "modificada": false,
+    "ejecutada_en_privado": false
+  },
+  "entorno_observado": {
+    "dispositivo": null,
+    "android_release": null,
+    "android_sdk": null,
+    "android_release_formato_valido": null,
+    "android_sdk_numerico": null,
+    "getprop_ruta": null,
+    "prop_estado": null,
+    "arquitectura": null,
+    "termux_version": null,
+    "uid": null,
+    "home": null,
+    "prefix": null,
+    "python": null,
+    "numpy": null,
+    "cffi": null,
+    "soundfile": null,
+    "libsndfile": null,
+    "numpy_import": null,
+    "cffi_import": null,
+    "soundfile_import": null,
+    "o_directory_disponible": null,
+    "o_nofollow_disponible": null,
+    "o_path_disponible": null
+  },
+  "sesion": {
+    "privada": null,
+    "compartida_raiz": null,
+    "compartida_destino": null,
+    "utc_inicio": null,
+    "utc_fin": null,
+    "json_out": null,
+    "dominio_evaluado": "android_compartido",
+    "dominio_privado": "NO_REPETIDO",
+    "registros_de_bloque": {
+      "B1": null,
+      "B2": null,
+      "B3": null,
+      "B4": null,
+      "B5": null,
+      "B6": null,
+      "B7": null,
+      "B8": null,
+      "B9": null
+    }
+  },
+  "preparacion": {
+    "B0_0_configuracion": {
+      "creada_exclusivamente": null,
+      "existia_previamente": null,
+      "modo": null,
+      "relectura_identica": null,
+      "aborto": null
+    },
+    "B1_sesion": null,
+    "B2_acreditacion": null,
+    "B3_dispositivo": null,
+    "B4_dependencias": null,
+    "B5_compartido": null,
+    "B6_plan": null
+  },
+  "barrera_b7": {
+    "c7_autorizado_presente": null,
+    "c7_autorizado_valor": null,
+    "naturaleza": "barrera_accidental_no_verificable",
+    "registros_verificados": null,
+    "evidencias_sha256_ok": null,
+    "destino_vacio": null,
+    "json_vacio": null,
+    "sin_salidas_previas": null,
+    "barrera_estado": null,
+    "aborto": null
+  },
+  "ejecucion": {
+    "rc_plan": null,
+    "rc_run": null,
+    "metodo_captura": "subshell_con_redireccion_a_fichero_sin_pipeline_sin_PIPESTATUS",
+    "rc_run_registrado_sin_normalizar": null,
+    "stdout": "logs/run.txt",
+    "stderr": "logs/run_err.txt",
+    "argumentos": {
+      "ejecutar_sonda_fase0": true,
+      "dir_compartido": null,
+      "dir_privado_pasado": false,
+      "json_out": null
+    }
+  },
+  "h3": {
+    "status": null,
+    "strategy": null,
+    "probe_version": null,
+    "root_slash_used": null,
+    "symlinks_followed": null,
+    "reason": null,
+    "anchor_path": null,
+    "anchor_flags": null,
+    "anchor_identity_confirmed": null,
+    "anchor_realpath_matches": null,
+    "anchor_opath_only": null,
+    "components": null,
+    "candidates": null,
+    "destination_identity_confirmed": null,
+    "empty_dir_confirmed": null,
+    "opath_used_for_traversal": null,
+    "descriptors_closed": null,
+    "limits": null
+  },
+  "resultados": {
+    "WAV": {
+      "container_status": null,
+      "B1": {
+        "status": null,
+        "failure_category": null,
+        "phase": null,
+        "partial_read_reassembly_exercised": null,
+        "max_abs_diff_reader1": null,
+        "max_abs_diff_reader2": null,
+        "phases": {
+          "reference_preparation": null,
+          "open": null,
+          "seek": null,
+          "read": null,
+          "eof_handling": null,
+          "truncation_detection": null,
+          "integrity": null,
+          "final_verification": null,
+          "close": null
+        },
+        "teardown_errors": null,
+        "close_states": {
+          "r1": null,
+          "r2": null,
+          "rt_trunc": null,
+          "anchor": null
+        },
+        "elapsed_ms": null
+      },
+      "B2": {
+        "status": null,
+        "failure_category": null,
+        "phase": null,
+        "max_abs_diff_reader1": null,
+        "max_abs_diff_reader2": null,
+        "phases": {
+          "reference_preparation": null,
+          "open": null,
+          "seek": null,
+          "read": null,
+          "eof_handling": null,
+          "truncation_detection": null,
+          "integrity": null,
+          "final_verification": null,
+          "close": null
+        },
+        "teardown_errors": null,
+        "close_states": {
+          "q1": null,
+          "q2": null,
+          "anchor": null
+        },
+        "elapsed_ms": null
+      },
+      "independent_reference": {
+        "status": null,
+        "phase": null,
+        "method": null,
+        "sealed_sha256": null,
+        "cross_check_max_abs_diff": null
+      }
+    },
+    "FLAC": {
+      "container_status": null,
+      "B1": {
+        "status": null,
+        "failure_category": null,
+        "phase": null,
+        "partial_read_reassembly_exercised": null,
+        "max_abs_diff_reader1": null,
+        "max_abs_diff_reader2": null,
+        "phases": {
+          "reference_preparation": null,
+          "open": null,
+          "seek": null,
+          "read": null,
+          "eof_handling": null,
+          "truncation_detection": null,
+          "integrity": null,
+          "final_verification": null,
+          "close": null
+        },
+        "teardown_errors": null,
+        "close_states": {
+          "r1": null,
+          "r2": null,
+          "rt_trunc": null,
+          "anchor": null
+        },
+        "elapsed_ms": null
+      },
+      "B2": {
+        "status": null,
+        "failure_category": null,
+        "phase": null,
+        "max_abs_diff_reader1": null,
+        "max_abs_diff_reader2": null,
+        "phases": {
+          "reference_preparation": null,
+          "open": null,
+          "seek": null,
+          "read": null,
+          "eof_handling": null,
+          "truncation_detection": null,
+          "integrity": null,
+          "final_verification": null,
+          "close": null
+        },
+        "teardown_errors": null,
+        "close_states": {
+          "q1": null,
+          "q2": null,
+          "anchor": null
+        },
+        "elapsed_ms": null
+      },
+      "independent_reference": {
+        "status": null,
+        "phase": null,
+        "method": null,
+        "sealed_sha256": null,
+        "cross_check_max_abs_diff": null
+      }
+    },
+    "destino_compartido": {
+      "ruta_b5": null,
+      "estado_b5": null,
+      "sesion_b5": null,
+      "st_dev_b5": null,
+      "st_ino_b5": null,
+      "st_dev_disco": null,
+      "st_ino_disco": null,
+      "identidad_coincide": null,
+      "enlace": null,
+      "es_directorio": null,
+      "enumeracion": null,
+      "n_entradas": null,
+      "run_dir_path": null,
+      "run_dir_hijo_directo": null,
+      "identidad_run_dir_coincide": null
+    }
+  },
+  "artefactos": {
+    "directorio": {
+      "kind": null,
+      "path": null,
+      "identity_confirmed": null,
+      "st_dev": null,
+      "st_ino": null
+    },
+    "wav": {
+      "kind": null,
+      "format": null,
+      "path": null,
+      "identity_confirmed": null,
+      "st_dev": null,
+      "st_ino": null,
+      "size_bytes": null,
+      "write_complete": null,
+      "sha256_medido_en_auditoria": null
+    },
+    "flac": {
+      "kind": null,
+      "format": null,
+      "path": null,
+      "identity_confirmed": null,
+      "st_dev": null,
+      "st_ino": null,
+      "size_bytes": null,
+      "write_complete": null,
+      "sha256_medido_en_auditoria": null
+    },
+    "enumeracion_disco_nivel1": null,
+    "enumeracion_disco_nivel2": null,
+    "conservacion": "MANUAL_ONLY_CONSERVED_FOR_INSPECTION",
+    "borrado_automatico": false,
+    "binarios_incluidos_en_la_entrega": false
+  },
+  "control_compartido": {
+    "raiz_existe": null,
+    "raiz_enlace": null,
+    "raiz_isdir": null,
+    "raiz_enumerable": null,
+    "raiz_errno_observado": null,
+    "raiz_clasificacion": null,
+    "mkdir_raiz_dedicada": null,
+    "mkdir_raiz_errno": null,
+    "mkdir_destino": null,
+    "mkdir_destino_errno": null,
+    "destino_isdir": null,
+    "destino_es_enlace": null,
+    "destino_vacio": null,
+    "destino_n_entradas": null,
+    "identidad_estable": null,
+    "exclusividad_frente_a_terceros": "NO_DEMOSTRADA",
+    "ficheros_de_prueba_creados": null
+  },
+  "auditoria": {
+    "auditoria_estado": null,
+    "checks_total": 16,
+    "checks_ok": null,
+    "checks_fail": null,
+    "checks_unknown": null,
+    "checks": [
+      {
+        "id": 1,
+        "nombre": "rc_run_cero",
+        "resultado": null
+      },
+      {
+        "id": 2,
+        "nombre": "json_parseable_y_estructura",
+        "resultado": null
+      },
+      {
+        "id": 3,
+        "nombre": "probe_version_exacta",
+        "resultado": null
+      },
+      {
+        "id": 4,
+        "nombre": "status_global_pass",
+        "resultado": null
+      },
+      {
+        "id": 5,
+        "nombre": "termux_privado_no_ejecutado",
+        "resultado": null
+      },
+      {
+        "id": 6,
+        "nombre": "android_compartido_pass",
+        "resultado": null
+      },
+      {
+        "id": 7,
+        "nombre": "h3_pass_campos_criticos",
+        "resultado": null
+      },
+      {
+        "id": 8,
+        "nombre": "b1_b2_pass_wav_flac",
+        "resultado": null
+      },
+      {
+        "id": 9,
+        "nombre": "referencias_independientes",
+        "resultado": null
+      },
+      {
+        "id": 10,
+        "nombre": "diferencias_pcm_nulas",
+        "resultado": null
+      },
+      {
+        "id": 11,
+        "nombre": "artefactos_y_destino_exactos",
+        "resultado": null
+      },
+      {
+        "id": 12,
+        "nombre": "artefactos_campos_completos",
+        "resultado": null
+      },
+      {
+        "id": 13,
+        "nombre": "hashes_tamanos_e_identidades",
+        "resultado": null
+      },
+      {
+        "id": 14,
+        "nombre": "flujo_por_alternativa",
+        "resultado": null
+      },
+      {
+        "id": 15,
+        "nombre": "conservacion_manual_sin_limpieza",
+        "resultado": null
+      },
+      {
+        "id": 16,
+        "nombre": "winner_declared_null",
+        "resultado": null
+      }
+    ],
+    "discrepancias": [],
+    "referencia": "control/auditoria.txt"
+  },
+  "clasificacion": {
+    "global": "PENDIENTE",
+    "posibles": [
+      "PASS",
+      "FAIL",
+      "FAIL_ACCESO",
+      "FAIL_AUSENTE",
+      "FAIL_TIPO",
+      "UNKNOWN",
+      "NOT_RUN"
+    ],
+    "motivos": [],
+    "criterio": "MATRIZ_PRECONDICIONES_Y_ABORTO_C7.md seccion 4",
+    "estado_registrado_en": "registro/estado_c7.txt"
+  },
+  "aborto": {
+    "codigo": null,
+    "descripcion": null,
+    "errno": null,
+    "bloque": null
+  },
+  "declaraciones": {
+    "ganador_declarado": null,
+    "android_compartido": "NOT_EXECUTED",
+    "pc02_completo": "NO_VALIDADO",
+    "fase0_completa": "NO_VALIDADA",
+    "pc01": "NO_VALIDADO",
+    "pc03": "NO_VALIDADO",
+    "pc04": "NO_VALIDADO",
+    "integracion_autorizada": false,
+    "proyecto_6g1_desbloqueado": false,
+    "dominio_privado_repetido": false,
+    "audio_real_procesado": false,
+    "motores_ejecutados": false,
+    "c7_autorizado_verificable": false
+  },
+  "limites": [
+    "TOCTOU no se elimina: la ventana entre la ultima comprobacion y el uso persiste",
+    "no hay inmunidad frente a procesos del mismo UID",
+    "no se demuestra exclusividad frente a terceros; en el compartido hay otras aplicaciones",
+    "mkdir exitoso acredita escritura en ese momento, no exclusividad sobre el directorio",
+    "scandir exitoso acredita enumeracion en ese momento, no ausencia futura de terceros",
+    "(st_dev, st_ino) identifica objetos, no garantiza exclusividad ni atomicidad",
+    "un fsync correcto no garantiza durabilidad del almacenamiento compartido",
+    "C7_AUTORIZADO=SI es una barrera accidental, no una autorizacion humana verificable",
+    "un PASS de C7 valida esta carpeta dedicada en este dispositivo, no el almacenamiento compartido en general"
+  ],
+  "no_afirmar": [
+    "almacenamiento compartido validado en general",
+    "PC-02 completo validado",
+    "Fase 0 completa validada",
+    "ganador entre B1 y B2",
+    "exclusividad o inmunidad por identidad inode",
+    "exclusividad demostrada por mkdir o scandir",
+    "durabilidad garantizada por fsync",
+    "autorizacion de integracion en Hardened, EVO o MQR",
+    "desbloqueo del proyecto 6G.1"
+  ],
+  "evidencias_esperadas": [
+    "registro/sesion.txt",
+    "registro/entrada.txt",
+    "logs/preflight.txt",
+    "logs/dependencias.txt",
+    "control/compartido_pre.txt",
+    "logs/plan.txt",
+    "logs/plan_rc.txt",
+    "logs/plan_err.txt",
+    "logs/plan_verificacion.txt",
+    "control/barrera_b7.txt",
+    "logs/run.txt",
+    "logs/run_err.txt",
+    "logs/run_rc.txt",
+    "json/resultado.json",
+    "control/auditoria.txt",
+    "registro/estado_c7.txt",
+    "control/bloques/B1.txt",
+    "control/bloques/B2.txt",
+    "control/bloques/B3.txt",
+    "control/bloques/B4.txt",
+    "control/bloques/B5.txt",
+    "control/bloques/B6.txt",
+    "control/bloques/B7.txt",
+    "control/bloques/B8.txt",
+    "control/bloques/B9.txt"
+  ],
+  "procedencia_de_campos": {
+    "de_la_candidata_r6": [
+      "probe_id",
+      "probe_name",
+      "probe_version",
+      "timestamp_utc",
+      "platform",
+      "dependencies",
+      "cleanup_policy",
+      "locations",
+      "status",
+      "json_out",
+      "locations.android_compartido.run_dir_path",
+      "locations.android_compartido.by_format",
+      "locations.android_compartido.by_alternative",
+      "locations.android_compartido.winner_declared",
+      "locations.android_compartido.h3_destination_validation",
+      "locations.android_compartido.generated_artifacts",
+      "by_format.<FMT>.independent_reference.{status,method,sealed_sha256,cross_check_max_abs_diff}",
+      "by_format.<FMT>.<B1|B2>.{status,failure_category,phase,phases,teardown_errors,close_states,max_abs_diff_reader1,max_abs_diff_reader2,elapsed_ms}",
+      "by_format.<FMT>.B1.partial_read_reassembly_exercised (solo B1)",
+      "close_states B1 = {r1,r2,rt_trunc,anchor}",
+      "close_states B2 = {q1,q2,anchor}",
+      "by_format.<FMT>.run_dir_path y by_format.<FMT>.<B1|B2>.max_abs_diff_reader1/2"
+    ],
+    "del_protocolo": [
+      "sesion.privada",
+      "sesion.compartida_raiz",
+      "sesion.compartida_destino",
+      "sesion.utc_inicio",
+      "sesion.utc_fin",
+      "sesion.registros_de_bloque",
+      "preparacion.*",
+      "barrera_b7.*",
+      "ejecucion.rc_plan",
+      "ejecucion.rc_run",
+      "ejecucion.metodo_captura",
+      "artefactos.*.sha256_medido_en_auditoria",
+      "auditoria.*",
+      "clasificacion.*",
+      "aborto.*",
+      "declaraciones.*",
+      "control_compartido.*",
+      "control/compartido_pre.txt: ruta, estado, sesion, destino_st_dev, destino_st_ino (los lee B8 para acreditar el destino)"
+    ]
+  }
+}

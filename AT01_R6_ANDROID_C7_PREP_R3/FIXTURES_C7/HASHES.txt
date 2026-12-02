@@ -1,0 +1,5 @@
+# SHA-256 de los fixtures de AT01_R6_ANDROID_C7_PREP_R3 (calculados en el paquete).
+# Los nombres son relativos a FIXTURES_C7/.
+819d222956d9032dcef2c2b61809609b7a0ffdf8212507a8979425111d0a1323  positivo_b1.json
+df171cd1adb1708460e12be447694128e68694cb16c669e778b4e9b2b289dff3  positivo_b2.json
+e91ae7daea575f14f83e32261afccdd429fbf4d71a66a9e86f44ded9376640d2  positivo_combinado.json
