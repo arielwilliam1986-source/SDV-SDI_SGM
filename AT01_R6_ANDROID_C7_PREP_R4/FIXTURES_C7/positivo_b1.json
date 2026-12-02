@@ -1,0 +1,37 @@
+{
+  "_descripcion": [
+    "Nodo B1 tal y como lo emite la candidata congelada R6 (1.5.2-at01r6) en",
+    "locations.android_compartido.by_format.<FMT>.B1, con todos los valores conformes al contrato.",
+    "Claves verificadas en sonda_pc02_soundfile_io_at01r6.py lineas 2736-2750 (_evaluate_b1_independent).",
+    "Este fichero NO es una salida real de la sonda: es un fixture sintetico para validar la auditoria B8."
+  ],
+  "nodo_b1": {
+    "alternative": "B1_PreadVirtualIO",
+    "status": "PASS",
+    "failure_category": null,
+    "phase": null,
+    "detail": null,
+    "phases": {
+      "reference_preparation": "OK",
+      "open": "OK",
+      "seek": "OK",
+      "read": "OK",
+      "eof_handling": "OK",
+      "truncation_detection": "OK",
+      "integrity": "OK",
+      "final_verification": "OK",
+      "close": "OK"
+    },
+    "teardown_errors": [],
+    "max_abs_diff_reader1": 0.0,
+    "max_abs_diff_reader2": 0.0,
+    "partial_read_reassembly_exercised": true,
+    "close_states": {
+      "r1": "CLOSED_CONFIRMED",
+      "r2": "CLOSED_CONFIRMED",
+      "rt_trunc": "CLOSED_CONFIRMED",
+      "anchor": "CLOSED_CONFIRMED"
+    },
+    "elapsed_ms": 12.5
+  }
+}

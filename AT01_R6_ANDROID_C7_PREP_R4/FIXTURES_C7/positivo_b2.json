@@ -1,0 +1,38 @@
+{
+  "_descripcion": [
+    "Nodo B2 tal y como lo emite la candidata congelada R6 (1.5.2-at01r6) en",
+    "locations.android_compartido.by_format.<FMT>.B2, con todos los valores conformes al contrato.",
+    "Claves verificadas en sonda_pc02_soundfile_io_at01r6.py (cierre comun via b2_result):",
+    "alternative, status, failure_category, phase, detail, phases, teardown_errors,",
+    "max_abs_diff_reader1, max_abs_diff_reader2, close_states, elapsed_ms.",
+    "B2 NO tiene partial_read_reassembly_exercised y su truncation_detection vale",
+    "VALIDATED_BY_ANCHOR_STAMP_WINDOW (linea 2987). Fixture sintetico, no salida real."
+  ],
+  "nodo_b2": {
+    "alternative": "B2_ReopenVerifiedFD",
+    "status": "PASS",
+    "failure_category": null,
+    "phase": null,
+    "detail": null,
+    "phases": {
+      "reference_preparation": "OK",
+      "open": "OK",
+      "seek": "OK",
+      "read": "OK",
+      "eof_handling": "OK",
+      "truncation_detection": "VALIDATED_BY_ANCHOR_STAMP_WINDOW",
+      "integrity": "OK",
+      "final_verification": "OK",
+      "close": "OK"
+    },
+    "teardown_errors": [],
+    "max_abs_diff_reader1": 0.0,
+    "max_abs_diff_reader2": 0.0,
+    "close_states": {
+      "q1": "CLOSED_CONFIRMED",
+      "q2": "CLOSED_CONFIRMED",
+      "anchor": "CLOSED_CONFIRMED"
+    },
+    "elapsed_ms": 9.0
+  }
+}
