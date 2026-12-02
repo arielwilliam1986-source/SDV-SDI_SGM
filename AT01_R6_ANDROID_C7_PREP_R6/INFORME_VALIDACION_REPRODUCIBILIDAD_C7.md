@@ -11,6 +11,11 @@
 > **procedimiento B** de verificación documental (R6.1 `d8f9e89b` / R6.2). La procedencia de los 342 casos no
 > cambia y no se encontró inconsistencia en ella. El banco, sus resultados y sus fixtures no cambian. Detalle en
 > `INFORME_TRAZABILIDAD_R6_2.md`.
+>
+> **Corrección del procedimiento B R6.2a (AT-01-R6.2a, 2026-12-02):** el clon del procedimiento B pasa de
+> `--depth 1` a `--depth 3`, porque en un clon superficial de profundidad 1 el padre no está disponible y
+> `git rev-parse HEAD^` falla; con profundidad 3 resuelven `HEAD^` (= R6.2 `8ad2427`) y `HEAD~2` (= R6.1
+> `d8f9e89b`). Sin cambios técnicos. Detalle en `INFORME_CORRECCION_R6_2A.md`.
 
 **Estado: misión documental y de reproducibilidad. C7 sigue `NOT_EXECUTED`.** No se ha ejecutado nada
 en Android ni en Termux; no se ha invocado la sonda R6; no se ha accedido a `/storage/emulated/0`; no se
@@ -26,7 +31,8 @@ ejecución.
 | Commit base de R6 | `5410b6ab360d6954c03d2f7e9d8923f3d9d0ebf1` (R5; tip de la rama en el momento de la ejecución) |
 | Commit de publicación R6 (este paquete) | `f5fb1a5f82faa56c0a633d872ee2ec09885d7819`, rama histórica `arena/745dadaf-sdv-sdi-sgm` (19 ficheros, sin `03_sha256sum_c.txt`) |
 | Publicación R6.1 | `d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb`, rama `arena/d1cde440-sdv-sdi-sgm`, hijo directo de `f5fb1a5f` (21 ficheros, con `03`) |
-| Publicación R6.2 | commit hijo directo de `d8f9e89b` en `arena/d1cde440-sdv-sdi-sgm` (hash: `git log -1` en la rama; ver `INFORME_TRAZABILIDAD_R6_2.md`); 22 ficheros |
+| Publicación R6.2 | `8ad2427965ce57d4e7211e3c1d802eb5e58957ec`, hijo directo de `d8f9e89b` en `arena/d1cde440-sdv-sdi-sgm`; 22 ficheros |
+| Publicación R6.2a | commit hijo directo de `8ad2427` en `arena/d1cde440-sdv-sdi-sgm` (hash: `git log -1` en la rama; ver `INFORME_CORRECCION_R6_2A.md`); 23 ficheros |
 | Candidata congelada | `1.5.2-at01r6`, SHA-256 `cef96275…709f` (no modificada) |
 | Entorno de la ejecución | Linux, Python 3.11.2, plataforma `linux`, uid 1001 |
 | Casos ejecutados | **342** (todos) |
@@ -105,10 +111,13 @@ python3 PRUEBAS_REPRODUCIBLES_C7.py --sintaxis
 python3 PRUEBAS_REPRODUCIBLES_C7.py --json /tmp/r6.json      # fuera del paquete: generado_utc cambiaría
 ```
 
-**Procedimiento B — verificación documental** (R6.1 `d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb`; R6.2: hijo
-directo de `d8f9e89b` en `arena/d1cde440-sdv-sdi-sgm`; 22 ficheros en R6.2, con `03_sha256sum_c.txt`):
-`00_comandos.sh` §B e `INFORME_TRAZABILIDAD_R6_2.md`. La rama histórica `arena/745dadaf-sdv-sdi-sgm` **no
-contiene** la corrección R6.1 ni la evidencia `03_sha256sum_c.txt`: el procedimiento B parte del commit R6.2.
+**Procedimiento B — verificación documental** (R6.1 `d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb`; R6.2
+`8ad2427965ce57d4e7211e3c1d802eb5e58957ec`; R6.2a: hijo directo de `8ad2427` en `arena/d1cde440-sdv-sdi-sgm`;
+23 ficheros en R6.2a, con `03_sha256sum_c.txt`): `00_comandos.sh` §B e `INFORME_CORRECCION_R6_2A.md` (§5 de
+`INFORME_TRAZABILIDAD_R6_2.md`, corregido en R6.2a). El clon se hace con **`--depth 3`** para que resuelvan
+`HEAD^` (= R6.2) y `HEAD~2` (= R6.1); con `--depth 1`, `git rev-parse HEAD^` falla en un clon superficial.
+La rama histórica `arena/745dadaf-sdv-sdi-sgm` **no contiene** las correcciones R6.1/R6.2/R6.2a ni la evidencia
+`03_sha256sum_c.txt`: el procedimiento B parte del commit R6.2a.
 
 Salida del banco completo (extracto literal de `02_salida_banco_completo.txt`, 355 líneas):
 
@@ -131,10 +140,13 @@ fallos de sintaxis).
 - **R6.1 (`d8f9e89b`)**: 18 entradas (13 ficheros de contenido + 5 de evidencia de la reproducción `00`, `01`,
   `02`, `04`, `05`) y 3 excluidos (el manifiesto, `03_sha256sum_c.txt` e `INFORME_CORRECCION_DOCUMENTAL_R6_1.md`);
   21 = 18 + 3; verifica 18/18, salida publicada en `03_sha256sum_c.txt` (versión R6.1 en `d8f9e89b`).
-- **R6.2 (HEAD)**: 19 entradas (las 18 anteriores + `INFORME_CORRECCION_DOCUMENTAL_R6_1.md`, que pasa a ser un
+- **R6.2 (`8ad2427`)**: 19 entradas (las 18 anteriores + `INFORME_CORRECCION_DOCUMENTAL_R6_1.md`, que pasa a ser un
   documento histórico congelado) y 3 excluidos (el manifiesto, `03_sha256sum_c.txt` e
   `INFORME_TRAZABILIDAD_R6_2.md`, que registra el resultado de la verificación); 22 = 19 + 3; verifica
-  **19/19 `OK`**, rc 0, salida real en `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt`.
+  **19/19 `OK`**, rc 0, salida real en `03_sha256sum_c.txt` (versión R6.2 en `8ad2427`).
+- **R6.2a (HEAD)**: 20 entradas (las 19 anteriores + `INFORME_CORRECCION_R6_2A.md`) y los mismos 3 excluidos
+  (el manifiesto, `03_sha256sum_c.txt` e `INFORME_TRAZABILIDAD_R6_2.md`); 23 = 20 + 3; verifica
+  **20/20 `OK`**, rc 0, salida real en `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt`.
 
 En todos los estados la comprobación debe ejecutarse **antes** de regenerar `RESULTADOS_PRUEBAS_C7.json`, porque
 el ejecutor actualiza `generado_utc` y el fichero dejaría de coincidir con el manifiesto.
@@ -340,8 +352,9 @@ dispositivo.
    en el valor esperado, **0** discrepancias, **0** PASS indebidos, rc 0.
 3. Los resultados regenerados son coherentes con la revisión declarada y no se han editado a mano.
 4. El manifiesto SHA-256 del estado R6 publicado (`f5fb1a5f`) cubre 18 ficheros (todo el paquete salvo él mismo) y
-   verifica **18/18 OK**; el del estado actual (R6.2) cubre 19 ficheros —todo el paquete salvo el propio manifiesto,
-   `03_sha256sum_c.txt` e `INFORME_TRAZABILIDAD_R6_2.md`— y verifica **19/19 OK** (salida real:
+   verifica **18/18 OK**; el de R6.2 (`8ad2427`) cubre 19 y verifica 19/19; el del estado actual (R6.2a) cubre
+   20 ficheros —todo el paquete salvo el propio manifiesto, `03_sha256sum_c.txt` e
+   `INFORME_TRAZABILIDAD_R6_2.md`— y verifica **20/20 OK** (salida real:
    `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt`; §3).
 5. SHA-256 del documento auditado (`COMANDOS_TERMUX_C7_PROPUESTOS.md`): `124dab0b3f27195ab2f0c693e2f0e3f2269533ccf965c2bd61b1dfabeaf8911c` (idéntico al de R5).
 

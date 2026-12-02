@@ -187,8 +187,9 @@ en `/tmp/repro_r6`) se conserva comentado en `00_comandos.sh` §0: es historia, 
   el `03` publicado):
 
 ```sh
-git clone --depth 1 --branch arena/d1cde440-sdv-sdi-sgm https://github.com/arielwilliam1986-source/SDV-SDI_SGM SDV-SDI_SGM_R6_2
-git -C SDV-SDI_SGM_R6_2 rev-parse HEAD^                        # -> d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb
+git clone --depth 3 --branch arena/d1cde440-sdv-sdi-sgm https://github.com/arielwilliam1986-source/SDV-SDI_SGM SDV-SDI_SGM_R6_2   # --depth 3 (corrección R6.2a): con --depth 1, rev-parse HEAD^ falla en el clon superficial
+git -C SDV-SDI_SGM_R6_2 rev-parse HEAD^                        # -> 8ad2427965ce57d4e7211e3c1d802eb5e58957ec (R6.2; con HEAD = R6.2a)  [R6.2 indicaba aquí d8f9e89b]
+git -C SDV-SDI_SGM_R6_2 rev-parse HEAD~2                       # -> d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb (R6.1, padre histórico de R6.2)
 cd SDV-SDI_SGM_R6_2/AT01_R6_ANDROID_C7_PREP_R6
 find . -type f | wc -l                                         # -> 22
 wc -l SHA256SUMS.txt                                           # -> 19
