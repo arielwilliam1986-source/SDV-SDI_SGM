@@ -1,4 +1,4 @@
-# sha256sum -c SHA256SUMS.txt | Fecha UTC: 2026-12-02T02:55:47Z | Commit base: 8d89570beb3ae48821d818f8150d3db5045251e3 (AT-01-R6.2b: reproducción histórica R6.2 fijada en 8ad2427; procedimiento independiente del tip)
+# sha256sum -c SHA256SUMS.txt | Fecha UTC: 2026-12-02T03:17:29Z | Commit base: bf14d894a4cff2cecb611d9a85b8ffa44d1f7e49 (AT-01-R6-C7-PREP-R7: C1 exportación CAND/PY en B0; C2 validación sin enlaces de la raíz compartida en B5; C3 intervalo A-C7-08…A-C7-32)
 COMANDOS_TERMUX_C7_PROPUESTOS.md: OK
 EVIDENCIA_REPRODUCCION/00_comandos.sh: OK
 EVIDENCIA_REPRODUCCION/01_entorno.txt: OK
@@ -18,6 +18,7 @@ MATRIZ_PRECONDICIONES_Y_ABORTO_C7.md: OK
 PLANTILLA_RESULTADOS_C7.json: OK
 PROTOCOLO_PC02_R6_C7_ANDROID_COMPARTIDO.md: OK
 PRUEBAS_REPRODUCIBLES_C7.py: OK
+PRUEBAS_SINTETICAS_C1_C2_C3_R7.py: OK
 README.md: OK
 RESULTADOS_PRUEBAS_C7.json: OK
 rc=0

@@ -40,7 +40,7 @@ acceso **nunca** se convierte en ausencia de archivo, y una comprobación que no
 
 ### 1.3 Códigos de salida
 
-El código de salida del bloque es el número del aborto para `A-C7-08`…`A-C7-35`; `A-C7-00` sale con
+El código de salida del bloque es el número del aborto para `A-C7-08`…`A-C7-32`; `A-C7-00` sale con
 `90`; `A-C7-01`→2, `A-C7-02`→2, `A-C7-03`→7, `A-C7-04`→3, `A-C7-05`→5, `A-C7-06`→2, `A-C7-07`→3
 (heredados de R0). `1` = auditoría con fallo confirmado; `4` = auditoría o clasificación no
 concluyente.

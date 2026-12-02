@@ -1,4 +1,4 @@
-# Comandos Termux propuestos — PC-02 R6 / C7 (almacenamiento compartido) — R5
+# Comandos Termux propuestos — PC-02 R6 / C7 (almacenamiento compartido) — R7
 
 **Estado: propuesta documental. Nada de este fichero se ha ejecutado.** No se ha lanzado ningún
 comando en Termux ni en Android; no se ha creado ningún WAV ni FLAC; no se ha accedido a
@@ -27,6 +27,23 @@ expresa)* → B7 → B8 → B9. No se salta ni se reordena ningún bloque.
 - **Ninguna invocación de la sonda usa tuberías**: se redirige a ficheros y se captura `$?` de
   inmediato. No se usa `PIPESTATUS` en ningún punto del paquete.
 - Sólo `--dir-compartido`. El dominio privado no se repite (C6 ya lo cubrió).
+
+## Cambios de R7 (AT-01-R6-C7-PREP-R7: C1 y C2; sin ejecutar nada)
+
+R7 corrige los dos bloqueos que la auditoría estática del protocolo encontró en los bloques de shell/Python
+de este fichero. No cambia el orden de los bloques, ni los códigos de aborto, ni la barrera de B7, ni el
+contrato de la sonda. **C7 sigue `NOT_EXECUTED`**: las pruebas de R7 son sintéticas, sobre directorios
+temporales aislados y con los bloques extraídos de este fichero (`PRUEBAS_SINTETICAS_C1_C2_C3_R7.py`);
+no se ha ejecutado nada en Termux ni en Android ni se ha tocado `/storage/emulated/0`.
+
+| Bloque | Defecto | Qué cambia en este fichero |
+| --- | --- | --- |
+| **C1** B0 → B7 | B0 asignaba `PY` y cargaba `CAND` de la configuración sin exportarlas; B7 las lee con `os.environ.get()` en el proceso hijo Python, así que en un shell limpio B7 no recibía sus valores (y dependía de lo que accidentalmente hubiera exportado una sesión anterior) | B0 hace `unset CAND PY` antes de fijarlas (sólo valen las que fija el bloque), las **exporta** tras validarlas y comprueba desde un proceso hijo (mismo intérprete que B7) que el entorno las propaga; si no, aborta `A-C7-01`. Validaciones de rutas, configuración y autorización sin cambios |
+| **C2** B5 | `lstat(raiz)` registraba `raiz_es_enlace` pero no abortaba; `stat`, `scandir` y los dos `mkdir` seguían enlaces en la raíz o en sus antecesores y podían crear directorios a través de ellos antes de que H3 (B8) lo detectara | La ruta compartida se valida **antes de crear nada**, componente a componente desde `/`, con `fstatat(AT_SYMLINK_NOFOLLOW)` y apertura con `O_RDONLY\|O_DIRECTORY\|O_NOFOLLOW` relativa al descriptor del padre; enlace o no-directorio en la raíz o en un antecesor ⇒ `A-C7-12`, sin crear nada. Las creaciones y comprobaciones se hacen **relativas a los descriptores abiertos**, nunca por ruta; lo creado se reabre con `O_NOFOLLOW` y se reacredita por `(st_dev, st_ino)`. Si falta alguna capacidad (`O_DIRECTORY`, `O_NOFOLLOW`, `dir_fd` en `open`/`stat`/`mkdir`), aborta `A-C7-24`. Garantías y limitaciones reales (TOCTOU) en la prosa de B5 |
+
+**Lo que R7 no hace:** no crea códigos nuevos ni renumera condiciones (`A-C7-00`…`A-C7-32`), no cambia el
+significado de los códigos, no toca B1–B4, B6–B9 ni la barrera de B7, no modifica la candidata, fixtures ni
+resultados, y no demuestra exclusividad frente a terceros ni la ausencia total de condiciones TOCTOU.
 
 ## Cambios de R5 (clasificación por tipo en el check 14)
 
@@ -300,6 +317,9 @@ evidencia=$r:$h"
   return 0
 }
 
+# C1 (R7): CAND y PY no se heredan del entorno (p. ej. de una sesión anterior): sólo valen las que
+# fija este bloque — PY resuelta aquí mismo y CAND leída de la configuración, más abajo.
+unset CAND PY
 PY="${PREFIX:-}/bin/python3"
 [ -x "$PY" ]                     || abortar A-C7-04 "no hay python3 ejecutable en \$PREFIX/bin" 3
 [ -n "${HOME:-}" ]               || abortar A-C7-01 "HOME vacío" 2
@@ -315,13 +335,30 @@ case "$CAND" in /*) : ;; *) abortar A-C7-01 "CAND no es absoluta: $CAND" 2 ;; es
 [ -f "$CAND" ]                   || abortar A-C7-02 "CAND no es un fichero regular: $CAND" 2
 [ -L "$CAND" ]                   && abortar A-C7-02 "CAND es un enlace simbólico: $CAND" 2
 
+# C1 (R7): exportación explícita. La barrera de B7 lee CAND y PY del entorno del proceso hijo Python
+# (os.environ.get); sin export, en un shell limpio no se propagan y B7 abortaría con A-C7-02/A-C7-04.
+# Se exportan sólo después de validarlas, con los valores fijados por este bloque.
+export CAND PY
+# Comprobación desde un proceso hijo con el mismo intérprete que usará B7: si el entorno no las
+# propaga, B0 aborta aquí en lugar de dejar que B1–B6 corran sobre valores que B7 no verá.
+"$PY" -c 'import os, sys; sys.exit(0 if os.environ.get("CAND", "").startswith("/") and os.environ.get("PY", "") else 1)' \
+  || abortar A-C7-01 "CAND/PY no propagadas al entorno de los procesos hijos" 2
+
 printf 'HOME=%s\nPREFIX=%s\nPY=%s\nCAND=%s\nuid=%s\n' "$HOME" "$PREFIX" "$PY" "$CAND" "$(id -u)"
+printf 'CAND_PY_exportadas=SI (entorno de los procesos hijos; B7 las lee con os.environ)\n'
 printf 'B0=OK (sólo lectura; no se ha creado nada)\n'
 ```
 
 **Qué NO hace:** no escribe en disco, no importa la candidata, no crea directorios, no toca el
 compartido. Las precondiciones de B0 se **re-verifican en vivo** en la barrera de B7 (ver P-58/P-61),
 porque B0 se ejecuta antes de que exista la sesión y no puede dejar registro propio.
+
+**Propagación de `CAND` y `PY` (R7, C1):** B0 descarta cualquier `CAND`/`PY` heredada (`unset`), fija
+`PY` con la resolución de arriba y `CAND` desde la configuración, las valida y **sólo entonces las
+exporta**; a continuación comprueba, lanzando un proceso hijo con el mismo intérprete que usará B7, que
+`os.environ` contiene exactamente esos valores. Un shell limpio (sin `CAND` ni `PY` heredadas) es el
+escenario previsto; una sesión anterior que las hubiera exportado no puede colar valores distintos,
+porque el `unset` previo y la relectura de la configuración los descartan.
 
 ---
 
@@ -737,6 +774,20 @@ aborto: **nunca PASS**.
 No se crean ficheros de prueba dentro de `compartido/` (debe quedar vacío para la sonda): la prueba
 de escritura efectiva es el `mkdir` exitoso, y la de lectura efectiva es `scandir`.
 
+**Validación de la ruta antes de crear (R7, C2):** antes de crear nada, B5 recorre la ruta de la raíz
+compartida componente a componente desde `/`. Cada componente debe ser un **directorio real** —se
+comprueba con `fstatat(AT_SYMLINK_NOFOLLOW)` y se abre con `O_RDONLY|O_DIRECTORY|O_NOFOLLOW` relativo
+al descriptor del padre—; un enlace simbólico en la raíz o en cualquier antecesor, o un componente que
+no sea directorio, aborta con **`A-C7-12`** (`FAIL_ENLACE`/`FAIL_TIPO`) **sin haber creado nada y sin
+seguir el enlace**; raíz ausente ⇒ `A-C7-09`; inaccesible ⇒ `A-C7-25`; otro `errno` ⇒ `A-C7-26`. Si falta
+alguna capacidad necesaria (`O_DIRECTORY`, `O_NOFOLLOW`, `dir_fd` en `open`/`stat`/`mkdir`), aborta con
+`A-C7-24` en lugar de continuar con una alternativa insegura. Las creaciones (`mkdir`) y todas las
+comprobaciones posteriores se hacen **relativas a los descriptores ya abiertos, nunca por ruta**; cada
+directorio creado se reabre con `O_NOFOLLOW` y se reacredita por `(st_dev, st_ino)` contra su descriptor.
+Si en un dispositivo la ruta `/storage/emulated/0` o alguno de sus antecesores fuese un enlace, B5
+aborta por diseño: elegir otra raíz exigiría una decisión explícita del protocolo, no una excepción en
+el bloque.
+
 ```bash
 # ---------------------------------------------------------------
 # B5  directorio dedicado en /storage/emulated/0 (crear y leer)
@@ -754,12 +805,17 @@ import errno, os, stat, sys, time
 ses, utc = sys.argv[1], sys.argv[2]
 salida = os.path.join(ses, "control", "compartido_pre.txt")
 raiz = "/storage/emulated/0"
-nodo = os.path.join(raiz, "fase0_pc02_c7_%s" % utc)
-destino = os.path.join(nodo, "compartido")
+nombre_nodo = "fase0_pc02_c7_%s" % utc
+nombre_destino = "compartido"
+nodo = os.path.join(raiz, nombre_nodo)
+destino = os.path.join(nodo, nombre_destino)
 
 lineas = []
 fallos = []
 aborto = []
+descriptores = []      # abiertos con O_DIRECTORY|O_NOFOLLOW; se cierran en terminar()
+nodo_creado = False
+destino_creado = False
 
 def emit(clave, valor):
     lineas.append("%s=%s" % (clave, valor))
@@ -786,70 +842,170 @@ def clasificar(exc):
         return "FAIL_TIPO"
     return "UNKNOWN"
 
+def codigo_raiz(exc):
+    # Condición de aborto para un fallo de la ruta compartida (raíz o componente antecesor):
+    # A-C7-09 ausente, A-C7-25 inaccesible, A-C7-12 enlace o no directorio, A-C7-26 otro errno.
+    if exc.errno == errno.ENOENT:
+        return "A-C7-09"
+    if exc.errno in (errno.EACCES, errno.EPERM):
+        return "A-C7-25"
+    if exc.errno in (errno.ELOOP, errno.ENOTDIR):
+        return "A-C7-12"
+    return "A-C7-26"
+
+def terminar():
+    for fd in descriptores:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+    emit("nodo_creado", str(nodo_creado))
+    emit("destino_creado", str(destino_creado))
+    emit("estado", "FAIL" if fallos else "PASS")
+    for f in fallos:
+        emit("fallo", f)
+    emit("aborto", aborto[0] if aborto else "NINGUNO")
+    try:
+        with open(salida, "x", encoding="utf-8") as fh:
+            fh.write("\n".join(lineas) + "\n")
+    except FileExistsError:
+        sys.stderr.write("ABORTO A-C7-30: %s ya existe\n" % salida)
+        sys.exit(30)
+    except OSError as exc:
+        sys.stderr.write("ABORTO A-C7-26: no se pudo escribir %s errno=%s\n" % (salida, exc.errno))
+        sys.exit(26)
+    print("\n".join(lineas))
+    sys.exit(0 if not fallos else int(aborto[0].split("-")[-1]))
+
+def abrir_sin_seguir(ruta):
+    """Abre `ruta` (absoluta) componente a componente, desde `/`: cada componente se comprueba
+    con fstatat(AT_SYMLINK_NOFOLLOW) y se abre con O_RDONLY|O_DIRECTORY|O_NOFOLLOW relativo al
+    descriptor del padre. Devuelve (fd, None) —fd de `ruta`, abierto sin seguir enlaces— o
+    (None, (codigo, clasificacion, motivo, componente)) sin dejar descriptores abiertos.
+    Ningún paso sigue un enlace: uno que aparezca entre la comprobación y la apertura hace
+    fallar la apertura (ELOOP/ENOTDIR) y se rechaza."""
+    componentes = [c for c in ruta.split("/") if c]
+    if not ruta.startswith("/") or not componentes:
+        return None, ("A-C7-01", "FAIL_TIPO", "la raíz debe ser una ruta absoluta", ruta)
+    try:
+        fd = os.open("/", marcas)
+    except OSError as exc:
+        return None, (codigo_raiz(exc), clasificar(exc), err_txt(exc), "/")
+    visto = ""
+    for c in componentes:
+        visto = visto + "/" + c
+        try:
+            st = os.stat(c, dir_fd=fd, follow_symlinks=False)
+        except OSError as exc:
+            os.close(fd)
+            return None, (codigo_raiz(exc), clasificar(exc), err_txt(exc), visto)
+        if stat.S_ISLNK(st.st_mode):
+            os.close(fd)
+            return None, ("A-C7-12", "FAIL_ENLACE",
+                          "componente de la ruta compartida es un enlace simbólico", visto)
+        if not stat.S_ISDIR(st.st_mode):
+            os.close(fd)
+            return None, ("A-C7-12", "FAIL_TIPO",
+                          "componente de la ruta compartida no es un directorio", visto)
+        try:
+            nfd = os.open(c, marcas, dir_fd=fd)
+        except OSError as exc:
+            # Sustituido entre la comprobación y la apertura, o tipo incorrecto: no se sigue.
+            os.close(fd)
+            return None, (codigo_raiz(exc), clasificar(exc),
+                          err_txt(exc) + " al abrir sin seguir enlaces", visto)
+        os.close(fd)
+        fd = nfd
+    return fd, None
+
 emit("bloque", "B5")
 emit("utc", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
 emit("raiz", raiz)
 emit("ruta", destino)
 emit("sesion", ses)
 
-# 1) raíz: existencia, tipo y acceso efectivo (cada uno con su errno)
+# 0) capacidades necesarias para validar y crear SIN seguir enlaces; si falta alguna, no se
+#    continúa con una alternativa insegura: aborto A-C7-24 (capacidad obligatoria ausente).
+O_DIRECTORY = getattr(os, "O_DIRECTORY", None)
+O_NOFOLLOW = getattr(os, "O_NOFOLLOW", None)
+for nombre_cap, presente in (
+    ("O_DIRECTORY", O_DIRECTORY is not None),
+    ("O_NOFOLLOW", O_NOFOLLOW is not None),
+    ("open_dir_fd", os.open in os.supports_dir_fd),
+    ("stat_dir_fd_nofollow", os.stat in os.supports_dir_fd and os.stat in os.supports_follow_symlinks),
+    ("mkdir_dir_fd", os.mkdir in os.supports_dir_fd),
+    ("scandir_fd", hasattr(os, "scandir")),
+    ("fstat", hasattr(os, "fstat")),
+):
+    emit("capacidad_b5_%s" % nombre_cap, "presente" if presente else "AUSENTE")
+    if not presente:
+        fallo("A-C7-24", "capacidad obligatoria ausente para validar la raíz sin seguir enlaces: %s" % nombre_cap)
+if aborto:
+    terminar()
+marcas = os.O_RDONLY | O_DIRECTORY | O_NOFOLLOW
+
+# 1) raíz: validación completa de la ruta ANTES de crear nada. Desde `/` hasta la raíz, cada
+#    componente debe ser un directorio real; un enlace en la raíz o en cualquier antecesor
+#    aborta aquí, sin crear nada y sin seguirlo. La raíz queda abierta como descriptor y
+#    toda operación posterior se hace relativa a él, nunca por ruta.
+fd_raiz, rechazo = abrir_sin_seguir(raiz)
+if rechazo is not None:
+    codigo, clase, motivo, componente = rechazo
+    emit("raiz_validacion", "RECHAZADA")
+    emit("raiz_validacion_componente", componente)
+    emit("raiz_validacion_motivo", motivo)
+    emit("raiz_validacion_clasificacion", clase)
+    emit("raiz_lstat", "OK" if (componente == raiz and clase == "FAIL_ENLACE")
+         else (motivo if motivo.startswith("errno=") else "NO_COMPROBADA"))
+    emit("raiz_es_enlace", "True" if clase == "FAIL_ENLACE" else "NO_COMPROBADO")
+    emit("raiz_clasificacion", clase)
+    fallo(codigo, "ruta compartida rechazada antes de crear nada: %s (%s)" % (motivo, componente))
+    terminar()
+descriptores.append(fd_raiz)
+emit("raiz_validacion", "OK")
+emit("raiz_validacion_componentes", str(len([c for c in raiz.split("/") if c])))
+emit("raiz_lstat", "OK")
+emit("raiz_es_enlace", "False")        # por construcción: O_DIRECTORY|O_NOFOLLOW no abre enlaces
+emit("raiz_abierta_sin_seguir", "True")
+
+st_r = os.fstat(fd_raiz)
+emit("raiz_isdir", str(stat.S_ISDIR(st_r.st_mode)))
+if not stat.S_ISDIR(st_r.st_mode):
+    fallo("A-C7-26", "la raíz compartida no es un directorio")
+emit("raiz_st_dev", str(st_r.st_dev))
+emit("raiz_st_ino", str(st_r.st_ino))
+emit("raiz_modo", oct(stat.S_IMODE(st_r.st_mode)))
+
+# acceso efectivo de lectura: enumerar la raíz a través del descriptor
 try:
-    st_l = os.lstat(raiz)
-    emit("raiz_lstat", "OK")
-    emit("raiz_es_enlace", str(stat.S_ISLNK(st_l.st_mode)))
+    with os.scandir(fd_raiz) as it:
+        primeras = [e.name for _, e in zip(range(3), it)]
+    emit("raiz_scandir", "OK")
+    emit("raiz_primeras_entradas", ",".join(primeras) if primeras else "(vacía)")
 except OSError as exc:
-    emit("raiz_lstat", err_txt(exc))
-    emit("raiz_clasificacion", clasificar(exc))
-    fallo("A-C7-09" if exc.errno == errno.ENOENT else "A-C7-25",
-          "lstat de la raíz compartida falló: %s" % err_txt(exc))
-    st_l = None
+    emit("raiz_scandir", err_txt(exc))
+    emit("raiz_scandir_clasificacion", clasificar(exc))
+    fallo("A-C7-25", "no se pudo enumerar la raíz compartida: %s" % err_txt(exc))
 
-if st_l is not None:
-    try:
-        st_r = os.stat(raiz)
-        emit("raiz_isdir", str(stat.S_ISDIR(st_r.st_mode)))
-        if not stat.S_ISDIR(st_r.st_mode):
-            fallo("A-C7-26", "la raíz compartida no es un directorio")
-        emit("raiz_st_dev", str(st_r.st_dev))
-        emit("raiz_st_ino", str(st_r.st_ino))
-    except OSError as exc:
-        emit("raiz_stat", err_txt(exc))
-        fallo("A-C7-25", "stat de la raíz compartida falló: %s" % err_txt(exc))
-
-    # acceso efectivo de lectura: enumerar la raíz
-    try:
-        with os.scandir(raiz) as it:
-            primeras = [e.name for _, e in zip(range(3), it)]
-        emit("raiz_scandir", "OK")
-        emit("raiz_primeras_entradas", ",".join(primeras) if primeras else "(vacía)")
-    except OSError as exc:
-        emit("raiz_scandir", err_txt(exc))
-        emit("raiz_scandir_clasificacion", clasificar(exc))
-        fallo("A-C7-25", "no se pudo enumerar la raíz compartida: %s" % err_txt(exc))
-
-    # espacio disponible (informativo; su errno se registra pero no aborta)
-    try:
-        sv = os.statvfs(raiz)
-        emit("raiz_statvfs", "OK")
-        emit("raiz_libre_bytes", str(sv.f_bavail * sv.f_frsize))
-    except OSError as exc:
-        emit("raiz_statvfs", err_txt(exc))
+# espacio disponible (informativo; su errno se registra pero no aborta)
+try:
+    sv = os.statvfs(fd_raiz)
+    emit("raiz_statvfs", "OK")
+    emit("raiz_libre_bytes", str(sv.f_bavail * sv.f_frsize))
+except OSError as exc:
+    emit("raiz_statvfs", err_txt(exc))
+except (TypeError, ValueError):
+    emit("raiz_statvfs", "NO_DISPONIBLE_CON_DESCRIPTOR")
 
 if aborto:
-    emit("estado", "FAIL")
-    for f in fallos:
-        emit("fallo", f)
-    emit("aborto", aborto[0])
-    emit("destino_creado", "False")
-    with open(salida, "x", encoding="utf-8") as fh:
-        fh.write("\n".join(lineas) + "\n")
-    print("\n".join(lineas))
-    sys.exit(int(aborto[0].split("-")[-1]))
+    terminar()
 
-# 2) el nombre dedicado no debe existir (ENOENT es el resultado esperado, no un fallo)
+# 2) el nombre dedicado no debe existir (ENOENT es el resultado esperado, no un fallo);
+#    comprobado con fstatat sin seguir enlaces relativo al descriptor de la raíz
 try:
-    st_n = os.lstat(nodo)
+    st_n = os.stat(nombre_nodo, dir_fd=fd_raiz, follow_symlinks=False)
     emit("nodo_lstat", "EXISTE")
+    emit("nodo_es_enlace", str(stat.S_ISLNK(st_n.st_mode)))
     emit("nodo_st_dev", str(st_n.st_dev))
     emit("nodo_st_ino", str(st_n.st_ino))
     fallo("A-C7-10", "ya existe %s; se elige otra marca UTC" % nodo)
@@ -860,51 +1016,75 @@ except OSError as exc:
         fallo("A-C7-25", "no se pudo comprobar la inexistencia de %s: %s" % (nodo, err_txt(exc)))
 
 if aborto:
-    emit("estado", "FAIL")
-    for f in fallos:
-        emit("fallo", f)
-    emit("aborto", aborto[0])
-    emit("destino_creado", "False")
-    with open(salida, "x", encoding="utf-8") as fh:
-        fh.write("\n".join(lineas) + "\n")
-    print("\n".join(lineas))
-    sys.exit(int(aborto[0].split("-")[-1]))
+    terminar()
 
-# 3) crear nodo y destino, clasificando el errno exacto de cada mkdir
-for ruta, etiqueta in ((nodo, "mkdir_raiz_dedicada"), (destino, "mkdir_destino")):
+# 3) crear nodo y destino, SIEMPRE relativos al descriptor del padre ya abierto (nunca por
+#    ruta), clasificando el errno exacto de cada mkdir. Lo creado se reabre con O_NOFOLLOW:
+#    acredita que el nombre sigue designando un directorio real y ancla a ese objeto las
+#    operaciones siguientes.
+def clasificar_mkdir(exc, ruta):
+    emit("%s_clasificacion" % etiqueta, clasificar(exc))
+    if exc.errno in (errno.EACCES, errno.EPERM):
+        fallo("A-C7-11", "permiso insuficiente en %s (EACCES/EPERM)" % ruta)
+    elif exc.errno == errno.EEXIST:
+        fallo("A-C7-10", "ya existe %s" % ruta)
+    elif exc.errno in (errno.ENOTDIR, errno.ENOENT):
+        fallo("A-C7-26", "componente inexistente o no directorio en %s" % ruta)
+    else:
+        fallo("A-C7-26", "mkdir de %s falló: %s" % (ruta, err_txt(exc)))
+
+etiqueta = "mkdir_raiz_dedicada"
+try:
+    os.mkdir(nombre_nodo, 0o700, dir_fd=fd_raiz)
+    nodo_creado = True
+    emit(etiqueta, "OK")
+    emit("%s_errno" % etiqueta, "0")
+except OSError as exc:
+    emit(etiqueta, "FALLO")
+    emit("%s_errno" % etiqueta, str(exc.errno))
+    emit("%s_errno_nombre" % etiqueta, errno.errorcode.get(exc.errno, "?"))
+    clasificar_mkdir(exc, nodo)
+
+fd_nodo = None
+if not aborto:
     try:
-        os.mkdir(ruta, 0o700)
-        emit("%s" % etiqueta, "OK")
+        fd_nodo = os.open(nombre_nodo, marcas, dir_fd=fd_raiz)
+        descriptores.append(fd_nodo)
+        emit("nodo_open_sin_seguir", "OK")
+    except OSError as exc:
+        emit("nodo_open_sin_seguir", err_txt(exc))
+        emit("nodo_open_clasificacion", clasificar(exc))
+        fallo("A-C7-28", "no se pudo reabrir sin seguir enlaces el nodo recién creado: %s" % err_txt(exc))
+
+fd_destino = None
+if not aborto:
+    etiqueta = "mkdir_destino"
+    try:
+        os.mkdir(nombre_destino, 0o700, dir_fd=fd_nodo)
+        destino_creado = True
+        emit(etiqueta, "OK")
         emit("%s_errno" % etiqueta, "0")
     except OSError as exc:
         emit(etiqueta, "FALLO")
         emit("%s_errno" % etiqueta, str(exc.errno))
         emit("%s_errno_nombre" % etiqueta, errno.errorcode.get(exc.errno, "?"))
-        emit("%s_clasificacion" % etiqueta, clasificar(exc))
-        if exc.errno in (errno.EACCES, errno.EPERM):
-            fallo("A-C7-11", "permiso insuficiente en %s (EACCES/EPERM)" % ruta)
-        elif exc.errno == errno.EEXIST:
-            fallo("A-C7-10", "ya existe %s" % ruta)
-        elif exc.errno in (errno.ENOTDIR, errno.ENOENT):
-            fallo("A-C7-26", "componente inexistente o no directorio en %s" % ruta)
-        else:
-            fallo("A-C7-26", "mkdir de %s falló: %s" % (ruta, err_txt(exc)))
-        break
+        clasificar_mkdir(exc, destino)
+    if not aborto:
+        try:
+            fd_destino = os.open(nombre_destino, marcas, dir_fd=fd_nodo)
+            descriptores.append(fd_destino)
+            emit("destino_open_sin_seguir", "OK")
+        except OSError as exc:
+            emit("destino_open_sin_seguir", err_txt(exc))
+            emit("destino_open_clasificacion", clasificar(exc))
+            fallo("A-C7-28", "no se pudo reabrir sin seguir enlaces el destino recién creado: %s" % err_txt(exc))
 
 if aborto:
-    emit("estado", "FAIL")
-    for f in fallos:
-        emit("fallo", f)
-    emit("aborto", aborto[0])
-    emit("destino_creado", str(os.path.isdir(destino) if not aborto else False))
-    with open(salida, "x", encoding="utf-8") as fh:
-        fh.write("\n".join(lineas) + "\n")
-    print("\n".join(lineas))
-    sys.exit(int(aborto[0].split("-")[-1]))
+    terminar()      # lo que llegara a crearse queda registrado (nodo_creado/destino_creado); nada se borra
 
-# 4) tipo del destino y enumeración (vacío obligatorio para la sonda)
+# 4) tipo del destino y enumeración (vacío obligatorio para la sonda), sobre el descriptor abierto
 try:
-    st_d = os.lstat(destino)
+    st_d = os.fstat(fd_destino)
     emit("destino_es_enlace", str(stat.S_ISLNK(st_d.st_mode)))
     emit("destino_isdir", str(stat.S_ISDIR(st_d.st_mode)))
     emit("destino_st_dev", str(st_d.st_dev))
@@ -914,11 +1094,11 @@ try:
         fallo("A-C7-12", "el destino no es un directorio real sin enlace")
 except OSError as exc:
     emit("destino_lstat", err_txt(exc))
-    fallo("A-C7-28", "lstat del destino falló: no se puede acreditar identidad (%s)" % err_txt(exc))
+    fallo("A-C7-28", "fstat del destino falló: no se puede acreditar identidad (%s)" % err_txt(exc))
 
 entradas = None
 try:
-    with os.scandir(destino) as it:
+    with os.scandir(fd_destino) as it:
         entradas = [e.name for e in it]
     emit("destino_scandir", "OK")
     emit("destino_n_entradas", str(len(entradas)))
@@ -931,47 +1111,50 @@ except OSError as exc:
     emit("destino_scandir_clasificacion", clasificar(exc))
     fallo("A-C7-27", "no se pudo enumerar el destino: %s" % err_txt(exc))
 
-# 5) identidad verificable: dos lstat/stat coincidentes (reconocimiento del objeto, no exclusividad)
+# 5) identidad verificable: cada nombre (nodo dentro de la raíz, destino dentro del nodo),
+#    consultado sin seguir enlaces y relativo al descriptor del padre, designa el mismo objeto
+#    (st_dev, st_ino) que el descriptor abierto. Reconocimiento del objeto, no exclusividad.
 try:
-    a = os.lstat(destino)
-    b = os.stat(destino)
+    a = os.stat(nombre_destino, dir_fd=fd_nodo, follow_symlinks=False)
+    b = os.fstat(fd_destino)
     igual = (int(a.st_dev), int(a.st_ino)) == (int(b.st_dev), int(b.st_ino))
     emit("destino_identidad_estable", str(igual))
     if not igual:
-        fallo("A-C7-28", "identidad (st_dev, st_ino) discordante entre lstat y stat en el destino")
+        fallo("A-C7-28", "identidad (st_dev, st_ino) discordante entre el nombre y el descriptor del destino")
 except OSError as exc:
     emit("destino_identidad_estable", "False")
     fallo("A-C7-28", "no se pudo revalidar la identidad del destino: %s" % err_txt(exc))
+try:
+    a = os.stat(nombre_nodo, dir_fd=fd_raiz, follow_symlinks=False)
+    b = os.fstat(fd_nodo)
+    igual = (int(a.st_dev), int(a.st_ino)) == (int(b.st_dev), int(b.st_ino))
+    emit("nodo_identidad_estable", str(igual))
+    if not igual:
+        fallo("A-C7-28", "identidad (st_dev, st_ino) discordante entre el nombre y el descriptor del nodo")
+except OSError as exc:
+    emit("nodo_identidad_estable", "False")
+    fallo("A-C7-28", "no se pudo revalidar la identidad del nodo: %s" % err_txt(exc))
 
 # permisos efectivos orientativos: NO sustituyen a mkdir ni a scandir
 for nombre, modo in (("r", os.R_OK), ("w", os.W_OK), ("x", os.X_OK)):
-    emit("destino_access_%s" % nombre, str(os.access(destino, modo)))
+    try:
+        emit("destino_access_%s" % nombre,
+             str(os.access(nombre_destino, modo, dir_fd=fd_nodo, follow_symlinks=False)))
+    except (OSError, NotImplementedError):
+        emit("destino_access_%s" % nombre, "NO_COMPROBADO")
 emit("destino_access_nota", "orientativo: los permisos efectivos del FUSE no se deducen de los bits")
 
-# 6) invariantes que este bloque NO demuestra (quedan escritos en la evidencia)
+# 6) invariantes que este bloque NO demuestra (quedan escritas en la evidencia) y garantías reales
 emit("prueba_escritura", "mkdir_del_directorio_dedicado")
 emit("ficheros_de_prueba_creados", "0")
 emit("exclusividad_frente_a_terceros", "NO_DEMOSTRADA")
 emit("identidad_inode_es_exclusividad", "False")
+emit("garantia_ruta", "validada_componente_a_componente_y_abierta_con_O_NOFOLLOW")
+emit("garantia_creacion", "relativa_a_descriptores_abiertos_nunca_por_ruta")
+emit("garantia_enlaces", "ninguno_seguido_enlace_entre_comprobacion_y_apertura_rechazado")
+emit("limitacion_toctou", "NO_DEMOSTRADA: sustitucion o renombre de un antecesor DESPUES de abrirlo; H3 revalida por ruta en B8")
 
-estado = "PASS" if not fallos else "FAIL"
-emit("estado", estado)
-for f in fallos:
-    emit("fallo", f)
-emit("aborto", aborto[0] if aborto else "NINGUNO")
-
-try:
-    with open(salida, "x", encoding="utf-8") as fh:
-        fh.write("\n".join(lineas) + "\n")
-except FileExistsError:
-    sys.stderr.write("ABORTO A-C7-30: %s ya existe\n" % salida)
-    sys.exit(30)
-except OSError as exc:
-    sys.stderr.write("ABORTO A-C7-26: no se pudo escribir %s errno=%s\n" % (salida, exc.errno))
-    sys.exit(26)
-
-print("\n".join(lineas))
-sys.exit(0 if not fallos else int(aborto[0].split("-")[-1]))
+terminar()
 PY
 rc=$?
 if [ "$rc" -ne 0 ]; then
@@ -987,6 +1170,19 @@ printf 'SHARED_DIR=%s\n' "$SHARED_DIR"
 sellar_bloque B5 PASS control/compartido_pre.txt || abortar A-C7-30 "no se pudo registrar B5" 30
 printf 'B5=OK\n'
 ```
+
+**Garantías y limitaciones reales de B5 (TOCTOU):** lo que el bloque garantiza es (1) que ningún
+componente de la ruta validada es un enlace en el momento de validarlo, y que si se sustituye por un
+enlace entre la comprobación y la apertura, la apertura con `O_NOFOLLOW` falla (`ELOOP`/`ENOTDIR`) y el
+bloque aborta; (2) que las creaciones no pueden ser redirigidas por una sustitución posterior de la ruta,
+porque se hacen relativas al descriptor del directorio ya abierto; (3) que los nombres creados se
+reacreditan contra sus descriptores (`st_dev`, `st_ino`) antes de dar `PASS`. **No** se demuestra que un
+antecesor ya abierto no haya sido renombrado o movido después de abrirse (el descriptor seguiría
+designando al objeto original, no a su nueva posición en la ruta): esa condición queda fuera de lo que
+B5 puede probar, se registra como `limitacion_toctou` en la evidencia y es **H3 (B8)** quien revalida la
+ruta registrada contra el disco tras la ejecución. Tampoco se demuestra exclusividad frente a terceros.
+Las primitivas (`dir_fd`, `O_NOFOLLOW`, `fstatat`) están verificadas en Linux con las pruebas sintéticas
+de R7; en Android/Termux no se han ejecutado (`NOT_EXECUTED`).
 
 ---
 
