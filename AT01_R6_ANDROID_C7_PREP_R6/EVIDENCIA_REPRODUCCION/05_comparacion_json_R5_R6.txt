@@ -1,0 +1,42 @@
+COMPARACIÓN DEL JSON PUBLICADO EN R5 CON EL REGENERADO EN R6
+====================================================================
+
+El JSON de R5 se publicó con el ejecutor sin corregir; el de R6 se ha regenerado con el
+ejecutor corregido. Esta comparación demuestra que la corrección no altera ningún resultado.
+
+Metadatos que cambian (y deben cambiar):
+   generado_utc      R5='2026-12-02T00:48:15Z'  R6='2026-12-02T01:11:42Z'
+   revision          R5='R4'  R6='R5'   <-- defecto de trazabilidad corregido
+   paquete           R5='AT01_R6_ANDROID_C7_PREP_R5'  R6='AT01_R6_ANDROID_C7_PREP_R6'
+
+Metadatos que NO cambian:
+   base_documental  igual=True
+   comandos         igual=True
+   fixtures         igual=True
+   sintaxis         igual=True
+   resumen          igual=True
+
+Resultados por caso (342 en ambos):
+   ids idénticos                         : True
+   esperado_b8/b9 idénticos              : 342 de 342
+   observado_b8 idénticos                : 342 de 342
+   observado_b9 idénticos                : 342 de 342
+   rc_b8/rc_b9 idénticos                 : 342 de 342
+   resultado idénticos                   : 342 de 342
+
+Diferencias de TEXTO en los detalles (todas esperadas, ninguna afecta a una clasificación):
+
+   casos con detalle_b8 distinto         : 5 de 342
+     D2_03_run_dir_fuera              prefijo del directorio temporal (/tmp/c7r3-... -> /tmp/c7r5-...)
+     D2_04_run_dir_anidado            prefijo del directorio temporal (/tmp/c7r3-... -> /tmp/c7r5-...)
+     D2_05_run_dir_otro_nombre        prefijo del directorio temporal (/tmp/c7r3-... -> /tmp/c7r5-...)
+     D2_06_identidad_run_dir_discrepante número de inodo del sistema de ficheros temporal (st_ino)
+     D2_07_artefacto_fuera_de_run_dir prefijo del directorio temporal (/tmp/c7r3-... -> /tmp/c7r5-...)
+
+   casos con detalle_b9 distinto         : 1
+     B9_06_estado_c7_preexistente     prefijo del directorio temporal
+
+Conclusión: el único contenido funcional que cambia entre el JSON de R5 y el de R6 son los
+metadatos de identificación (revision, paquete, marca de tiempo) y textos que citan rutas
+temporales o número de inodo; los 342 resultados esperados, observados, códigos de salida y
+clasificaciones son idénticos, y los contadores agregados (resumen, sintaxis, fixtures) también.

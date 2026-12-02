@@ -1,0 +1,70 @@
+VERIFICACIÓN DEL JSON REGENERADO (R6) Y COMPARACIÓN CON R5
+========================================================================
+
+1. Identificación de revisión
+   revision declarada            : 'R5'
+   base_documental declarada     : 'c780273bf99aeb89e6cc68fc3538f2d6471a004e'
+   esperado                      : revision 'R5' y base 'c780273bf99aeb89e6cc68fc3538f2d6471a004e'
+   coincidencia                  : True
+   paquete declarado             : 'AT01_R6_ANDROID_C7_PREP_R6'
+   generado_utc                  : '2026-12-02T01:11:42Z'
+
+2. Contadores
+   total                         : 342
+   en el valor esperado          : 342
+   fuera                         : 0
+   pass_indebidos                : []
+   permiten_pass                 : 28 casos
+   casos en el fichero           : 342
+   sintaxis                      : {"bloques_bash": 14, "cuerpos_python": 10, "fallos": []}
+   casos sin esperado/observado/rc: 0
+
+3. Composición por grupo
+   B9           6
+   D1          12
+   D2          10
+   D3          11
+   check14    270
+   check16     10
+   check7      10
+   heredado     7
+   json         3
+   positivo     3
+   check14: 270 (CE14 cierres 82 + FA14 fases 188)
+
+4. Check 14 (270 casos añadidos en R5)
+   observado_b8                  : {"OK": 25, "FAIL": 29, "UNKNOWN": 216}
+   rc_b8                         : {"0": 25, "1": 29, "4": 216}
+   fuera del valor esperado      : 0
+
+5. Conservación de los 72 casos heredados de R4
+   casos heredados en R6         : 72
+   heredados presentes en R5     : 72 de 72
+   ids de R5 ausentes en R6      : []
+   ids de R6 que no estaban en R5: 0
+   cambios de expectativa vs R5  : []
+   único cambio vs R4            : H02_b1_sin_rt_trunc (FAIL -> UNKNOWN), heredado de R5
+   H02 observado                 : b8='UNKNOWN' rc=4 | b9='UNKNOWN' rc=4
+
+6. Positivos y negativos
+   P01_positivo_combinado     b8 OK/OK rc 0 | b9 PASS/PASS rc 0
+   P02_positivo_solo_b1       b8 UNKNOWN/UNKNOWN rc 4 | b9 UNKNOWN/UNKNOWN rc 4
+   P03_positivo_solo_b2       b8 UNKNOWN/UNKNOWN rc 4 | b9 UNKNOWN/UNKNOWN rc 4
+   negativos (B8 FAIL esperado)  : 56; con B9 FAIL esperado: 56
+   B9 con ABORTO_17              : ['B9_06_estado_c7_preexistente']
+   casos que declaran PASS final : ['P01_positivo_combinado', 'CH7_02_nulo', 'CH16_02_nulo', 'CE14_B1_r1_conforme', 'CE14_B1_r2_conforme', 'CE14_B1_rt_trunc_conforme', 'CE14_B2_q1_conforme', 'CE14_B2_q2_conforme', 'CE14_B1_anchor_closed_confirmed', 'CE14_B2_anchor_closed_confirmed', 'FA14_B1_reference_preparation_esperado', 'FA14_B1_open_esperado', 'FA14_B1_seek_esperado', 'FA14_B1_read_esperado', 'FA14_B1_eof_handling_esperado', 'FA14_B1_truncation_detection_esperado', 'FA14_B1_integrity_esperado', 'FA14_B1_final_verification_esperado', 'FA14_B1_close_esperado', 'FA14_B2_reference_preparation_esperado', 'FA14_B2_open_esperado', 'FA14_B2_seek_esperado', 'FA14_B2_read_esperado', 'FA14_B2_eof_handling_esperado', 'FA14_B2_truncation_detection_esperado', 'FA14_B2_integrity_esperado', 'FA14_B2_final_verification_esperado', 'FA14_B2_close_esperado']
+
+7. Reproducción frente a la ejecución de R5 (mismo motor, mismo documento)
+   observado_b8 idéntico         : 342 de 342
+   observado_b9 idéntico         : 342 de 342
+   sha256 de COMANDOS            : 124dab0b3f27195ab2f0c693e2f0e3f2269533ccf965c2bd61b1dfabeaf8911c (idéntico al de R5)
+
+8. JSON del paquete
+   válido  PLANTILLA_RESULTADOS_C7.json
+   válido  RESULTADOS_PRUEBAS_C7.json
+   válido  FIXTURES_C7/positivo_b1.json
+   válido  FIXTURES_C7/positivo_b2.json
+   válido  FIXTURES_C7/positivo_combinado.json
+
+Todos los valores proceden del JSON regenerado por el ejecutor corregido de R6;
+ninguno se ha introducido a mano.

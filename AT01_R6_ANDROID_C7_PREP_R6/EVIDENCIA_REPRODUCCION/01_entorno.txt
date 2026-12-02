@@ -1,0 +1,10 @@
+fecha_utc: 2026-12-02T01:11:22Z
+commit_base: 5410b6ab360d6954c03d2f7e9d8923f3d9d0ebf1
+rama: arena/745dadaf-sdv-sdi-sgm
+host_kernel: Linux 6.1.158+ x86_64
+python: Python 3.11.2 (main, Apr  8 2026, 01:58:00) [GCC 12.2.0] 
+bash: GNU bash, version 5.2.15(1)-release (x86_64-pc-linux-gnu)
+sha256sum: sha256sum (GNU coreutils) 9.1
+cwd: /tmp/repro_r6/AT01_R6_ANDROID_C7_PREP_R6
+uid: 1001
+paquete_ficheros: 15
