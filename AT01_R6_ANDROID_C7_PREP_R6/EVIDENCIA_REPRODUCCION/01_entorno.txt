@@ -7,4 +7,16 @@ bash: GNU bash, version 5.2.15(1)-release (x86_64-pc-linux-gnu)
 sha256sum: sha256sum (GNU coreutils) 9.1
 cwd: /tmp/repro_r6/AT01_R6_ANDROID_C7_PREP_R6
 uid: 1001
-paquete_ficheros: 15
+# Inventario del paquete (corregido en AT-01-R6.1, 2026-12-02).
+# El registro original de esta línea era "paquete_ficheros: 15". Ese valor no corresponde a
+# ningún conjunto identificable del paquete publicado en R6 (19 ficheros) ni del final de R6.1
+# (21 ficheros); su origen exacto no es verificable desde el estado publicado. Se sustituye por
+# recuentos con definición inequívoca, medidos sobre el estado final R6.1 (find -type f):
+paquete_ficheros_total: 21
+manifiesto_entradas: 18
+manifiesto_excluidos: 3
+manifiesto_excluidos_lista: SHA256SUMS.txt; EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt; INFORME_CORRECCION_DOCUMENTAL_R6_1.md
+#   (el propio manifiesto; la salida de la verificación del manifiesto; el informe que registra
+#    el resultado de esa verificación). paquete_ficheros_total = manifiesto_entradas + manifiesto_excluidos.
+paquete_ficheros_registro_original_R6: 15
+#   valor original, obsoleto, conservado sólo como trazabilidad. Detalle: INFORME_CORRECCION_DOCUMENTAL_R6_1.md

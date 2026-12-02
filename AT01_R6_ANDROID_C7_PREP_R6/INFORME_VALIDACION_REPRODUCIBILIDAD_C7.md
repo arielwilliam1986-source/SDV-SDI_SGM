@@ -1,5 +1,10 @@
 # Informe de validación de reproducibilidad — PC-02 R6 / C7 — R6
 
+> **Corrección documental R6.1 (AT-01-R6.1, 2026-12-02):** corregidas las referencias al manifiesto
+> SHA-256 y a `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt` (§2, §3 y §8.4), que R6 citaba sin haberlo
+> publicado. El banco, sus 342 casos, sus resultados y sus fixtures no cambian. Detalle en
+> `INFORME_CORRECCION_DOCUMENTAL_R6_1.md`.
+
 **Estado: misión documental y de reproducibilidad. C7 sigue `NOT_EXECUTED`.** No se ha ejecutado nada
 en Android ni en Termux; no se ha invocado la sonda R6; no se ha accedido a `/storage/emulated/0`; no se
 ha creado ningún WAV ni FLAC. Lo que se publica es (a) la corrección de trazabilidad del banco de
@@ -55,7 +60,7 @@ hizo sobre el texto exactamente publicado.
 | 342 casos del banco (B8 + B9, con rc) | **reproducido** por el agente en clon limpio | `02_salida_banco_completo.txt`, `RESULTADOS_PRUEBAS_C7.json`, §4–§5 |
 | Corrección de trazabilidad | **verificado** (ejecución del CLI y del JSON) | `04_verificacion_json.txt`, §1 |
 | Comparación con la ejecución de R5 | **reproducido** (misma ejecución, dos versiones del ejecutor) | `05_comparacion_json_R5_R6.txt`, §6 |
-| Sintaxis bash/Python, JSON válidos, manifiesto | **estático** (no ejecuta C7) | `--sintaxis`, `sha256sum -c`, `03_sha256sum_c.txt` |
+| Sintaxis bash/Python, JSON válidos, manifiesto | **estático** (no ejecuta C7) | `--sintaxis`, `sha256sum -c`, `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt` |
 | Contratos de cierres, fases y checks 7/16, fixtures, 97 precondiciones, 33 abortos | **heredado de R5** (no se modifica ni se revalida aquí) | `INFORME_VALIDACION_ESTATICA_C7.md` de R5, conservado sin cambios |
 | C7 en Android/Termux, sonda R6, B1/B2 en dispositivo, audio real, `/storage/emulated/0` | **NO EJECUTADO** | §7 |
 
@@ -90,9 +95,17 @@ rc=0
 Código de salida del banco: **0** (0 = todos los casos en el valor esperado, sin PASS indebidos y sin
 fallos de sintaxis).
 
-**Verificación del manifiesto.** `sha256sum -c SHA256SUMS.txt` se ejecutó sobre el paquete completo y
-devolvió **18/18 `OK`** con código de salida 0. El manifiesto cubre los 18 ficheros entregados y no se
-incluye a sí mismo.
+**Verificación del manifiesto.** `sha256sum -c SHA256SUMS.txt` devuelve **18/18 `OK`** con código de salida
+0. La salida real está conservada en `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt` (incorporado en R6.1: en R6
+el resultado 18/18 fue declarado por la sesión que lo ejecutó, pero la salida no se publicó). El manifiesto
+cubre **18 ficheros**: los 13 ficheros de contenido del paquete y los 5 ficheros de evidencia de la
+reproducción `00_comandos.sh`, `01_entorno.txt`, `02_salida_banco_completo.txt`, `04_verificacion_json.txt`
+y `05_comparacion_json_R5_R6.txt`. Quedan **excluidos** —y documentados como tales— el propio `SHA256SUMS.txt`,
+`EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt` (salida de la propia verificación) e
+`INFORME_CORRECCION_DOCUMENTAL_R6_1.md` (registra el resultado de esa verificación). El paquete completo
+tiene 21 ficheros = 18 entradas + 3 exclusiones. La comprobación debe ejecutarse **antes** de regenerar
+`RESULTADOS_PRUEBAS_C7.json`, porque el ejecutor actualiza `generado_utc` y el fichero dejaría de coincidir
+con el manifiesto.
 
 ---
 
@@ -294,7 +307,9 @@ dispositivo.
 2. El banco completo de **342 casos** fue **ejecutado** en clon limpio: **342/342**
    en el valor esperado, **0** discrepancias, **0** PASS indebidos, rc 0.
 3. Los resultados regenerados son coherentes con la revisión declarada y no se han editado a mano.
-4. El manifiesto SHA-256 cubre todos los ficheros entregados salvo a sí mismo y verifica 12/12 OK.
+4. El manifiesto SHA-256 cubre 18 ficheros —todo el paquete salvo el propio manifiesto y los dos ficheros
+   de evidencia de la verificación (`03_sha256sum_c.txt` e `INFORME_CORRECCION_DOCUMENTAL_R6_1.md`)— y
+   verifica **18/18 OK** (salida real: `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt`).
 5. SHA-256 del documento auditado (`COMANDOS_TERMUX_C7_PROPUESTOS.md`): `124dab0b3f27195ab2f0c693e2f0e3f2269533ccf965c2bd61b1dfabeaf8911c` (idéntico al de R5).
 
 **C7 sigue `NOT_EXECUTED`.** Este informe no acredita ninguna ejecución en Android, no declara ganador
