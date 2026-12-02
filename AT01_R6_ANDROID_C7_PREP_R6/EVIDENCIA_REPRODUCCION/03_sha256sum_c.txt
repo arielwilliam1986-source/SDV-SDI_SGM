@@ -1,4 +1,4 @@
-# sha256sum -c SHA256SUMS.txt | Fecha UTC: 2026-12-02T02:09:36Z | Commit base: f5fb1a5f82faa56c0a633d872ee2ec09885d7819 (AT-01-R6.1: corrección documental R6.1)
+# sha256sum -c SHA256SUMS.txt | Fecha UTC: 2026-12-02T02:24:36Z | Commit base: d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb (AT-01-R6.2: trazabilidad y procedimientos de reproducción R6 / R6.1)
 COMANDOS_TERMUX_C7_PROPUESTOS.md: OK
 EVIDENCIA_REPRODUCCION/00_comandos.sh: OK
 EVIDENCIA_REPRODUCCION/01_entorno.txt: OK
@@ -9,6 +9,7 @@ FIXTURES_C7/HASHES.txt: OK
 FIXTURES_C7/positivo_b1.json: OK
 FIXTURES_C7/positivo_b2.json: OK
 FIXTURES_C7/positivo_combinado.json: OK
+INFORME_CORRECCION_DOCUMENTAL_R6_1.md: OK
 INFORME_VALIDACION_ESTATICA_C7.md: OK
 INFORME_VALIDACION_REPRODUCIBILIDAD_C7.md: OK
 MATRIZ_PRECONDICIONES_Y_ABORTO_C7.md: OK

@@ -4,6 +4,13 @@
 > SHA-256 y a `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt` (§2, §3 y §8.4), que R6 citaba sin haberlo
 > publicado. El banco, sus 342 casos, sus resultados y sus fixtures no cambian. Detalle en
 > `INFORME_CORRECCION_DOCUMENTAL_R6_1.md`.
+>
+> **Corrección de trazabilidad R6.2 (AT-01-R6.2, 2026-12-02):** §3 separa la procedencia histórica de la
+> ejecución R6 (clon de la rama `arena/745dadaf-sdv-sdi-sgm` cuando su tip era `5410b6ab`, paquete montado en
+> `/tmp/repro_r6`) del **procedimiento A** de reproducción desde el commit R6 publicado (`f5fb1a5f`) y del
+> **procedimiento B** de verificación documental (R6.1 `d8f9e89b` / R6.2). La procedencia de los 342 casos no
+> cambia y no se encontró inconsistencia en ella. El banco, sus resultados y sus fixtures no cambian. Detalle en
+> `INFORME_TRAZABILIDAD_R6_2.md`.
 
 **Estado: misión documental y de reproducibilidad. C7 sigue `NOT_EXECUTED`.** No se ha ejecutado nada
 en Android ni en Termux; no se ha invocado la sonda R6; no se ha accedido a `/storage/emulated/0`; no se
@@ -16,7 +23,10 @@ ejecución.
 | Paquete publicado | `AT01_R6_ANDROID_C7_PREP_R6/` |
 | Revisión validada | **R5** (`AT01_R6_ANDROID_C7_PREP_R5/`, commit `5410b6ab360d6954c03d2f7e9d8923f3d9d0ebf1`) |
 | Base documental de la revisión validada | commit `c780273bf99aeb89e6cc68fc3538f2d6471a004e` (R4) |
-| Commit base de R6 | `5410b6ab360d6954c03d2f7e9d8923f3d9d0ebf1` |
+| Commit base de R6 | `5410b6ab360d6954c03d2f7e9d8923f3d9d0ebf1` (R5; tip de la rama en el momento de la ejecución) |
+| Commit de publicación R6 (este paquete) | `f5fb1a5f82faa56c0a633d872ee2ec09885d7819`, rama histórica `arena/745dadaf-sdv-sdi-sgm` (19 ficheros, sin `03_sha256sum_c.txt`) |
+| Publicación R6.1 | `d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb`, rama `arena/d1cde440-sdv-sdi-sgm`, hijo directo de `f5fb1a5f` (21 ficheros, con `03`) |
+| Publicación R6.2 | commit hijo directo de `d8f9e89b` en `arena/d1cde440-sdv-sdi-sgm` (hash: `git log -1` en la rama; ver `INFORME_TRAZABILIDAD_R6_2.md`); 22 ficheros |
 | Candidata congelada | `1.5.2-at01r6`, SHA-256 `cef96275…709f` (no modificada) |
 | Entorno de la ejecución | Linux, Python 3.11.2, plataforma `linux`, uid 1001 |
 | Casos ejecutados | **342** (todos) |
@@ -68,20 +78,37 @@ Ningún caso de este informe se presenta como ejecutado si sólo fue inspecciona
 
 ---
 
-## 3. Reproducción: comandos y entorno
+## 3. Reproducción: procedencia, procedimientos y entorno
 
-Ejecutada en un **clon limpio** del commit `5410b6a`, con el ejecutor corregido, sobre los documentos de
-R5 copiados sin cambios. Comandos exactos en `EVIDENCIA_REPRODUCCION/00_comandos.sh`; entorno en
-`EVIDENCIA_REPRODUCCION/01_entorno.txt` (Linux 6.1.158+ x86_64, Python 3.11.2,
-bash 5.2.15, GNU coreutils 9.1, uid 1001).
+**Procedencia histórica de la ejecución R6** (2026-12-02T01:11Z; VERIFICADO en R6.2 por marcas de tiempo y por
+las evidencias del paquete): se ejecutó en un clon de la rama `arena/745dadaf-sdv-sdi-sgm` **cuando su tip era
+`5410b6ab`** (R5, publicado a las 00:48Z; R6 se publicó a las 01:13Z, dos minutos después de la ejecución). En ese
+commit `AT01_R6_ANDROID_C7_PREP_R6/` no existía: el paquete se montó en el directorio de trabajo del clon
+(`/tmp/repro_r6/AT01_R6_ANDROID_C7_PREP_R6`; `01_entorno.txt`: `commit_base 5410b6ab`, `cwd`) con los documentos
+de R5 copiados sin cambios —sus SHA-256 coinciden con el manifiesto de R5, §1— y el ejecutor corregido. Por eso
+`01_entorno.txt` y `02_salida_banco_completo.txt` registran `5410b6ab` como commit base: es un dato histórico
+correcto. El registro literal de aquellos comandos está en `EVIDENCIA_REPRODUCCION/00_comandos.sh` §0 (comentado)
+y **no es reproducible tal cual**, porque hoy la misma rama devuelve `f5fb1a5f` (R6 publicado). Entorno de la
+ejecución original en `01_entorno.txt` (Linux 6.1.158+ x86_64, Python 3.11.2, bash 5.2.15, GNU coreutils 9.1,
+uid 1001).
+
+**Procedimiento A — reproducción histórica desde el commit R6 publicado** (`f5fb1a5f82faa56c0a633d872ee2ec09885d7819`,
+rama `arena/745dadaf-sdv-sdi-sgm`, 19 ficheros, **sin** `03_sha256sum_c.txt`). Ese commit contiene el ejecutor
+corregido, los documentos idénticos a R5 y los resultados regenerados; comandos exactos en `00_comandos.sh` §A:
 
 ```sh
-git clone --branch arena/745dadaf-sdv-sdi-sgm https://github.com/arielwilliam1986-source/SDV-SDI_SGM
-cd SDV-SDI_SGM/AT01_R6_ANDROID_C7_PREP_R6
-sha256sum -c SHA256SUMS.txt
+git clone --depth 1 --branch arena/745dadaf-sdv-sdi-sgm https://github.com/arielwilliam1986-source/SDV-SDI_SGM SDV-SDI_SGM_R6
+git -C SDV-SDI_SGM_R6 checkout --detach f5fb1a5f82faa56c0a633d872ee2ec09885d7819   # HEAD: f5fb1a5f, no 5410b6ab
+cd SDV-SDI_SGM_R6/AT01_R6_ANDROID_C7_PREP_R6
+sha256sum -c SHA256SUMS.txt                                  # manifiesto R6: 18/18 OK
 python3 PRUEBAS_REPRODUCIBLES_C7.py --sintaxis
-python3 PRUEBAS_REPRODUCIBLES_C7.py --json RESULTADOS_PRUEBAS_C7.json
+python3 PRUEBAS_REPRODUCIBLES_C7.py --json /tmp/r6.json      # fuera del paquete: generado_utc cambiaría
 ```
+
+**Procedimiento B — verificación documental** (R6.1 `d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb`; R6.2: hijo
+directo de `d8f9e89b` en `arena/d1cde440-sdv-sdi-sgm`; 22 ficheros en R6.2, con `03_sha256sum_c.txt`):
+`00_comandos.sh` §B e `INFORME_TRAZABILIDAD_R6_2.md`. La rama histórica `arena/745dadaf-sdv-sdi-sgm` **no
+contiene** la corrección R6.1 ni la evidencia `03_sha256sum_c.txt`: el procedimiento B parte del commit R6.2.
 
 Salida del banco completo (extracto literal de `02_salida_banco_completo.txt`, 355 líneas):
 
@@ -95,17 +122,22 @@ rc=0
 Código de salida del banco: **0** (0 = todos los casos en el valor esperado, sin PASS indebidos y sin
 fallos de sintaxis).
 
-**Verificación del manifiesto.** `sha256sum -c SHA256SUMS.txt` devuelve **18/18 `OK`** con código de salida
-0. La salida real está conservada en `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt` (incorporado en R6.1: en R6
-el resultado 18/18 fue declarado por la sesión que lo ejecutó, pero la salida no se publicó). El manifiesto
-cubre **18 ficheros**: los 13 ficheros de contenido del paquete y los 5 ficheros de evidencia de la
-reproducción `00_comandos.sh`, `01_entorno.txt`, `02_salida_banco_completo.txt`, `04_verificacion_json.txt`
-y `05_comparacion_json_R5_R6.txt`. Quedan **excluidos** —y documentados como tales— el propio `SHA256SUMS.txt`,
-`EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt` (salida de la propia verificación) e
-`INFORME_CORRECCION_DOCUMENTAL_R6_1.md` (registra el resultado de esa verificación). El paquete completo
-tiene 21 ficheros = 18 entradas + 3 exclusiones. La comprobación debe ejecutarse **antes** de regenerar
-`RESULTADOS_PRUEBAS_C7.json`, porque el ejecutor actualiza `generado_utc` y el fichero dejaría de coincidir
-con el manifiesto.
+**Verificación del manifiesto.** Tres estados publicados, tres manifiestos (detalle y evidencia en
+`INFORME_CORRECCION_DOCUMENTAL_R6_1.md` e `INFORME_TRAZABILIDAD_R6_2.md`):
+
+- **R6 (`f5fb1a5f`)**: 18 entradas = los 19 ficheros del paquete salvo el propio `SHA256SUMS.txt`; verifica
+  **18/18 `OK`**, rc 0 (VERIFICADO en R6.1 y de nuevo en R6.2, en ambos casos sobre un clon fresco de la rama
+  histórica; R6 no publicó la salida).
+- **R6.1 (`d8f9e89b`)**: 18 entradas (13 ficheros de contenido + 5 de evidencia de la reproducción `00`, `01`,
+  `02`, `04`, `05`) y 3 excluidos (el manifiesto, `03_sha256sum_c.txt` e `INFORME_CORRECCION_DOCUMENTAL_R6_1.md`);
+  21 = 18 + 3; verifica 18/18, salida publicada en `03_sha256sum_c.txt` (versión R6.1 en `d8f9e89b`).
+- **R6.2 (HEAD)**: 19 entradas (las 18 anteriores + `INFORME_CORRECCION_DOCUMENTAL_R6_1.md`, que pasa a ser un
+  documento histórico congelado) y 3 excluidos (el manifiesto, `03_sha256sum_c.txt` e
+  `INFORME_TRAZABILIDAD_R6_2.md`, que registra el resultado de la verificación); 22 = 19 + 3; verifica
+  **19/19 `OK`**, rc 0, salida real en `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt`.
+
+En todos los estados la comprobación debe ejecutarse **antes** de regenerar `RESULTADOS_PRUEBAS_C7.json`, porque
+el ejecutor actualiza `generado_utc` y el fichero dejaría de coincidir con el manifiesto.
 
 ---
 
@@ -307,9 +339,10 @@ dispositivo.
 2. El banco completo de **342 casos** fue **ejecutado** en clon limpio: **342/342**
    en el valor esperado, **0** discrepancias, **0** PASS indebidos, rc 0.
 3. Los resultados regenerados son coherentes con la revisión declarada y no se han editado a mano.
-4. El manifiesto SHA-256 cubre 18 ficheros —todo el paquete salvo el propio manifiesto y los dos ficheros
-   de evidencia de la verificación (`03_sha256sum_c.txt` e `INFORME_CORRECCION_DOCUMENTAL_R6_1.md`)— y
-   verifica **18/18 OK** (salida real: `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt`).
+4. El manifiesto SHA-256 del estado R6 publicado (`f5fb1a5f`) cubre 18 ficheros (todo el paquete salvo él mismo) y
+   verifica **18/18 OK**; el del estado actual (R6.2) cubre 19 ficheros —todo el paquete salvo el propio manifiesto,
+   `03_sha256sum_c.txt` e `INFORME_TRAZABILIDAD_R6_2.md`— y verifica **19/19 OK** (salida real:
+   `EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt`; §3).
 5. SHA-256 del documento auditado (`COMANDOS_TERMUX_C7_PROPUESTOS.md`): `124dab0b3f27195ab2f0c693e2f0e3f2269533ccf965c2bd61b1dfabeaf8911c` (idéntico al de R5).
 
 **C7 sigue `NOT_EXECUTED`.** Este informe no acredita ninguna ejecución en Android, no declara ganador
