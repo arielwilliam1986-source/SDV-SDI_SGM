@@ -1,4 +1,4 @@
-# Comandos Termux propuestos — PC-02 R6 / C7 (almacenamiento compartido) — R7
+# Comandos Termux propuestos — PC-02 R6 / C7 (almacenamiento compartido) — R7.1
 
 **Estado: propuesta documental. Nada de este fichero se ha ejecutado.** No se ha lanzado ningún
 comando en Termux ni en Android; no se ha creado ningún WAV ni FLAC; no se ha accedido a
@@ -44,6 +44,28 @@ no se ha ejecutado nada en Termux ni en Android ni se ha tocado `/storage/emulat
 **Lo que R7 no hace:** no crea códigos nuevos ni renumera condiciones (`A-C7-00`…`A-C7-32`), no cambia el
 significado de los códigos, no toca B1–B4, B6–B9 ni la barrera de B7, no modifica la candidata, fixtures ni
 resultados, y no demuestra exclusividad frente a terceros ni la ausencia total de condiciones TOCTOU.
+
+## Cambios de R7.1 (AT-01-R6-C7-PREP-R7.1: capacidad `scandir_fd`; sin ejecutar nada)
+
+R7.1 corrige el defecto residual que la auditoría independiente de R7 encontró en B5: la comprobación
+`("scandir_fd", hasattr(os, "scandir"))` sólo confirmaba que la función existe, no que el intérprete admita
+un **descriptor de directorio** como argumento, y B5 enumeraba la raíz y el destino con
+`os.scandir(<descriptor>)` sin comprobarlo antes de crear nada. Cambia únicamente ese punto de B5 (y su
+prosa); el resto del diseño de R7 (operaciones relativas a descriptores, `O_NOFOLLOW`, `A-C7-12` para
+enlaces, códigos y su significado) queda intacto. **C7 sigue `NOT_EXECUTED`**: las pruebas de R7.1 son
+sintéticas, en Linux y sobre directorios temporales aislados (`PRUEBAS_SINTETICAS_C1_C2_C3_R7.py --r71`);
+nada se ha ejecutado en Termux ni en Android, no se ha tocado `/storage/emulated/0` y **no se afirma
+compatibilidad con Android/Termux** (queda pendiente de comprobación real en el dispositivo).
+
+| Punto de B5 | Qué cambia |
+| --- | --- |
+| Comprobación preventiva (paso 0, antes de abrir la raíz y **antes de crear nada**) | `scandir_admite_descriptor()` sólo da por disponible la capacidad si `os.supports_fd` existe, es consultable y contiene `os.scandir`. Si `os.supports_fd` no existe, no es consultable (`TypeError` al consultarla), `os.scandir` no existe o no está declarada en él, la capacidad consta como `AUSENTE`, el motivo queda en `capacidad_b5_scandir_fd_detalle` y B5 aborta con **`A-C7-24`**. Que `os.scandir` exista no se confunde con que admita descriptores. No hay alternativa con `scandir` por ruta. |
+| Uso real en la operación (`os.scandir(fd_raiz)` antes de crear; `os.scandir(fd_destino)` después) | Si, pese a la declaración, el intérprete lanza `TypeError` o `NotImplementedError` al recibir el descriptor, se registra `raiz_scandir`/`destino_scandir` = `CAPACIDAD_NO_UTILIZABLE` y B5 aborta con **`A-C7-24`** (capacidad no utilizable), nunca con un `scandir` por ruta. Los `OSError` de la enumeración siguen clasificándose como antes (`A-C7-25` raíz, `A-C7-27` destino): no se convierten en abortos de capacidad. |
+
+**Lo que R7.1 no hace:** no toca B0–B4, B6–B9 ni la barrera de B7, no cambia otros puntos de B5, no crea
+códigos ni renumera, no modifica la matriz, la candidata, fixtures ni resultados, y no verifica nada en
+Android/Termux: si en el dispositivo `os.scandir` no está declarada en `os.supports_fd` (o falla al recibir
+un descriptor), B5 abortará con `A-C7-24` y cómo continuar será decisión del protocolo, no del bloque.
 
 ## Cambios de R5 (clasificación por tipo en el check 14)
 
@@ -780,8 +802,13 @@ comprueba con `fstatat(AT_SYMLINK_NOFOLLOW)` y se abre con `O_RDONLY|O_DIRECTORY
 al descriptor del padre—; un enlace simbólico en la raíz o en cualquier antecesor, o un componente que
 no sea directorio, aborta con **`A-C7-12`** (`FAIL_ENLACE`/`FAIL_TIPO`) **sin haber creado nada y sin
 seguir el enlace**; raíz ausente ⇒ `A-C7-09`; inaccesible ⇒ `A-C7-25`; otro `errno` ⇒ `A-C7-26`. Si falta
-alguna capacidad necesaria (`O_DIRECTORY`, `O_NOFOLLOW`, `dir_fd` en `open`/`stat`/`mkdir`), aborta con
-`A-C7-24` en lugar de continuar con una alternativa insegura. Las creaciones (`mkdir`) y todas las
+alguna capacidad necesaria (`O_DIRECTORY`, `O_NOFOLLOW`, `dir_fd` en `open`/`stat`/`mkdir`, y —R7.1—
+`os.scandir` **declarada en `os.supports_fd`**, es decir, que admita un descriptor de directorio abierto:
+que la función exista no basta), aborta con `A-C7-24` en lugar de continuar con una alternativa insegura.
+Si, pese a la declaración, `os.scandir(<descriptor>)` falla con `TypeError`/`NotImplementedError`, B5
+aborta también con `A-C7-24` (capacidad no utilizable), sin recurrir a un `scandir` por ruta; los
+`OSError` de la raíz o del destino siguen clasificándose como `A-C7-25`/`A-C7-27`. Las creaciones (`mkdir`)
+y todas las
 comprobaciones posteriores se hacen **relativas a los descriptores ya abiertos, nunca por ruta**; cada
 directorio creado se reabre con `O_NOFOLLOW` y se reacredita por `(st_dev, st_ino)` contra su descriptor.
 Si en un dispositivo la ruta `/storage/emulated/0` o alguno de sus antecesores fuese un enlace, B5
@@ -852,6 +879,26 @@ def codigo_raiz(exc):
     if exc.errno in (errno.ELOOP, errno.ENOTDIR):
         return "A-C7-12"
     return "A-C7-26"
+
+def scandir_admite_descriptor():
+    # R7.1: que os.scandir exista NO implica que acepte un descriptor de directorio abierto. La
+    # capacidad scandir_fd sólo se da por disponible si os.supports_fd (el conjunto del módulo que
+    # declara qué funciones aceptan un descriptor en lugar de una ruta) existe, es consultable y
+    # contiene os.scandir. Cualquier otro caso es "no disponible": B5 aborta con A-C7-24 antes de
+    # crear nada y no hay alternativa basada en rutas. Devuelve (disponible, motivo).
+    declaradas = getattr(os, "supports_fd", None)
+    if declaradas is None:
+        return False, "os.supports_fd ausente"
+    scandir = getattr(os, "scandir", None)
+    if scandir is None:
+        return False, "os.scandir ausente"
+    try:
+        declarada = bool(scandir in declaradas)
+    except TypeError:
+        return False, "os.supports_fd no consultable"
+    if not declarada:
+        return False, "os.scandir no declarada en os.supports_fd"
+    return True, "os.scandir declarada en os.supports_fd"
 
 def terminar():
     for fd in descriptores:
@@ -926,15 +973,19 @@ emit("sesion", ses)
 
 # 0) capacidades necesarias para validar y crear SIN seguir enlaces; si falta alguna, no se
 #    continúa con una alternativa insegura: aborto A-C7-24 (capacidad obligatoria ausente).
+#    R7.1: scandir_fd exige que os.scandir esté declarada en os.supports_fd (que admita un
+#    descriptor de directorio); que la función exista no basta, y no hay alternativa por ruta.
 O_DIRECTORY = getattr(os, "O_DIRECTORY", None)
 O_NOFOLLOW = getattr(os, "O_NOFOLLOW", None)
+scandir_fd_ok, scandir_fd_detalle = scandir_admite_descriptor()
+emit("capacidad_b5_scandir_fd_detalle", scandir_fd_detalle)
 for nombre_cap, presente in (
     ("O_DIRECTORY", O_DIRECTORY is not None),
     ("O_NOFOLLOW", O_NOFOLLOW is not None),
     ("open_dir_fd", os.open in os.supports_dir_fd),
     ("stat_dir_fd_nofollow", os.stat in os.supports_dir_fd and os.stat in os.supports_follow_symlinks),
     ("mkdir_dir_fd", os.mkdir in os.supports_dir_fd),
-    ("scandir_fd", hasattr(os, "scandir")),
+    ("scandir_fd", scandir_fd_ok),
     ("fstat", hasattr(os, "fstat")),
 ):
     emit("capacidad_b5_%s" % nombre_cap, "presente" if presente else "AUSENTE")
@@ -986,6 +1037,13 @@ except OSError as exc:
     emit("raiz_scandir", err_txt(exc))
     emit("raiz_scandir_clasificacion", clasificar(exc))
     fallo("A-C7-25", "no se pudo enumerar la raíz compartida: %s" % err_txt(exc))
+except (TypeError, NotImplementedError) as exc:
+    # R7.1: la capacidad estaba declarada pero el intérprete no la aplica a descriptores. Sólo
+    # TypeError/NotImplementedError de scandir(<descriptor>) indican eso (el argumento es un entero
+    # válido); los OSError de la raíz siguen siendo A-C7-25. Aborto A-C7-24, sin alternativa por ruta.
+    emit("raiz_scandir", "CAPACIDAD_NO_UTILIZABLE")
+    emit("raiz_scandir_excepcion", "%s: %s" % (type(exc).__name__, exc))
+    fallo("A-C7-24", "os.scandir no admite un descriptor de directorio en este intérprete (%s); capacidad scandir_fd no utilizable" % type(exc).__name__)
 
 # espacio disponible (informativo; su errno se registra pero no aborta)
 try:
@@ -1110,6 +1168,12 @@ except OSError as exc:
     emit("destino_scandir", err_txt(exc))
     emit("destino_scandir_clasificacion", clasificar(exc))
     fallo("A-C7-27", "no se pudo enumerar el destino: %s" % err_txt(exc))
+except (TypeError, NotImplementedError) as exc:
+    # R7.1: igual que en la raíz: capacidad scandir_fd no utilizable -> A-C7-24 (no A-C7-27).
+    # Lo ya creado queda registrado en nodo_creado/destino_creado; nada se borra.
+    emit("destino_scandir", "CAPACIDAD_NO_UTILIZABLE")
+    emit("destino_scandir_excepcion", "%s: %s" % (type(exc).__name__, exc))
+    fallo("A-C7-24", "os.scandir no admite un descriptor de directorio al enumerar el destino (%s); capacidad scandir_fd no utilizable" % type(exc).__name__)
 
 # 5) identidad verificable: cada nombre (nodo dentro de la raíz, destino dentro del nodo),
 #    consultado sin seguir enlaces y relativo al descriptor del padre, designa el mismo objeto
@@ -1182,7 +1246,10 @@ designando al objeto original, no a su nueva posición en la ruta): esa condici�
 B5 puede probar, se registra como `limitacion_toctou` en la evidencia y es **H3 (B8)** quien revalida la
 ruta registrada contra el disco tras la ejecución. Tampoco se demuestra exclusividad frente a terceros.
 Las primitivas (`dir_fd`, `O_NOFOLLOW`, `fstatat`) están verificadas en Linux con las pruebas sintéticas
-de R7; en Android/Termux no se han ejecutado (`NOT_EXECUTED`).
+de R7; en Android/Termux no se han ejecutado (`NOT_EXECUTED`). La capacidad `scandir_fd` (R7.1) se
+comprueba contra `os.supports_fd` antes de crear nada y, si el intérprete no la declara o no la aplica
+(`TypeError`/`NotImplementedError` al pasarle el descriptor), B5 aborta con `A-C7-24` sin usar un
+`scandir` por ruta; tampoco está verificada en Android/Termux.
 
 ---
 

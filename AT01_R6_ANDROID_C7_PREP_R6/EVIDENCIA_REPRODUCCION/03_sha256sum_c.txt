@@ -1,4 +1,4 @@
-# sha256sum -c SHA256SUMS.txt | Fecha UTC: 2026-12-02T03:17:29Z | Commit base: bf14d894a4cff2cecb611d9a85b8ffa44d1f7e49 (AT-01-R6-C7-PREP-R7: C1 exportación CAND/PY en B0; C2 validación sin enlaces de la raíz compartida en B5; C3 intervalo A-C7-08…A-C7-32)
+# sha256sum -c SHA256SUMS.txt | Fecha UTC: 2026-12-02T03:27:14Z | Commit base: 18a1d620410379b59b975938d9769a0bacae18b3 (AT-01-R6-C7-PREP-R7.1: capacidad scandir_fd en B5 comprobada contra os.supports_fd y en el uso real; A-C7-24 antes de crear nada)
 COMANDOS_TERMUX_C7_PROPUESTOS.md: OK
 EVIDENCIA_REPRODUCCION/00_comandos.sh: OK
 EVIDENCIA_REPRODUCCION/01_entorno.txt: OK

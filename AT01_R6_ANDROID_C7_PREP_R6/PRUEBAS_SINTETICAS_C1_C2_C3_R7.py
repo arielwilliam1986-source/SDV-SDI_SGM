@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-PRUEBAS_SINTETICAS_C1_C2_C3_R7.py — pruebas sintéticas de AT-01-R6-C7-PREP-R7 (C1, C2, C3).
+PRUEBAS_SINTETICAS_C1_C2_C3_R7.py — pruebas sintéticas de AT-01-R6-C7-PREP-R7 (C1, C2, C3) y de
+AT-01-R6-C7-PREP-R7.1 (capacidad scandir_fd). `--r71` ejecuta SÓLO la parte de R7.1.
 
 Qué hace y qué NO hace
 ----------------------
@@ -27,6 +28,16 @@ C2 — Raíz compartida validada antes de crear nada.
 C3 — Comprobación documental del intervalo de códigos en MATRIZ_PRECONDICIONES_Y_ABORTO_C7.md.
 SINTAXIS — bash -n de los bloques B0 y B5 extraídos y ast.parse de los cuerpos Python embebidos
      (B5 y hash_f de B0) y del segmento de B7 usado por C1. No se ejecuta el protocolo operativo.
+R7.1 — Capacidad scandir_fd (AT-01-R6-C7-PREP-R7.1). Ejecuta el cuerpo Python de B5 (raíz sustituida por
+     un directorio temporal) anteponiéndole líneas Python que simulan, en el mismo intérprete, los estados
+     de la capacidad scandir_fd: os.scandir declarada en os.supports_fd (ruta normal); os.scandir presente
+     pero no declarada; os.supports_fd ausente, None o no consultable (TypeError al consultarla) →
+     A-C7-24 antes de abrir la raíz y de crear nada; TypeError o NotImplementedError al llamar
+     os.scandir(<descriptor>) con la capacidad declarada → A-C7-24 (capacidad no utilizable), sin creación
+     previa; fallo en la segunda llamada (destino, ya creado) → A-C7-24 con lo creado registrado y sin
+     borrar nada. Instantánea antes/después en cada escenario. Reproduce además el comportamiento ANTERIOR
+     (B5 del commit 18a1d62: no detecta la capacidad ausente y crea; TypeError termina en traceback sin
+     A-C7-24). `--r71` ejecuta sólo esta parte más la sintaxis del bloque B5.
 
 Requisitos: Linux (o POSIX con dir_fd, O_NOFOLLOW y fstatat), bash, python3 >= 3.6. `git` es
 opcional: sólo sirve para reproducir el comportamiento ANTERIOR (base bf14d894…); sin git esos
@@ -52,11 +63,13 @@ MATRIZ = os.path.join(PAQUETE, "MATRIZ_PRECONDICIONES_Y_ABORTO_C7.md")
 REPO = os.path.dirname(PAQUETE)
 RUTA_DOC = "AT01_R6_ANDROID_C7_PREP_R6/COMANDOS_TERMUX_C7_PROPUESTOS.md"
 BASE_R7 = "bf14d894a4cff2cecb611d9a85b8ffa44d1f7e49"   # commit base de la misión R7 (estado ANTERIOR)
+BASE_R71 = "18a1d620410379b59b975938d9769a0bacae18b3"  # commit base de la misión R7.1 (estado ANTERIOR para R7.1)
 RUTA_REAL = "/storage/emulated/0"                        # sólo como patrón a sustituir; nunca se toca
 UTC = "20261202T000000Z"
 NODO = "fase0_pc02_c7_%s" % UTC
 BASH = "bash"
 SYS_PY = sys.executable
+SOLO_R71 = "--r71" in sys.argv[1:]                    # modo R7.1: sólo las pruebas de scandir_fd
 
 RESULTADOS = []
 TMP = None
@@ -96,16 +109,21 @@ def sustituir_una(texto, viejo, nuevo, etiqueta):
     return texto.replace(viejo, nuevo)
 
 
-def doc_anterior():
-    """Contenido del documento en el commit base (para reproducir el comportamiento ANTERIOR)."""
+def doc_en(commit):
+    """Contenido del documento en `commit` (para reproducir el comportamiento ANTERIOR); None si no está."""
     try:
-        r = subprocess.run(["git", "show", "%s:%s" % (BASE_R7, RUTA_DOC)], cwd=REPO,
+        r = subprocess.run(["git", "show", "%s:%s" % (commit, RUTA_DOC)], cwd=REPO,
                            capture_output=True, text=True, encoding="utf-8")
     except (OSError, ValueError):
         return None
     if r.returncode != 0:
         return None
     return r.stdout
+
+
+def doc_anterior():
+    """Contenido del documento en el commit base de R7 (para reproducir el comportamiento ANTERIOR)."""
+    return doc_en(BASE_R7)
 
 
 def shell(env, script, cwd=None):
@@ -338,9 +356,13 @@ def cuerpo_b5(doc_texto, raiz_temp):
     return cuerpo
 
 
-def ejecutar_b5(cuerpo, ses):
+def ejecutar_b5(cuerpo, ses, preambulo=""):
+    """Ejecuta el cuerpo Python de B5 con SYS_PY (código por stdin) en la sesión de prueba `ses`.
+    `preambulo` (R7.1): líneas Python que se anteponen al cuerpo para simular, en el mismo intérprete,
+    un estado de la capacidad scandir_fd (sólo tocan os.supports_fd / os.scandir)."""
     os.makedirs(os.path.join(ses, "control"))
-    return subprocess.run([SYS_PY, "-", ses, UTC], input=cuerpo, capture_output=True, text=True,
+    src = (preambulo + "\n" + cuerpo) if preambulo else cuerpo
+    return subprocess.run([SYS_PY, "-", ses, UTC], input=src, capture_output=True, text=True,
                           encoding="utf-8", cwd=TMP)
 
 
@@ -562,6 +584,210 @@ def c3():
 
 
 # ----------------------------------------------------------------------------------------------
+# R7.1 — capacidad scandir_fd: os.scandir debe estar declarada en os.supports_fd y admitir el descriptor
+# ----------------------------------------------------------------------------------------------
+# Preámbulos Python (mismo intérprete que el cuerpo de B5) que simulan los estados de la capacidad.
+# Sólo tocan os.supports_fd / os.scandir; el cuerpo de B5 no se modifica en absoluto.
+PRE_SIN_DECLARAR = "import os\nos.supports_fd = {f for f in os.supports_fd if f is not os.scandir}\n"
+PRE_SIN_CONJUNTO = "import os\ndel os.supports_fd\n"
+PRE_NO_CONSULTABLE = "import os\nos.supports_fd = 42\n"
+PRE_NO_UTILIZABLE = """import os
+_real_scandir = os.scandir
+_llamadas_fd = []
+def _scandir_sim(*a, **k):
+    if a and isinstance(a[0], int) and not isinstance(a[0], bool):
+        _llamadas_fd.append(a[0])
+        if len(_llamadas_fd) >= %d:
+            raise %s("simulacion R7.1: os.scandir no acepta el descriptor")
+    return _real_scandir(*a, **k)
+os.supports_fd = {f for f in os.supports_fd if f is not _real_scandir} | {_scandir_sim}
+os.scandir = _scandir_sim
+"""   # % (a_partir_de_la_llamada, "TypeError" | "NotImplementedError")
+
+
+def sintaxis_b5(doc):
+    """Sólo el bloque modificado en R7.1 (B5): bash -n del bloque y ast.parse del cuerpo embebido.
+    No es el `--sintaxis` del banco histórico de 342 casos; no ejecuta el protocolo."""
+    print("\n== SINTAXIS del bloque modificado en R7.1 (B5; no es el --sintaxis del banco de 342 casos) ==")
+    bloque = bloque_bash(doc, "## B5 — Directorio dedicado")
+    p = os.path.join(TMP, "bloque_B5_r71.sh")
+    with open(p, "w", encoding="utf-8") as fh:
+        fh.write(bloque + "\n")
+    r = subprocess.run([BASH, "-n", p], capture_output=True, text=True)
+    registrar("SINTAXIS-B5 bash -n del bloque B5 extraído del documento", "sin errores",
+              r.stderr.strip() or "sin errores", r.returncode == 0)
+    try:
+        ast.parse(cuerpo_python(bloque)); err = "ast.parse OK"
+    except SyntaxError as exc:
+        err = "SyntaxError: %s" % exc
+    registrar("SINTAXIS-B5 ast.parse del cuerpo Python embebido", "sin errores", err, err == "ast.parse OK")
+
+
+def r71(doc, doc_r7, con_sintaxis):
+    print("\n== R7.1 — capacidad scandir_fd (cuerpo Python de B5, raíz temporal, estados de capacidad simulados) ==")
+    print("   intérprete del cuerpo de B5: %s | os.supports_fd: %s | os.scandir in os.supports_fd: %s" % (
+        SYS_PY, type(os.supports_fd).__name__, os.scandir in os.supports_fd))
+    print("   documento ANTERIOR (%s, base de R7.1): %s" % (
+        BASE_R71[:7], "disponible" if doc_r7 is not None else "NO disponible (escenarios R71-0a/0b no verificados)"))
+    area = os.path.join(TMP, "r71_area")
+    os.makedirs(area)
+    sin_escrituras = []      # (id, cambios fuera de la sesión, entradas en la raíz, nodo_creado, destino_creado)
+    detalle = lambda kv: "cap=%s detalle=%s" % (kv.get("capacidad_b5_scandir_fd"), kv.get("capacidad_b5_scandir_fd_detalle"))
+    mkdirs = lambda kv: sorted(k for k in kv if k.startswith("mkdir_")) or "ninguna"
+
+    # R71-1 escenario 1: os.scandir presente y declarada en os.supports_fd → ruta normal
+    raiz = os.path.join(area, "raiz1"); os.makedirs(raiz)
+    ses = os.path.join(area, "ses1")
+    if os.scandir in os.supports_fd:
+        r = ejecutar_b5(cuerpo_b5(doc, raiz), ses)
+        kv = evidencia(ses)
+        destino = os.path.join(raiz, NODO, "compartido")
+        registrar("R71-1 os.scandir presente y declarada en os.supports_fd: la ruta normal sigue funcionando",
+                  "rc=0 estado=PASS; capacidad_b5_scandir_fd=presente; raiz_scandir=OK; destino_scandir=OK; nodo y destino creados (destino vacío)",
+                  "%s | %s raiz_scandir=%s destino_scandir=%s destino_existe=%s vacio=%s" % (
+                      resumen_b5(r.returncode, kv), detalle(kv), kv.get("raiz_scandir"), kv.get("destino_scandir"),
+                      os.path.isdir(destino), os.listdir(destino) if os.path.isdir(destino) else None),
+                  r.returncode == 0 and kv.get("estado") == "PASS" and kv.get("aborto") == "NINGUNO"
+                  and kv.get("capacidad_b5_scandir_fd") == "presente"
+                  and kv.get("capacidad_b5_scandir_fd_detalle") == "os.scandir declarada en os.supports_fd"
+                  and kv.get("raiz_scandir") == "OK" and kv.get("destino_scandir") == "OK"
+                  and kv.get("nodo_creado") == "True" and kv.get("destino_creado") == "True"
+                  and os.path.isdir(destino) and os.listdir(destino) == [])
+    else:
+        print("[NO_VERIFICADO] R71-1: este intérprete no declara os.scandir en os.supports_fd; el escenario 1 no es aplicable aquí")
+
+    def rechazo(id_, raiz, preambulo):
+        """Ejecuta B5 con un preámbulo; devuelve (r, kv, diff, raiz). Registra la instantánea en sin_escrituras."""
+        antes = instantanea(area)
+        ses = os.path.join(area, "ses_" + id_)
+        r = ejecutar_b5(cuerpo_b5(doc, raiz), ses, preambulo)
+        kv = evidencia(ses)
+        d = {x for x in (instantanea(area) ^ antes) if not x[0].startswith(os.path.relpath(ses, area))}
+        sin_escrituras.append((id_, d, os.listdir(raiz), kv.get("nodo_creado"), kv.get("destino_creado")))
+        print("   evidencia %s: %s | %s" % (id_, resumen_b5(r.returncode, kv), detalle(kv)))
+        return r, kv, d
+
+    # R71-2 escenario 2: os.scandir presente pero ausente de os.supports_fd → A-C7-24 antes de crear nada
+    raiz = os.path.join(area, "raiz2"); os.makedirs(raiz)
+    r, kv, d = rechazo("R71-2", raiz, PRE_SIN_DECLARAR)
+    registrar("R71-2 os.scandir presente pero AUSENTE de os.supports_fd: aborto A-C7-24 antes de abrir la raíz y de crear nada",
+              "rc=24 estado=FAIL aborto=A-C7-24; capacidad_b5_scandir_fd=AUSENTE; sin raiz_validacion ni mkdir_*; nodo/destino=False; sin cambios fuera de la sesión; raíz vacía",
+              "%s | cambios fuera de la sesión: %s | entradas en la raíz: %s" % (
+                  resumen_b5(r.returncode, kv), sorted(d) or "ninguno", os.listdir(raiz)),
+              r.returncode == 24 and kv.get("estado") == "FAIL" and kv.get("aborto") == "A-C7-24"
+              and kv.get("capacidad_b5_scandir_fd") == "AUSENTE" and detalle_esperado_ok(kv, "no declarada")
+              and "raiz_validacion" not in kv and "raiz_scandir" not in kv and mkdirs(kv) == "ninguna"
+              and kv.get("nodo_creado") == "False" and kv.get("destino_creado") == "False"
+              and "scandir_fd" in kv.get("fallo", "") and d == set() and os.listdir(raiz) == [])
+
+    # R71-3 escenario 3: os.supports_fd ausente → A-C7-24
+    raiz = os.path.join(area, "raiz3"); os.makedirs(raiz)
+    r, kv, d = rechazo("R71-3", raiz, PRE_SIN_CONJUNTO)
+    registrar("R71-3 os.supports_fd AUSENTE (del os.supports_fd): aborto A-C7-24 antes de crear nada",
+              "rc=24 aborto=A-C7-24; capacidad_b5_scandir_fd=AUSENTE; sin raiz_validacion ni mkdir_*; sin escrituras; raíz vacía",
+              "%s | cambios fuera de la sesión: %s | entradas en la raíz: %s" % (
+                  resumen_b5(r.returncode, kv), sorted(d) or "ninguno", os.listdir(raiz)),
+              r.returncode == 24 and kv.get("aborto") == "A-C7-24" and kv.get("capacidad_b5_scandir_fd") == "AUSENTE"
+              and detalle_esperado_ok(kv, "ausente") and "raiz_validacion" not in kv and mkdirs(kv) == "ninguna"
+              and kv.get("nodo_creado") == "False" and kv.get("destino_creado") == "False"
+              and d == set() and os.listdir(raiz) == [])
+
+    # R71-3b escenario 3 (variante): os.supports_fd existe pero no es consultable (TypeError al usar `in`) → A-C7-24
+    raiz = os.path.join(area, "raiz3b"); os.makedirs(raiz)
+    r, kv, d = rechazo("R71-3b", raiz, PRE_NO_CONSULTABLE)
+    registrar("R71-3b os.supports_fd presente pero NO CONSULTABLE (no admite `in`): aborto A-C7-24 antes de crear nada",
+              "rc=24 aborto=A-C7-24; capacidad_b5_scandir_fd=AUSENTE; sin raiz_validacion ni mkdir_*; sin escrituras; raíz vacía",
+              "%s | cambios fuera de la sesión: %s | entradas en la raíz: %s" % (
+                  resumen_b5(r.returncode, kv), sorted(d) or "ninguno", os.listdir(raiz)),
+              r.returncode == 24 and kv.get("aborto") == "A-C7-24" and kv.get("capacidad_b5_scandir_fd") == "AUSENTE"
+              and detalle_esperado_ok(kv, "no consultable") and "raiz_validacion" not in kv and mkdirs(kv) == "ninguna"
+              and kv.get("nodo_creado") == "False" and kv.get("destino_creado") == "False"
+              and d == set() and os.listdir(raiz) == [])
+
+    # R71-4 / R71-5 escenarios 4 y 5: la capacidad está declarada pero os.scandir(<descriptor>) lanza
+    # TypeError / NotImplementedError → fallo controlado como capacidad no utilizable (A-C7-24), sin creación previa
+    for id_, exc_nombre in (("R71-4", "TypeError"), ("R71-5", "NotImplementedError")):
+        raiz = os.path.join(area, "raiz_" + id_.lower()); os.makedirs(raiz)
+        r, kv, d = rechazo(id_, raiz, PRE_NO_UTILIZABLE % (1, exc_nombre))
+        registrar("%s capacidad declarada pero os.scandir(<descriptor>) lanza %s: A-C7-24 (capacidad no utilizable), sin creación previa ni alternativa por ruta" % (id_, exc_nombre),
+                  "rc=24 estado=FAIL aborto=A-C7-24; raiz_validacion=OK; raiz_scandir=CAPACIDAD_NO_UTILIZABLE; excepcion=%s; sin mkdir_*; nodo/destino=False; sin escrituras; raíz vacía" % exc_nombre,
+                  "%s | raiz_validacion=%s raiz_scandir=%s excepcion=%s claves_mkdir=%s | cambios fuera de la sesión: %s | entradas en la raíz: %s" % (
+                      resumen_b5(r.returncode, kv), kv.get("raiz_validacion"), kv.get("raiz_scandir"), kv.get("raiz_scandir_excepcion"),
+                      mkdirs(kv), sorted(d) or "ninguno", os.listdir(raiz)),
+                  r.returncode == 24 and kv.get("estado") == "FAIL" and kv.get("aborto") == "A-C7-24"
+                  and kv.get("capacidad_b5_scandir_fd") == "presente" and kv.get("raiz_validacion") == "OK"
+                  and kv.get("raiz_scandir") == "CAPACIDAD_NO_UTILIZABLE"
+                  and (kv.get("raiz_scandir_excepcion") or "").startswith(exc_nombre + ":")
+                  and mkdirs(kv) == "ninguna" and kv.get("nodo_creado") == "False" and kv.get("destino_creado") == "False"
+                  and "A-C7-24" in kv.get("fallo", "") and "scandir_fd" in kv.get("fallo", "")
+                  and d == set() and os.listdir(raiz) == [])
+
+    # R71-4b: el fallo de capacidad aparece en la SEGUNDA llamada (destino, ya creado): fallo controlado,
+    # lo creado queda registrado, nada se borra, ningún fichero
+    raiz = os.path.join(area, "raiz_4b"); os.makedirs(raiz)
+    antes = instantanea(area)
+    ses = os.path.join(area, "ses_R71-4b")
+    r = ejecutar_b5(cuerpo_b5(doc, raiz), ses, PRE_NO_UTILIZABLE % (2, "TypeError"))
+    kv = evidencia(ses)
+    destino = os.path.join(raiz, NODO, "compartido")
+    esperados = {(os.path.relpath(os.path.join(raiz, NODO), area), "dir"), (os.path.relpath(destino, area), "dir")}
+    d = {x for x in (instantanea(area) ^ antes) if not x[0].startswith(os.path.relpath(ses, area))}
+    print("   evidencia R71-4b: %s | %s" % (resumen_b5(r.returncode, kv), detalle(kv)))
+    registrar("R71-4b fallo de capacidad en la 2ª llamada (destino ya creado): A-C7-24 controlado, lo creado queda registrado, nada se borra, ningún fichero",
+              "rc=24 aborto=A-C7-24; raiz_scandir=OK; destino_scandir=CAPACIDAD_NO_UTILIZABLE (TypeError); nodo_creado=True destino_creado=True; sólo los dos directorios creados, vacíos",
+              "%s | raiz_scandir=%s destino_scandir=%s excepcion=%s | destino existe=%s entradas=%s | cambios fuera de la sesión: %s" % (
+                  resumen_b5(r.returncode, kv), kv.get("raiz_scandir"), kv.get("destino_scandir"), kv.get("destino_scandir_excepcion"),
+                  os.path.isdir(destino), os.listdir(destino) if os.path.isdir(destino) else None, sorted(d)),
+              r.returncode == 24 and kv.get("aborto") == "A-C7-24" and kv.get("raiz_scandir") == "OK"
+              and kv.get("destino_scandir") == "CAPACIDAD_NO_UTILIZABLE"
+              and (kv.get("destino_scandir_excepcion") or "").startswith("TypeError:")
+              and kv.get("nodo_creado") == "True" and kv.get("destino_creado") == "True"
+              and os.path.isdir(destino) and os.listdir(destino) == [] and d == esperados
+              and all(t == "dir" for _, t in d))
+
+    # R71-6 escenario 6: instantánea del árbol en los escenarios de capacidad ausente o no utilizable (R71-2, 3, 3b, 4, 5)
+    ok6 = all(d == set() and entradas == [] and nodo == "False" and destino == "False"
+              for _, d, entradas, nodo, destino in sin_escrituras) and len(sin_escrituras) == 5
+    registrar("R71-6 instantánea del árbol: los escenarios de capacidad ausente o no utilizable no crean directorios ni ficheros",
+              "R71-2, R71-3, R71-3b, R71-4 y R71-5: ningún cambio fuera de la sesión de prueba, raíz vacía, nodo_creado=False, destino_creado=False",
+              "; ".join("%s: cambios=%s raiz=%s nodo=%s destino=%s" % (i, sorted(d) or "ninguno", e, n, de)
+                        for i, d, e, n, de in sin_escrituras) or "sin escenarios", ok6)
+
+    # ANTES (B5 del commit base de R7.1, 18a1d62): el defecto residual reproducido
+    if doc_r7 is not None:
+        raiz = os.path.join(area, "raiz_0a"); os.makedirs(raiz)
+        ses = os.path.join(area, "ses_R71-0a")
+        r = ejecutar_b5(cuerpo_b5(doc_r7, raiz), ses, PRE_SIN_CONJUNTO)
+        kv = evidencia(ses)
+        registrar("R71-0a ANTES (B5 de 18a1d62) con os.supports_fd ausente: hasattr(os, 'scandir') no lo detecta y B5 crea (defecto)",
+                  "rc=0 estado=PASS y el nodo creado bajo la raíz (la comprobación R7 no detecta la capacidad ausente)",
+                  "%s | capacidad_b5_scandir_fd=%s | entradas en la raíz: %s" % (
+                      resumen_b5(r.returncode, kv), kv.get("capacidad_b5_scandir_fd"), os.listdir(raiz)),
+                  r.returncode == 0 and kv.get("estado") == "PASS" and kv.get("capacidad_b5_scandir_fd") == "presente"
+                  and kv.get("nodo_creado") == "True" and os.path.isdir(os.path.join(raiz, NODO, "compartido")))
+        raiz = os.path.join(area, "raiz_0b"); os.makedirs(raiz)
+        ses = os.path.join(area, "ses_R71-0b")
+        r = ejecutar_b5(cuerpo_b5(doc_r7, raiz), ses, PRE_NO_UTILIZABLE % (1, "TypeError"))
+        kv = evidencia(ses)
+        registrar("R71-0b ANTES (B5 de 18a1d62) con TypeError en os.scandir(<descriptor>): traceback, sin A-C7-24 ni evidencia (fallo no controlado)",
+                  "rc distinto de 0 y de 24, traceback TypeError en stderr, sin clave aborto en la evidencia, sin A-C7-24 en ningún sitio",
+                  "rc=%d traceback_TypeError=%s aborto=%s A-C7-24_en_stdout=%s A-C7-24_en_stderr=%s | entradas en la raíz: %s" % (
+                      r.returncode, "TypeError" in r.stderr and "Traceback" in r.stderr, kv.get("aborto"),
+                      "A-C7-24" in r.stdout, "A-C7-24" in r.stderr, os.listdir(raiz)),
+                  r.returncode not in (0, 24) and "Traceback" in r.stderr and "TypeError" in r.stderr
+                  and "aborto" not in kv and "A-C7-24" not in r.stdout and "A-C7-24" not in r.stderr)
+    else:
+        print("[NO_VERIFICADO] R71-0a / R71-0b ANTES: git no disponible o el commit %s no está en el historial" % BASE_R71[:7])
+
+    if con_sintaxis:
+        sintaxis_b5(doc)
+
+
+def detalle_esperado_ok(kv, fragmento):
+    return fragmento in (kv.get("capacidad_b5_scandir_fd_detalle") or "")
+
+
+# ----------------------------------------------------------------------------------------------
 # SINTAXIS
 # ----------------------------------------------------------------------------------------------
 def sintaxis(doc):
@@ -604,20 +830,25 @@ def main():
             platform.platform(), platform.python_version(), platform.python_implementation(), TMP))
         print("documento: %s (SHA-256 %s)" % (os.path.basename(DOC), __import__("hashlib").sha256(doc.encode("utf-8")).hexdigest()[:16]))
         print("documento ANTERIOR (%s): %s" % (BASE_R7[:7], "disponible" if doc_old else "NO disponible (escenarios ANTES no verificados)"))
-        # candidata de prueba: copia de la candidata real si está en el repositorio (sólo lectura; nunca se ejecuta)
-        real = os.path.join(REPO, "AT01_R6", "candidata", "sonda_pc02_soundfile_io_at01r6.py")
-        candidata = os.path.join(TMP, "candidata_prueba", "sonda_pc02_soundfile_io_at01r6.py")
-        os.makedirs(os.path.dirname(candidata))
-        if os.path.isfile(real):
-            shutil.copyfile(real, candidata); candidata_real = True
+        print("modo: %s" % ("sólo R7.1 (--r71): scandir_fd + sintaxis del bloque B5" if SOLO_R71 else "completo (R7 C1/C2/C3 + R7.1)"))
+        if SOLO_R71:
+            r71(doc, doc_en(BASE_R71), con_sintaxis=True)
         else:
-            with open(candidata, "w", encoding="utf-8") as fh:
-                fh.write("# fichero de relleno para las pruebas sintéticas R7 (no es la candidata)\n")
-            candidata_real = False
-        c1(doc, doc_old, candidata, candidata_real)
-        c2(doc, doc_old)
-        c3()
-        sintaxis(doc)
+            # candidata de prueba: copia de la candidata real si está en el repositorio (sólo lectura; nunca se ejecuta)
+            real = os.path.join(REPO, "AT01_R6", "candidata", "sonda_pc02_soundfile_io_at01r6.py")
+            candidata = os.path.join(TMP, "candidata_prueba", "sonda_pc02_soundfile_io_at01r6.py")
+            os.makedirs(os.path.dirname(candidata))
+            if os.path.isfile(real):
+                shutil.copyfile(real, candidata); candidata_real = True
+            else:
+                with open(candidata, "w", encoding="utf-8") as fh:
+                    fh.write("# fichero de relleno para las pruebas sintéticas R7 (no es la candidata)\n")
+                candidata_real = False
+            c1(doc, doc_old, candidata, candidata_real)
+            c2(doc, doc_old)
+            c3()
+            sintaxis(doc)
+            r71(doc, doc_en(BASE_R71), con_sintaxis=False)
     finally:
         shutil.rmtree(TMP, ignore_errors=True)
     n_ok = sum(1 for _, ok in RESULTADOS if ok)
