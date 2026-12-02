@@ -18,7 +18,8 @@ integración en producción NO autorizada.
 > **AVISO DE PRECEDENCIA — ACTUALIZACIÓN 02-12-2026**
 >
 > Este documento conserva íntegro el contenido de la versión del 28-11-2026 (secciones 0–21) como registro
-> histórico, con la única actualización de los metadatos de cabecera de esta página. Para el estado
+> histórico. Se actualizaron los metadatos de cabecera y se incorporó este aviso de precedencia
+> correspondiente al 02-12-2026. Para el estado
 > operativo vigente prevalecen las secciones **22–27** añadidas en esta actualización. Todo lo anterior
 > (incluidas las referencias a PR, ramas, commits, próximos pasos y estados de colaboradores) debe
 > contrastarse con las secciones nuevas y con GitHub antes de utilizarse como estado actual.
@@ -1420,7 +1421,7 @@ Esta sección prevalece sobre los estados históricos incompatibles de las secci
 | Área | Estado al 02-12-2026 | Fuente |
 |---|---|---|
 | Objetivo SDV/SDI | Vigente; comparación de motores pendiente; sin ganador | §18; vigente |
-| `main` de SDV-SDI_SGM | `b64f15ae8b28e46eef3c024dc62c85fe27c69494`, sin cambios; PR #1, #2 y #4 abiertos; PR #3 fusionado (§17.1) | Observado por Arena (ls-remote / API) 02-12-2026 |
+| `main` de SDV-SDI_SGM | `b64f15ae8b28e46eef3c024dc62c85fe27c69494`, sin cambios; PR #1, #2 y #4 abiertos; PR #3 fusionado en `arena/9a32cda8-sdv-sdi-sgm`, no en `main` (§17.1) | Observado por Arena (ls-remote / API) 02-12-2026 |
 | R6 (banco de 342 casos) | Reproducción independiente trazabilizada en R6.1, R6.2, R6.2a y R6.2b | Commits verificados por Arena (§23.3) |
 | C6 (PC-02, Termux) | Ejecutado por el usuario con autorización; PASS limitado al almacenamiento privado de Termux; `android_compartido=NOT_EXECUTED`; PC-02 global no validado | Informado (misión documental 02-12-2026) |
 | C7 (almacenamiento compartido) | `NOT_EXECUTED`; preparación documental R7/R7.1 publicada; **B0–B6 NO aprobados para ejecución** | Informado (dictamen de Cris, §24); commits verificados |
