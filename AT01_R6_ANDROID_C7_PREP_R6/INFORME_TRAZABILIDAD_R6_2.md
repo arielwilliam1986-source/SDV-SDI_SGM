@@ -170,8 +170,9 @@ en `/tmp/repro_r6`) se conserva comentado en `00_comandos.sh` §0: es historia, 
 
 - **Commit R6.1:** `d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb` (rama `arena/d1cde440-sdv-sdi-sgm`; 21 ficheros;
   manifiesto de 18 entradas; `03` = 18/18 OK).
-- **Commit R6.2:** hijo directo de `d8f9e89b…`, en `arena/d1cde440-sdv-sdi-sgm` (hash: `git log -1` en la rama;
-  respuesta de Arena). Es el HEAD de la rama al publicar esta misión.
+- **Commit R6.2:** `8ad2427965ce57d4e7211e3c1d802eb5e58957ec`, hijo directo de `d8f9e89b…`, en
+  `arena/d1cde440-sdv-sdi-sgm` (hash verificado en R6.2a; al publicar esta misión se indicaba «`git log -1` en la
+  rama», porque era el HEAD de la rama en aquel momento).
 - **Rama de publicación:** `arena/d1cde440-sdv-sdi-sgm`. La rama histórica `arena/745dadaf-sdv-sdi-sgm` **no**
   contiene R6.1 ni R6.2.
 - **Directorio del paquete:** `AT01_R6_ANDROID_C7_PREP_R6/` (22 ficheros en R6.2).
@@ -183,13 +184,16 @@ en `/tmp/repro_r6`) se conserva comentado en `00_comandos.sh` §0: es historia, 
   `INFORME_CORRECCION_DOCUMENTAL_R6_1.md` pasa a estar **cubierto** (hash `95cf0644…`, idéntico al de R6.1): en R6.1
   se excluyó por ser el informe de aquella verificación; desde R6.2 es un documento histórico congelado en
   `d8f9e89b` y no depende de la verificación actual. Regla aplicada: exclusiones sólo por autorreferencia.
-- **Comando de verificación desde el estado R6.2** (`00_comandos.sh` §B; escribe fuera del paquete y compara con
-  el `03` publicado):
+- **Procedimiento histórico R6.2** (fija explícitamente el commit `8ad2427…` antes de comprobar sus archivos; escribe
+  fuera del paquete y compara con el `03` publicado en ese commit):
 
 ```sh
-git clone --depth 3 --branch arena/d1cde440-sdv-sdi-sgm https://github.com/arielwilliam1986-source/SDV-SDI_SGM SDV-SDI_SGM_R6_2   # --depth 3 (corrección R6.2a): con --depth 1, rev-parse HEAD^ falla en el clon superficial
-git -C SDV-SDI_SGM_R6_2 rev-parse HEAD^                        # -> 8ad2427965ce57d4e7211e3c1d802eb5e58957ec (R6.2; con HEAD = R6.2a)  [R6.2 indicaba aquí d8f9e89b]
-git -C SDV-SDI_SGM_R6_2 rev-parse HEAD~2                       # -> d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb (R6.1, padre histórico de R6.2)
+git clone --depth 3 --branch arena/d1cde440-sdv-sdi-sgm https://github.com/arielwilliam1986-source/SDV-SDI_SGM SDV-SDI_SGM_R6_2
+git -C SDV-SDI_SGM_R6_2 fetch --depth 2 origin 8ad2427965ce57d4e7211e3c1d802eb5e58957ec   # trae el commit R6.2 y su padre (R6.1) sea cual sea el tip de la rama
+git -C SDV-SDI_SGM_R6_2 cat-file -t 8ad2427965ce57d4e7211e3c1d802eb5e58957ec             # -> commit (el clon contiene el commit histórico R6.2)
+git -C SDV-SDI_SGM_R6_2 checkout --detach 8ad2427965ce57d4e7211e3c1d802eb5e58957ec
+git -C SDV-SDI_SGM_R6_2 rev-parse HEAD                        # -> 8ad2427965ce57d4e7211e3c1d802eb5e58957ec (R6.2)
+git -C SDV-SDI_SGM_R6_2 rev-parse HEAD^                       # -> d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb (R6.1)
 cd SDV-SDI_SGM_R6_2/AT01_R6_ANDROID_C7_PREP_R6
 find . -type f | wc -l                                         # -> 22
 wc -l SHA256SUMS.txt                                           # -> 19
@@ -198,6 +202,13 @@ tail -n +2 EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt > /tmp/r6_2_03_sin_cabecera
 diff /tmp/r6_2_03_sin_cabecera.txt /tmp/r6_2_check.txt && echo "03 publicado == comprobación actual"
 ```
 
+- **Procedimiento actual R6.2a (referencia; no se duplica aquí):** `00_comandos.sh` §B y `README.md` §4 B clonan
+  el HEAD de la rama de sesión (`--depth 3`, sin fijar commit) y comprueban `HEAD` (commit R6.2a), `HEAD^` =
+  `8ad2427…` y `HEAD~2` = `d8f9e89b…`; su inventario 23/20/3 es el del commit R6.2a
+  `8d89570beb3ae48821d818f8150d3db5045251e3`. Cuando el tip de la rama es un commit posterior (R6.2b o más), ese
+  procedimiento describe el nuevo tip, no R6.2: para reproducir un estado histórico hay que fijar el commit como
+  en el bloque anterior.
+
 Comando con el que la misión R6.2 generó el `03` publicado (redirige **dentro** del paquete; sólo para la
 sesión que regenera el manifiesto, nunca durante una reproducción):
 
@@ -205,14 +216,22 @@ sesión que regenera el manifiesto, nunca durante una reproducción):
 { echo "# sha256sum -c SHA256SUMS.txt | Fecha UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ) | Commit base: d8f9e89b3b40501e6ba672fd3b4dceb282fdaabb (AT-01-R6.2: trazabilidad y procedimientos de reproducción R6 / R6.1)"; sha256sum -c SHA256SUMS.txt; echo "rc=$?"; } > EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt 2>&1
 ```
 
-**Alternativa por checkout de un commit concreto** (sin depender del tip de la rama): clonar la rama de sesión y
-`git -C SDV-SDI_SGM_R6_2 fetch --depth 1 origin <hash del commit R6.2>` seguido de
-`git -C SDV-SDI_SGM_R6_2 checkout --detach <hash del commit R6.2>`; o la descarga del árbol de §4 sustituyendo el
-hash. Ambas parten de un árbol que contiene los 22 ficheros, incluido `03`.
+**Alternativa sin clon Git:** la descarga del árbol de §4 sustituyendo el hash por `8ad2427…`; parte de un árbol que
+contiene los 22 ficheros, incluido `03`. (La variante «`fetch --depth 1 origin <hash>` + `checkout --detach`» que
+figuraba aquí reproduce el árbol —22 ficheros, 19 entradas, 19 `OK`—, pero **no** permite verificar `HEAD^`, porque
+con profundidad 1 el padre no se descarga; el procedimiento anterior usa `fetch --depth 2` por ese motivo.)
 
 Mecánica del procedimiento B validada en R6.2 sobre el estado R6.1 publicado (clon fresco de `d8f9e89b`): 21
 ficheros, 18 `OK`, rc 0, y `diff` vacío entre el `03` publicado (sin cabecera) y la comprobación fresca. Sobre el
 estado R6.2 se valida en §7 (árbol de trabajo) y, tras la publicación, en la respuesta de Arena (clon fresco).
+
+**Corrección R6.2b (2026-12-02; §5 es el único apartado modificado de este informe):** el bloque publicado en R6.2
+clonaba el tip de la rama y comprobaba los archivos del paquete sin fijar el commit, de modo que sólo reproducía R6.2
+mientras el tip **era** R6.2; en R6.2a se cambió sólo la profundidad (`--depth 3`) y las referencias
+`HEAD^`/`HEAD~2` al tip, con lo que el bloque mezclaba el clon de la rama actual con los inventarios de R6.2
+(22/19). El bloque anterior fija el commit (`fetch --depth 2` + `checkout --detach 8ad2427…`), es independiente del
+tip y separa el procedimiento histórico del actual. Diagnóstico, verificación y alcance en
+`INFORME_CORRECCION_R6_2B.md`.
 
 ---
 

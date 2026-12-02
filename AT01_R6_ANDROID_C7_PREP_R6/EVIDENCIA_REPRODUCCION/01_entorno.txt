@@ -7,21 +7,23 @@ bash: GNU bash, version 5.2.15(1)-release (x86_64-pc-linux-gnu)
 sha256sum: sha256sum (GNU coreutils) 9.1
 cwd: /tmp/repro_r6/AT01_R6_ANDROID_C7_PREP_R6
 uid: 1001
-# Inventario del paquete (definiciones introducidas en AT-01-R6.1; cifras actualizadas al estado R6.2a, 2026-12-02).
+# Inventario del paquete (definiciones introducidas en AT-01-R6.1; cifras actualizadas al estado R6.2b, 2026-12-02).
 # El registro original de esta línea era "paquete_ficheros: 15". Ese valor no corresponde a ningún conjunto
 # identificable del paquete publicado en R6 (19 ficheros) ni de los estados posteriores (R6.1: 21; R6.2: 22;
-# R6.2a: 23); su origen exacto no es verificable desde el estado publicado. Recuentos con definición
-# inequívoca, medidos sobre el estado final R6.2a (find -type f):
-paquete_ficheros_total: 23
-manifiesto_entradas: 20
+# R6.2a: 23; R6.2b: 24); su origen exacto no es verificable desde el estado publicado. Recuentos con definición
+# inequívoca, medidos sobre el estado final R6.2b (find -type f):
+paquete_ficheros_total: 24
+manifiesto_entradas: 21
 manifiesto_excluidos: 3
 manifiesto_excluidos_lista: SHA256SUMS.txt; EVIDENCIA_REPRODUCCION/03_sha256sum_c.txt; INFORME_TRAZABILIDAD_R6_2.md
 #   (el propio manifiesto; la salida de la verificación del manifiesto; el informe R6.2, que registra el resultado
 #    de aquella verificación). paquete_ficheros_total = manifiesto_entradas + manifiesto_excluidos.
 #   INFORME_CORRECCION_DOCUMENTAL_R6_1.md queda CUBIERTO desde R6.2 (documento histórico congelado en d8f9e89b);
-#   INFORME_CORRECCION_R6_2A.md queda CUBIERTO desde R6.2a (exclusiones limitadas a las tres de la lista).
+#   INFORME_CORRECCION_R6_2A.md queda CUBIERTO desde R6.2a (exclusiones limitadas a las tres de la lista);
+#   INFORME_CORRECCION_R6_2B.md queda CUBIERTO desde R6.2b (mismas tres exclusiones).
 #   Historial: R6.1 (d8f9e89b) total 21 = 18 + 3 (SHA256SUMS.txt; 03; INFORME_CORRECCION_DOCUMENTAL_R6_1.md);
-#              R6.2 (8ad2427) total 22 = 19 + 3 (SHA256SUMS.txt; 03; INFORME_TRAZABILIDAD_R6_2.md).
+#              R6.2 (8ad2427) total 22 = 19 + 3 (SHA256SUMS.txt; 03; INFORME_TRAZABILIDAD_R6_2.md);
+#              R6.2a (8d89570) total 23 = 20 + 3 (SHA256SUMS.txt; 03; INFORME_TRAZABILIDAD_R6_2.md).
 paquete_ficheros_registro_original_R6: 15
 #   valor original, obsoleto, conservado sólo como trazabilidad.
-#   Detalle: INFORME_CORRECCION_DOCUMENTAL_R6_1.md (§5), INFORME_TRAZABILIDAD_R6_2.md (§6) e INFORME_CORRECCION_R6_2A.md (§4).
+#   Detalle: INFORME_CORRECCION_DOCUMENTAL_R6_1.md (§5), INFORME_TRAZABILIDAD_R6_2.md (§6) e INFORME_CORRECCION_R6_2A.md (§4) e INFORME_CORRECCION_R6_2B.md (§4).
