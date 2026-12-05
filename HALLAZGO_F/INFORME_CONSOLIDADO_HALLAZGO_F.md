@@ -7,9 +7,9 @@
 
 ## 1. Conclusión ejecutiva
 
-Se conservan los resultados `PASS_LIMITED` F-A/F-B de Base, v3, Hardened, EVO y MQR, distinguiendo el nivel de evidencia disponible para cada uno. Para v3, la auditoría reporta que el contenido de `harness_report.json` de `FA_FB_V3_20261205_03` se extrajo y examinó durante la conversación: se revisaron los datos comunicados de entorno, dos pasadas, cobertura, excepciones, cadenas, cierres SoundFile y veredictos F-A/F-B. El JSON original no está archivado en el repositorio consultado, su SHA-256 no está disponible y la corrida no se reprodujo independientemente. El commit de código asociado, `030451cac69bd5a941ab7d55db6fb6924c15af77`, no contiene ese artefacto.
+Se conservan los resultados `PASS_LIMITED` F-A/F-B de Base, v3, Hardened, EVO y MQR, distinguiendo el nivel de evidencia disponible para cada uno. Para v3, la auditoría reporta que el contenido de `harness_report.json` de `FA_FB_V3_20261205_03` se extrajo y examinó durante la conversación: se revisaron los datos comunicados de entorno, dos pasadas, cobertura, excepciones, cadenas, cierres SoundFile y veredictos F-A/F-B. El JSON original no está archivado en el repositorio consultado. El SHA-256 del reporte fue comunicado por el usuario desde Termux y figura en la adenda/anexo; al no estar el JSON primario en este checkout, no se recalculó ni verificó independientemente aquí. La corrida no se reprodujo independientemente. El commit de código asociado, `030451cac69bd5a941ab7d55db6fb6924c15af77`, no contiene ese artefacto.
 
-Para Base, Hardened, EVO y MQR se conservan los resultados reportados y el hecho de que sus resúmenes técnicos fueron examinados previamente; eso no sustituye sus informes originales ni demuestra una reproducción independiente. No se localizaron los informes originales o sus hashes en el checkout consultado. Esta limitación de archivo no afirma que esas pruebas no ocurrieron. Ningún `PASS_LIMITED` se eleva a `PASS`; el Hallazgo F global permanece `UNKNOWN` por alcance y trazabilidad incompletos, incluidos recursos nativos, descriptores y mappings del kernel.
+Para Base, Hardened, EVO y MQR se conservan los resultados reportados y el hecho de que sus resúmenes técnicos fueron examinados previamente; eso no sustituye sus informes originales ni demuestra una reproducción independiente. No se localizaron en el checkout los JSON primarios de Base, Hardened, EVO y MQR. Sus SHA-256 fueron reportados externamente por el usuario desde Termux y se conservan en la adenda/anexo; no se recalcularon ni verificaron independientemente aquí. Esta limitación de archivo no afirma que esas pruebas no ocurrieron. Ningún `PASS_LIMITED` se eleva a `PASS`; el Hallazgo F global permanece `UNKNOWN` por alcance y trazabilidad incompletos, incluidos recursos nativos, descriptores y mappings del kernel.
 
 ## 2. Base de evidencia y método documental
 
@@ -17,30 +17,30 @@ Se consultaron el snapshot fuente `b64f15ae8b28e46eef3c024dc62c85fe27c69494`, el
 
 Los SHA-256 de los cinco archivos baseline se calcularon por lectura estática del checkout y coinciden con `SDV-SDI_FASE_1B_ENTREGA/hashes/FUENTES_SHA256.txt`. Una comparación estática de rutas confirma que los cinco archivos no difieren entre el snapshot `b64f15a` y el commit v3 `030451c`. Esto establece identidad de archivo para esos snapshots; no valida la procedencia de una ejecución ni el estado de recursos tras ella. Los informes de Fase 1B encontrados tratan principalmente consenso, alineación, coherencia y resultados sintéticos del proyecto; no constituyen por sí mismos informes dinámicos de vida de objetos F-A/F-B.
 
-El commit v3 citado corresponde a documentación y pruebas aisladas del harness. Incluye un informe de diseño/limitaciones y la guía prevista para Termux, pero no contiene el ID de ejecución indicado, el archivo original `harness_report.json`, stdout/stderr ni un manifiesto SHA-256 de los resultados de Termux. Por separado, la auditoría independiente reporta que extrajo y examinó el contenido de ese JSON durante la conversación: entorno, dos pasadas, cobertura, excepciones, cadenas, cierres SoundFile y veredictos F-A/F-B. Por tanto, **la evidencia de ejecución fue examinada en conversación**, aunque el original y su hash no estén archivados en el checkout. La reproducción independiente de esa corrida no se realizó..
+El commit v3 citado corresponde a documentación y pruebas aisladas del harness. Incluye un informe de diseño/limitaciones y la guía prevista para Termux, pero no contiene el ID de ejecución indicado, el archivo original `harness_report.json`, stdout/stderr ni un manifiesto SHA-256 de los resultados de Termux. Por separado, la auditoría independiente reporta que extrajo y examinó el contenido de ese JSON durante la conversación: entorno, dos pasadas, cobertura, excepciones, cadenas, cierres SoundFile y veredictos F-A/F-B. Por tanto, **la evidencia de ejecución fue examinada en conversación**, aunque el JSON primario no esté archivado en el checkout; el SHA-256 reportado externamente consta en la adenda/anexo y no se recalculó ni verificó independientemente aquí. La reproducción independiente de esa corrida no se realizó..
 
 El informe técnico del commit está marcado `NO APROBADO` para auditoría independiente y declara `NOT_EXECUTED` para su sesión de desarrollo: describe trece pruebas aisladas con objetos falsos, no una ejecución del motor, harness o audio real en esa sesión. También menciona como antecedente no verificado/no reproducido un reporte de dos llamadas en Android 16/API 36 con `StopIteration` y retorno normal; sin un vínculo primario, no se equipara ese antecedente con `FA_FB_V3_20261205_03`. El informe deja explícito que recursos nativos, descriptores y mappings no fueron inspeccionados. Estas declaraciones sobre la sesión de desarrollo no niegan la corrida externa reportada.
 
-Para Base, Hardened, EVO y MQR, la información previa incluye resúmenes técnicos examinados durante la conversación. Se conservan como evidencia secundaria revisada, separada de los resultados reportados, pero no se les atribuyen hashes ni se presentan como informes originales archivados o reproducciones independientes.
+Para Base, Hardened, EVO y MQR, la información previa incluye resúmenes técnicos examinados durante la conversación. Se conservan como evidencia secundaria revisada, separada de los resultados reportados, pero los SHA-256 constan en la adenda/anexo como valores reportados externamente, no recalculados independientemente en este checkout; tampoco se presentan esos resúmenes como informes originales archivados o reproducciones independientes.
 
 ## 3. Estado por motor
 
-| Motor | Resultado comunicado | Evidencia técnica examinada en conversación | Informe original en el checkout | SHA-256 del original | Reproducción independiente |
+| Motor | Resultado comunicado | Evidencia técnica examinada en conversación | JSON primario en el checkout | SHA-256 reportado externamente | Reproducción independiente |
 |---|---|---|---|---|---|
-| Base | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; no se equipara con el informe primario | No localizado en el checkout consultado | No disponible | `NOT_PERFORMED` |
-| v3 | F-A/F-B `PASS_LIMITED` | Contenido del `harness_report.json` extraído y examinado: datos de entorno, dos pasadas, cobertura, excepciones, cadenas, cierres SoundFile y veredictos F-A/F-B | JSON original no localizado en el checkout consultado | No disponible | `NOT_PERFORMED` |
-| Hardened v3.1.1 | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; no se equipara con el informe primario | No localizado en el checkout consultado | No disponible | `NOT_PERFORMED` |
-| EVO | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; no se equipara con el informe primario | No localizado en el checkout consultado | No disponible | `NOT_PERFORMED` |
-| MQR | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; no se equipara con el informe primario | No localizado en el checkout consultado | No disponible | `NOT_PERFORMED` |
+| Base | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; no se equipara con el informe primario | JSON primario no localizado en el checkout | Reportado desde Termux; no re-verificado aquí | `NOT_PERFORMED` |
+| v3 | F-A/F-B `PASS_LIMITED` | Contenido del `harness_report.json` extraído y examinado: datos de entorno, dos pasadas, cobertura, excepciones, cadenas, cierres SoundFile y veredictos F-A/F-B | JSON primario no localizado en el checkout | Reportado desde Termux; no re-verificado aquí | `NOT_PERFORMED` |
+| Hardened v3.1.1 | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; no se equipara con el informe primario | JSON primario no localizado en el checkout | Reportado desde Termux; no re-verificado aquí | `NOT_PERFORMED` |
+| EVO | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; no se equipara con el informe primario | JSON primario no localizado en el checkout | Reportado desde Termux; no re-verificado aquí | `NOT_PERFORMED` |
+| MQR | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; no se equipara con el informe primario | JSON primario no localizado en el checkout | Reportado desde Termux; no re-verificado aquí | `NOT_PERFORMED` |
 
-La falta de un original en el checkout consultado es una brecha de archivo y trazabilidad; no demuestra que la prueba no se ejecutó. Los resúmenes conversacionales son evidencia secundaria revisada, no sustitutos de los originales ni de una reproducción independiente.
+La falta de los JSON primarios en el checkout es una brecha de archivo y trazabilidad; no demuestra que la prueba no se ejecutó. Los hashes reportados externamente constan por separado en la adenda/anexo y no se verificaron independientemente aquí. Los resúmenes conversacionales son evidencia secundaria, no sustitutos de los originales ni de una reproducción independiente.
 
 ### Base
 
 - **Resultado comunicado:** F-A `PASS_LIMITED`, F-B `PASS_LIMITED`.
 - **Fuente:** `MOTOR_SEP_SDV-SDI.py`; SHA-256 estático `896d3b32446ad8a8fab95506acc38a5ef60ec828162e88fe097b912b8d1bf9e0`.
 - **Resumen técnico previamente examinado:** se conserva como evidencia secundaria revisada en la conversación; no se trata como JSON/log original ni se recrean detalles que no están archivados aquí.
-- **Informe original / SHA-256:** no localizados en el checkout consultado / hash no disponible.
+- **JSON primario:** no localizado en el checkout. **SHA-256:** reportado desde Termux y listado en la adenda/anexo; no recalculado ni verificado independientemente aquí.
 - **ID/commit de corrida:** no consignados en los artefactos consultados. Esto no afirma que la prueba no se haya ejecutado.
 - **Reproducción independiente:** `NOT_PERFORMED`; alcance/limitaciones de la corrida no ampliados más allá del resumen revisado.
 
@@ -51,7 +51,7 @@ La falta de un original en el checkout consultado es una brecha de archivo y tra
 - **Commit de código asociado comunicado:** `030451cac69bd5a941ab7d55db6fb6924c15af77`. El commit existe, pero no contiene el JSON original ni el log Termux de la corrida.
 - **Fuente baseline:** `MOTOR_SEP_SDV-SDI_v3.py`; SHA-256 estático `a0550a01cefb1095a0086824e1accfe1d7909b717ff1804920ae6c24d8d8487e`.
 - **Evidencia de ejecución examinada:** el contenido de `harness_report.json` fue extraído y revisado durante la conversación de auditoría. Se verificaron los datos comunicados de entorno, las dos pasadas, la cobertura, las excepciones, las cadenas, los cierres SoundFile y los veredictos F-A/F-B. Esta evidencia conversacional está disponible como antecedente de revisión, aunque el archivo original no esté archivado aquí.
-- **Archivo original y hash:** `harness_report.json` no localizado en el repositorio/checkout consultado; SHA-256 del original no disponible. No se afirma que el JSON o la corrida no existan fuera del checkout.
+- **JSON primario:** `harness_report.json` no localizado en el repositorio/checkout consultado. **SHA-256:** reportado desde Termux y listado en la adenda/anexo; no recalculado ni verificado independientemente aquí. No se afirma que el JSON o la corrida no existan fuera del checkout.
 - **Reproducción independiente:** `NOT_PERFORMED`.
 - **Limitaciones documentadas del harness v3:** las conclusiones se limitan a objetos weakrefables, owners y cadenas de buffers seleccionados, al comportamiento Python expuesto por SoundFile y a los code objects instrumentados. El informe indica que el recurso nativo de libsndfile es `UNKNOWN_NOT_INSPECTED`; no se inspeccionan descriptores (`/proc/self/fd`) ni mappings del kernel (`/proc/self/maps`). No se abarca el grafo completo de referencias, todos los temporales ni funciones no instrumentadas. `global_engine_status` está fijado a `UNKNOWN`.
 - **Entorno de la corrida:** los datos de entorno fueron examinados en la conversación de auditoría; no se hizo nueva comprobación ni reproducción en esta consolidación. Los requisitos escritos en la guía (Android API 36, Termux/aarch64 y versiones de Python, NumPy y SoundFile) son las precondiciones del diseño y no sustituyen ese contenido examinado.
@@ -61,7 +61,7 @@ La falta de un original en el checkout consultado es una brecha de archivo y tra
 - **Resultado comunicado:** F-A `PASS_LIMITED`, F-B `PASS_LIMITED`.
 - **Fuente:** `MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py`; SHA-256 estático `5141fb5005656db1f6b2ede6165dbc77e6f74375a77e9db2570e69d8c6409dbd`.
 - **Resumen técnico previamente examinado:** se conserva como evidencia secundaria revisada en la conversación; no se presenta como el informe primario ni se inventan valores que no estén archivados aquí.
-- **Informe original / SHA-256:** no localizados en el checkout consultado / hash no disponible.
+- **JSON primario:** no localizado en el checkout. **SHA-256:** reportado desde Termux y listado en la adenda/anexo; no recalculado ni verificado independientemente aquí.
 - **ID/commit de corrida:** no consignados en los artefactos consultados; esto no afirma que la prueba no se ejecutara.
 - **Reproducción independiente:** `NOT_PERFORMED`; las limitaciones documentales de la corrida no se amplían más allá del resumen revisado.
 
@@ -70,7 +70,7 @@ La falta de un original en el checkout consultado es una brecha de archivo y tra
 - **Resultado comunicado:** F-A `PASS_LIMITED`, F-B `PASS_LIMITED`.
 - **Fuente:** `MOTOR_SEP_SDV-SDI_EVO.py`; SHA-256 estático `003e698e187b6d6286c39a4f461e924420544ee4bf59c0b66a72258efc35774f`.
 - **Resumen técnico previamente examinado:** se conserva como evidencia secundaria revisada en la conversación; no se presenta como el informe primario ni se inventan valores que no estén archivados aquí.
-- **Informe original / SHA-256:** no localizados en el checkout consultado / hash no disponible.
+- **JSON primario:** no localizado en el checkout. **SHA-256:** reportado desde Termux y listado en la adenda/anexo; no recalculado ni verificado independientemente aquí.
 - **ID/commit de corrida:** no consignados en los artefactos consultados; esto no afirma que la prueba no se ejecutara.
 - **Reproducción independiente:** `NOT_PERFORMED`; las limitaciones documentales de la corrida no se amplían más allá del resumen revisado.
 
@@ -79,7 +79,7 @@ La falta de un original en el checkout consultado es una brecha de archivo y tra
 - **Resultado comunicado:** F-A `PASS_LIMITED`, F-B `PASS_LIMITED`.
 - **Fuente:** `sdv_sdi_mqr_engine.py`; SHA-256 estático `5990ebe41177b62c57290a7b95a4a0408774878a7217341c40ab87d53737a479`.
 - **Resumen técnico previamente examinado:** se conserva como evidencia secundaria revisada en la conversación; no se presenta como el informe primario ni se inventan valores que no estén archivados aquí.
-- **Informe original / SHA-256:** no localizados en el checkout consultado / hash no disponible.
+- **JSON primario:** no localizado en el checkout. **SHA-256:** reportado desde Termux y listado en la adenda/anexo; no recalculado ni verificado independientemente aquí.
 - **ID/commit de corrida:** no consignados en los artefactos consultados; esto no afirma que la prueba no se ejecutara.
 - **Reproducción independiente:** `NOT_PERFORMED`; las limitaciones documentales de la corrida no se amplían más allá del resumen revisado.
 
@@ -98,7 +98,7 @@ La tabla legible de los cinco resultados está en [MATRIZ_COMPARATIVA_FA_FB.md](
 
 ## 5. Brechas necesarias para resolver el Hallazgo F global
 
-1. **Artefactos primarios por motor:** incorporar el JSON original de cada corrida, stdout/stderr íntegros, ID, fecha/hora, entorno y SHA-256 de cada artefacto. Para v3, localizar y vincular el material de `FA_FB_V3_20261205_03`.
+1. **Artefactos primarios por motor:** incorporar los JSON originales que faltan y stdout/stderr íntegros, vinculados a ID, fecha/hora y entorno. Cuando estén disponibles los archivos primarios, recalcular sus SHA-256; los valores reportados externamente no sustituyen esa comprobación. Para v3, localizar y vincular el material de `FA_FB_V3_20261205_03`.
 2. **Vinculación inequívoca de fuentes:** registrar el commit/hash de motor exacto que cargó cada ejecución, el hash del harness/instrumento y los parámetros aplicados. Los SHA actuales de las cinco fuentes verifican archivos del snapshot, no el contenido cargado en las corridas reportadas.
 3. **Definición comparable de F-A/F-B:** documentar por ejecución los objetos incluidos, cobertura, owners, cadenas, cierres, criterios de clasificación y condiciones de `PASS_LIMITED`. No se debe asumir que un mismo rótulo representa cobertura idéntica entre instrumentos distintos.
 4. **Resultados por pase:** preservar observaciones individuales, errores/instrumentación, cierres y excepciones, no sólo el resumen F-A/F-B.
@@ -107,15 +107,15 @@ La tabla legible de los cinco resultados está en [MATRIZ_COMPARATIVA_FA_FB.md](
 
 ## 6. Dictamen
 
-Los cinco pares `PASS_LIMITED/PASS_LIMITED` se conservan sin elevarlos a `PASS` global. Para v3, el contenido del informe de ejecución fue examinado en la conversación de auditoría, pero no se conserva el JSON original/hash en el checkout y no hubo reproducción independiente. Para Base, Hardened, EVO y MQR, se mantienen por separado los resultados comunicados y los resúmenes técnicos previamente examinados; sus informes/hash originales no están localizados en el checkout y no hubo reproducción independiente. Estas brechas documentales no demuestran que una prueba no se haya ejecutado. Los límites nativos/descriptores/mappings tampoco están resueltos de forma común para los cinco motores. Por tanto, el dictamen consolidado del Hallazgo F es **`UNKNOWN`**. No se emite `PASS`, aprobación global ni cierre del hallazgo.
+Los cinco pares `PASS_LIMITED/PASS_LIMITED` se conservan sin elevarlos a `PASS` global. Para v3, el contenido del informe fue examinado en la conversación de auditoría, pero el JSON primario no está en el checkout; su SHA-256 reportado externamente consta en la adenda/anexo y no se verificó independientemente aquí. Para Base, Hardened, EVO y MQR, se mantienen por separado los resultados comunicados y los resúmenes técnicos previamente examinados; los JSON primarios no están en el checkout y sus hashes reportados externamente constan en la adenda/anexo, sin re-verificación independiente. Estas brechas documentales no demuestran que una prueba no se haya ejecutado. Los límites nativos/descriptores/mappings tampoco están resueltos de forma común para los cinco motores. Por tanto, el dictamen consolidado del Hallazgo F es **`UNKNOWN`**. No se emite `PASS`, aprobación global ni cierre del hallazgo.
 
 ## 7. Actividad de esta consolidación
 
-No se modificaron motores ni evidencias originales. No se ejecutaron motores, harnesses, pruebas adicionales ni audio real o sintético; tampoco se reprodujo ninguna corrida. El trabajo consistió en lectura documental, registro de lo previamente examinado en la conversación de auditoría, comparación estática de hashes fuente y actualización de estos documentos de síntesis.
+No se modificaron motores ni evidencias originales. No se ejecutaron motores, harnesses, pruebas adicionales ni audio real o sintético; tampoco se reprodujo ninguna corrida. Los JSON primarios no están presentes en este checkout y no se modificaron. El trabajo consistió en lectura documental, registro de resultados y hashes reportados externamente, comparación estática de hashes fuente y actualización de estos documentos de síntesis.
 
 
-## 4. Actualización Aditiva de Evidencia Primaria (05-12-2026)
-Con base en la recuperación y examen local de siete informes JSON primarios (verificados mediante hash SHA-256 por el usuario en Termux), se incorpora la siguiente sección complementaria preservando íntegramente el historial previo.
+## Adenda histórica: resultados reportados de siete informes JSON (05-12-2026)
+Los resultados resumidos de siete informes JSON y sus metadatos asociados fueron comunicados por el usuario desde Termux. Los JSON primarios no están presentes en este checkout; los SHA-256 comunicados se preservan en la matriz y el índice/anexo como valores reportados externamente, sin recalcularlos ni verificarlos independientemente en esta consolidación. Se incorpora este registro complementario preservando el historial previo.
 
 ### Tabla Ejecutiva Actualizada de Dictámenes y Trazabilidad
 | Motor | Dictamen F-A | Dictamen F-B | Estado Global | Brecha / Observación |
@@ -133,3 +133,11 @@ Con base en la recuperación y examen local de siete informes JSON primarios (ve
 - **Alcance de los Objetos v3 (v3-02 y v3-03):** Las weakrefs muertas y los cierres observados solo respaldan las capturas y cadenas seleccionadas; no prueban liberación completa de recursos nativos (\`file_descriptor_state\`, \`kernel_mappings\` y \`native_soundfile_resource\` marcados como \`UNKNOWN_NOT_INSPECTED\`).
 - **Incomparabilidad de Fixtures:** Los siete informes no corresponden a una única fixture común; no constituyen una comparativa controlada de cinco motores sobre entradas idénticas.
 - **Dictamen Global del Hallazgo F:** Se mantiene estrictamente como \`UNKNOWN\`.
+
+## 8. Corrección documental F-A/F-B — sin cambios a los resultados históricos
+
+La auditoría estática corregida está en [AUDITORIA_ESTATICA_COMPARATIVA_CINCO_MOTORES.md](AUDITORIA_ESTATICA_COMPARATIVA_CINCO_MOTORES.md) y su matriz formal en [PROPUESTA_MATRIZ_COBERTURA_F_AB.md](PROPUESTA_MATRIZ_COBERTURA_F_AB.md). Se conserva la definición histórica: F-A es liberación de objetos instrumentados; F-B es liberación de cadenas de recursos capturadas. F-A1–F-A3 y F-B1–F-B3 son subcategorías de evidencia, no redefiniciones.
+
+Esta actualización corrige la ruta de adquisición de v3 ante `KeyboardInterrupt`, registra la referencia local `arr` que puede sobrevivir a `del mm` en Base/Hardened/EVO/MQR y formaliza `NOT_APPLICABLE` para recursos que no se adquieren (en particular, el memmap de escritura en v3). No modifica, elimina ni recalcula los veredictos dinámicos previos, las observaciones de los siete JSON ni sus SHA-256 consignados arriba. El estado estático permanece separado de esos resultados y no prueba liberación dinámica.
+
+**Hallazgo F global: `UNKNOWN`; no cerrado ni aprobado.**

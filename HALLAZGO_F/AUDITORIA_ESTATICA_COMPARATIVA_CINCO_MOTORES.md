@@ -1,158 +1,176 @@
-# Auditoría estática comparativa — Hallazgo F / cinco motores
+# Auditoría estática comparativa corregida — Hallazgo F / cinco motores baseline
 
-- **Corte:** 2026-12-05
-- **Snapshot de inspección:** `91f0f4a3e06f731603fdce5322d02de26b7fb12e`
-- **Modo de auditoría:** solo lectura; análisis de fuentes y documentación. No se ejecutaron motores, harnesses, pruebas, audio ni rutinas de limpieza.
-- **Dictamen global:** `UNKNOWN`.
+- **Destinatario:** Arena.ai; **dirección técnica y auditoría:** Cris; **autoridad final:** usuario.
+- **Commit de referencia para fuentes:** `e406f57647d0f6bd1000468ba949ca7ce27269c6`.
+- **Corte:** 2026-12-05.
+- **Fuente de evidencia:** blobs Git del commit indicado, leídos estáticamente; no se usó la fuente del checkout como sustituto.
+- **Pruebas, motores, harnesses o audio en esta corrección:** ninguno ejecutado.
+- **Estado global de Hallazgo F:** `UNKNOWN`; no se declara cerrado ni aprobado.
 
-## 1. Resumen ejecutivo
+Esta es una corrección documental de la auditoría existente, no una nueva auditoría dinámica. Para la matriz extensa de objetos, propietarios, rutas y estados estáticos, ver [Matriz formal F-A/F-B](PROPUESTA_MATRIZ_COBERTURA_F_AB.md). Los resultados dinámicos históricos —incluidos los siete informes JSON y sus hashes consignados— permanecen en la [matriz histórica de resultados](MATRIZ_COMPARATIVA_FA_FB.md), el [informe consolidado](INFORME_CONSOLIDADO_HALLAZGO_F.md) y el [índice](INDICE_EVIDENCIAS_HALLAZGO_F.md); no se recalcularon ni cambiaron.
 
-Los cinco motores no presentan una superficie F-A/F-B común por el mero hecho de compartir transformadas STFT y reconstrucción OLA. Sus rutas de archivo y vida de recursos difieren de forma material:
+## 1. Definición histórica y alcance de la corrección
 
-- **Base, Hardened y EVO** contienen un `run_experiment` que concentra el procesamiento, abre mapas NumPy en disco y puede abrir varios pares de escritores SoundFile. Base abre mapas siempre; Hardened y EVO condicionan su creación a `png`/`keep_masks`. Los tres contienen una ruta de éxito que llama a `shutil.rmtree(masks_dir)`. En Hardened y EVO la creación condicionada no evita esa eliminación incondicional, por lo que `keep_masks` no garantiza conservarlos en el cierre normal.
-- **v3** separa `main` de `run_processing`. El harness F-A/F-B v3 documentado invoca `run_processing` directamente dos veces, sin pasar por las auditorías previas, el logger/provenance de `main` ni sus rutas de reportes. El motor v3 no contiene `open_memmap` ni `np.load(..., mmap_mode=...)` en su ruta de separación.
-- **MQR** tiene `main → run_experiment → _run_core`, crea mapas de escritura en todos los modos que superan `dry_run`, y conserva el directorio de máscaras en la corrida normal. Su `--self-test` es una ruta distinta, con WAVs sintéticos y `TemporaryDirectory`; no es una evidencia F-A/F-B equivalente.
+Se conserva literalmente la definición histórica de Hallazgo F:
 
-Según la revisión de auditoría comunicada en la conversación, el contenido del reporte de `FA_FB_V3_20261205_03` fue extraído y examinado para entorno, dos pasadas, cobertura, excepciones, cadenas, cierres SoundFile y veredictos F-A/F-B. El JSON original y su SHA-256 no están en el checkout y no se hizo reproducción independiente. Para los otros cuatro motores se conservan los `PASS_LIMITED` reportados y los resúmenes técnicos previamente examinados, pero el checkout no contiene un harness F-A/F-B específico por motor, ni los informes originales y sus hashes. Esa limitación no afirma que no se hayan ejecutado pruebas; deja su ruta exacta como `UNKNOWN`.
+- **F-A:** liberación de objetos instrumentados.
+- **F-B:** liberación de cadenas de recursos capturadas.
 
-Las rutas nativas de libsndfile, descriptores de archivo, mappings del kernel, cadenas completas de propietarios y cierres ante fallo/interrupción no quedan cubiertos por un `PASS_LIMITED` de objetos Python seleccionados. No se promueve ningún resultado a `PASS`; Hallazgo F sigue `UNKNOWN`.
+Las etiquetas F-A1–F-A3 y F-B1–F-B3 que se usan aquí son **subcategorías para ordenar evidencia**, no definiciones nuevas ni equivalencias automáticas:
 
-## 2. Alcance, identidad y reglas de evidencia
+| Subcategoría | Lectura de esta auditoría |
+|---|---|
+| F-A1 | Objetos Python, propietarios y referencias. Evidencia directa de owners/aliases para F-A. |
+| F-A2 | Lectores, writers y objetos de archivo. Estado de objetos/wrappers para F-A; solo evidencia parcial de F-B si se liga a backing/ruta. |
+| F-A3 | Buffers, arrays, memmaps y referencias de memoria. Vida de objetos/buffers para F-A; la cadena al backing requiere evidencia separada para F-B. |
+| F-B1 | Cadena de recurso desde el objeto Python hasta su recurso subyacente. Evidencia primaria de F-B. |
+| F-B2 | Descriptores, mappings y recursos nativos. Evidencia primaria de F-B; no se infiere de un método Python. |
+| F-B3 | Rutas normal, excepción, interrupción y persistencia asociada. Afecta F-A y F-B; cada ruta se evalúa separadamente. |
 
-Se inspeccionaron estáticamente los cinco archivos baseline y la documentación v3 ya versionada. Los hashes siguientes coinciden con los consignados en el índice consolidado de Hallazgo F; son identidad de fuente, no hashes de ejecuciones.
+La matriz mantiene `COVERED`, `PARTIAL`, `NOT_COVERED`, `UNKNOWN` y `NOT_APPLICABLE` como estados distintos. `COVERED` solo significa que la ruta de liberación está visible estáticamente para el alcance definido; **no** significa prueba dinámica. `NOT_APPLICABLE` se reserva para un recurso que no se adquiere en el flujo inspeccionado. La ausencia de memmaps de escritura en v3 es `NOT_APPLICABLE`, no `COVERED`.
 
-| Motor | Fuente baseline | SHA-256 de fuente | Referencia estática principal |
-|---|---|---|---|
-| Base | `Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI.py` | `896d3b32446ad8a8fab95506acc38a5ef60ec828162e88fe097b912b8d1bf9e0` | [`run_experiment`, mapas y handles](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI.py#L1268) |
-| v3 | `Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py` | `a0550a01cefb1095a0086824e1accfe1d7909b717ff1804920ae6c24d8d8487e` | [`run_processing`](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py#L1349) |
-| Hardened v3.1.1 | `Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py` | `5141fb5005656db1f6b2ede6165dbc77e6f74375a77e9db2570e69d8c6409dbd` | [`run_experiment` y mapas condicionales](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py#L1270) |
-| EVO | `Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_EVO.py` | `003e698e187b6d6286c39a4f461e924420544ee4bf59c0b66a72258efc35774f` | [`run_experiment` y rutas de salida](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_EVO.py#L1370) |
-| MQR | `Proyecto SDV-SDI_SGM/sdv_sdi_mqr_engine.py` | `5990ebe41177b62c57290a7b95a4a0408774878a7217341c40ab87d53737a479` | [`run_experiment`](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/sdv_sdi_mqr_engine.py#L2040) / [`_run_core`](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/sdv_sdi_mqr_engine.py#L2216) |
+## 2. Identidad de las fuentes
 
-**Etiquetas usadas:**
+Los SHA-256 corresponden a los blobs fuente del commit `e406f57647d0f6bd1000468ba949ca7ce27269c6` y se conservan de la auditoría anterior.
 
-- **Examinado en conversación:** el contenido técnico se revisó en la auditoría, pero no necesariamente está archivado como archivo primario en Git.
-- **Reportado:** valor comunicado que se conserva sin reproducir.
-- **No localizado en checkout:** describe el material disponible en este árbol; no demuestra inexistencia fuera de él ni que una prueba no ocurriera.
-- **`NOT_PERFORMED` / `NOT_VERIFIED` / `UNKNOWN`:** no se convierten en aprobación.
+| Motor | Fuente | SHA-256 |
+|---|---|---|
+| Base | `Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI.py` | `896d3b32446ad8a8fab95506acc38a5ef60ec828162e88fe097b912b8d1bf9e0` |
+| Hardened v3.1.1 | `Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py` | `5141fb5005656db1f6b2ede6165dbc77e6f74375a77e9db2570e69d8c6409dbd` |
+| EVO | `Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_EVO.py` | `003e698e187b6d6286c39a4f461e924420544ee4bf59c0b66a72258efc35774f` |
+| v3 | `Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py` | `a0550a01cefb1095a0086824e1accfe1d7909b717ff1804920ae6c24d8d8487e` |
+| MQR | `Proyecto SDV-SDI_SGM/sdv_sdi_mqr_engine.py` | `5990ebe41177b62c57290a7b95a4a0408774878a7217341c40ab87d53737a479` |
 
-Los tres documentos consolidados aceptados ([matriz](MATRIZ_COMPARATIVA_FA_FB.md), [informe](INFORME_CONSOLIDADO_HALLAZGO_F.md), [índice](INDICE_EVIDENCIAS_HALLAZGO_F.md)) no se modificaron para esta auditoría.
+La matriz formal usa referencias `archivo:Lx–Ly` que corresponden a los blobs en ese commit; no se ejecutó ni se sustituyó ningún motor.
 
-## 3. Evidencia previa y comparabilidad de F-A/F-B
+## 3. Conclusión ejecutiva estática
 
-### 3.1 v3 — `FA_FB_V3_20261205_03`
+Los cinco motores muestran owners y algunas acciones de cierre visibles en rutas normales, pero no una cobertura estática completa común de los objetos instrumentados **y** de sus cadenas hasta el recurso subyacente. Se conservan las diferencias por arquitectura:
 
-La revisión de auditoría en conversación examinó el contenido del `harness_report.json` y verificó los datos comunicados de entorno, dos pasadas, cobertura, excepciones, cadenas, cierres SoundFile y dictámenes F-A/F-B. Se mantienen los dos veredictos como `PASS_LIMITED`, sin elevarlos a `PASS` global.
+- **Base:** crea memmaps durante el pipeline; en los handlers de excepción e interrupción no hay cierre explícito de los readers/writers de procesamiento ni flush/liberación explícita de mapas.
+- **Hardened:** añade cierre de `hmix` y `handles` en `except Exception`, pero no en `KeyboardInterrupt`, y no incorpora cleanup equivalente de `CandidateRunner`/writers o memmaps en esos handlers. Los mapas son condicionales, aunque el éxito borra `masks/` incluso con `keep_masks`.
+- **EVO:** comparte en lo esencial el ciclo de recursos de Hardened; sus arrays de consenso híbrido amplían el trabajo en memoria, no la evidencia de liberación nativa.
+- **v3:** no se encontró memmap de escritura de masks. `opened_pre` intenta limpiar aperturas parciales en `except Exception`; **ese bloque no captura `KeyboardInterrupt`**. El `finally` de procesamiento comienza después de la secuencia de aperturas/preparación y comienza haciendo flush OLA antes de cerrar los handles.
+- **MQR:** cierra inputs en un `finally` una vez dentro del loop, pero los abre antes de ese `try`. El cierre de runners y el flush de mapas están después del loop; un error que salte ese tramo no tiene allí cleanup explícito equivalente. Su `last_span_ctx` conserva el último chunk para métricas finales hasta que retorna `_run_core`.
 
-- **Contenido de ejecución examinado en conversación:** disponible como antecedente de auditoría.
-- **JSON original en este checkout:** no localizado.
-- **SHA-256 del JSON original:** no disponible.
-- **Reproducción independiente:** `NOT_PERFORMED`.
-- **Alcance que describe el harness:** instrumentación observacional de `run_processing` y code objects seleccionados; dos llamadas secuenciales en el mismo proceso, un par fixture sintético, `write_wavs=False`, sin referencias externas, LOO, `main` ni auditorías previas. El diseño documentado especifica PCM16 sintético estéreo, 1,5 s, 44,1 kHz, `n_fft=2048`, `hop=512`, `chunk_frames=16`.
-- **F-A:** weakrefs a objetos seleccionados que admiten weakref, tras liberar el dict de retorno en el wrapper; no enumera todas las asignaciones ni el grafo completo.
-- **F-B:** sigue cadenas seleccionadas `ndarray.base` y `memoryview.obj`, owners instrumentados y el estado Python de SoundFile (`close()`/`closed`). No inspecciona `/proc/self/fd`, `/proc/self/maps` ni la liberación nativa de libsndfile.
+No se concluye que los motores tengan fugas dinámicas. Los objetos wrapper, los descriptores del proceso, los mappings del kernel y recursos nativos no se midieron en esta tarea.
 
-Las cantidades del archivo `HARNESS_F_AB_V3/MATRIZ_COBERTURA_FAB.md` son predicciones/mínimos del escenario de diseño salvo donde el JSON dinámico revisado hubiera consignado cobertura observada. No se trasladan como contadores medidos a este documento, pues el JSON original no está archivado aquí. La revisión del reporte conversacional no equivale a reproducción independiente.
+## 4. Tabla de estados estáticos por motor y subcategoría
 
-### 3.2 Base, Hardened, EVO y MQR
+La justificación por objeto/ruta está en la [matriz formal](PROPUESTA_MATRIZ_COBERTURA_F_AB.md). Estos estados no alteran ningún resultado dinámico histórico.
 
-| Motor | Resultado conservado | Resumen técnico previo | Harness/ruta F-A/F-B original en checkout | Informe y hash de ejecución | Reproducción independiente |
-|---|---|---|---|---|---|
-| Base | F-A/F-B `PASS_LIMITED` reportado | Examinado previamente; evidencia secundaria | No hay harness F-A/F-B específico versionado para este motor; ruta exacta `UNKNOWN` | No localizados aquí / no disponibles | `NOT_PERFORMED` |
-| Hardened | F-A/F-B `PASS_LIMITED` reportado | Examinado previamente; evidencia secundaria | No hay harness F-A/F-B específico versionado para este motor; ruta exacta `UNKNOWN` | No localizados aquí / no disponibles | `NOT_PERFORMED` |
-| EVO | F-A/F-B `PASS_LIMITED` reportado | Examinado previamente; evidencia secundaria | No hay harness F-A/F-B específico versionado para este motor; ruta exacta `UNKNOWN` | No localizados aquí / no disponibles | `NOT_PERFORMED` |
-| MQR | F-A/F-B `PASS_LIMITED` reportado | Examinado previamente; evidencia secundaria | No hay harness F-A/F-B específico versionado para este motor; ruta exacta `UNKNOWN` | No localizados aquí / no disponibles | `NOT_PERFORMED` |
+| Motor | F-A1 objetos/owners | F-A2 readers/writers/archivos | F-A3 buffers/arrays/memmap | F-B1 cadenas | F-B2 fd/mapping/nativo | F-B3 terminación/persistencia |
+|---|---|---|---|---|---|---|
+| Base | `PARTIAL` | `PARTIAL` | `PARTIAL` | `PARTIAL` — endpoint nativo `UNKNOWN` | `PARTIAL` — fd/nativo `UNKNOWN` | `PARTIAL` |
+| Hardened | `PARTIAL` | `PARTIAL` | `PARTIAL` | `PARTIAL` — endpoint nativo `UNKNOWN` | `PARTIAL` — fd/nativo `UNKNOWN` | `PARTIAL` |
+| EVO | `PARTIAL` | `PARTIAL` | `PARTIAL` | `PARTIAL` — endpoint nativo `UNKNOWN` | `PARTIAL` — fd/nativo `UNKNOWN` | `PARTIAL` |
+| v3 | `PARTIAL` | `PARTIAL` | `PARTIAL`; memmap de escritura `NOT_APPLICABLE` | `PARTIAL` — endpoint nativo `UNKNOWN` | `PARTIAL`; memmap `NOT_APPLICABLE`; fd/nativo `UNKNOWN` | `PARTIAL` |
+| MQR | `PARTIAL` | `PARTIAL` | `PARTIAL` | `PARTIAL` — endpoint nativo `UNKNOWN` | `PARTIAL` — fd/nativo `UNKNOWN` | `PARTIAL` |
 
-En el árbol inspeccionado, el único harness F-A/F-B versionado es [`HARNESS_F_AB_V3/harness_f_ab_v3.py`](../HARNESS_F_AB_V3/harness_f_ab_v3.py) y su cobertura documentada es de v3. La existencia del `run_self_test()` de MQR no llena esta brecha: es un autodiagnóstico funcional/e2e distinto, no una sonda F-A/F-B comparable. La falta de los originales limita el archivo y la trazabilidad, no prueba ausencia de ejecución.
+Un subconjunto léxico de archivos de informe usa `with open(...)`, por lo que su cierre de objeto Python es `COVERED` para ese bloque. Eso no cubre readers, writers, log, mapping o rutas de fallo de la subcategoría completa. Los objetos/mapas de PNG cargados con `mmap_mode="r"` no tienen cierre explícito localizado; ese subobjeto estático es `NOT_COVERED`, mientras su resultado de finalización nativa sigue `UNKNOWN`.
 
-## 4. Inventario de owners, arrays y recursos por motor
+## 5. Correcciones obligatorias incorporadas
 
-### 4.1 Estructuras comunes
+### A. v3: adquisición interrumpida por `KeyboardInterrupt`
 
-En los cinco motores, los recursos Python principales aparecen en la ruta de chunking STFT/OLA:
+En `run_processing`, la secuencia de adquisición (`hmix`, guías, referencias opcionales, `wv` y `wi`) está dentro de un `try` con `except Exception` que cierra `opened_pre` y vuelve a lanzar (`MOTOR_SEP_SDV-SDI_v3.py:1365–1404`). `KeyboardInterrupt` no deriva de `Exception`, de modo que no entra a ese cleanup. Si la interrupción llega mientras se están adquiriendo esos objetos, readers y/o writers ya abiertos no reciben el cierre de ese bloque. El `finally` del loop empieza después, en la ruta principal (`1462, 1516–1528`); el handler de `main` captura KI y retorna sin cerrar esa lista (`2251–2258`). Esto es una **brecha estática explícita**, no una afirmación de fuga dinámica.
 
-- `FileInfo` y `PairMeta` conservan rutas/metadatos; no son por sí mismos handles abiertos.
-- `FramePlan` conserva el plan y arrays de ventana (`window`, `win_sq` o equivalentes).
-- `OlaStream` es owner de buffers `carry_y`/`carry_w`, referencias al plan y, según el motor, writer/callback.
-- `CandidateRunner` (Base, Hardened, EVO y MQR; no existe en v3) conserva dos OLA, métricas, referencias al plan y opcionalmente dos writers SoundFile. Su constructor abre SDV y SDI secuencialmente; si falla una apertura o la inicialización posterior, no hay un bloque local que cierre explícitamente los writers ya creados antes de propagar el error. Su método `close()` intenta cerrar cada writer por separado y silencia `Exception`, por lo que el código no deja un ledger de cierre satisfactorio. Aunque pone `writer_sdv`/`writer_sdi` en `None`, cada `OlaStream.writer` mantiene su referencia hasta que caen los owners; un wrapper SoundFile ya cerrado puede seguir vivo como objeto Python. v3 abre sus writers `wv`/`wi` dentro del bloque `opened_pre` y tiene otra ruta de cleanup de aperturas parciales.
-- Acumuladores de calidad/consenso conservan arrays NumPy o escalares en owners como `SisrAccum`, `PairwiseAccum`, `GlobalMaskAccum`, `BandAccum`, `FreqProfileAccum` y métricas por candidato.
-- `read_span` asigna arrays de bloques. `sliding_window_view` crea vistas; `ascontiguousarray`, STFT/FFT, `stack`, máscaras y OLA crean o copian otros buffers. Un `ndarray` visto aislado no revela todos sus owners/backings; la vida de temporales depende también de referencias locales y de las cadenas `.base`. La búsqueda literal en las cinco fuentes no encontró `.base` ni `memoryview`; eso no demuestra que no existan vistas, owners o backings internos.
+### B. `arr` después de `del mm`
 
-Ningún motor baseline llama explícitamente a `np.memmap` ni audita `_mmap`, `/proc/self/fd`, `/proc/self/maps`, weakrefs o estado de fd. En las cuatro variantes con máscaras en disco se usa `np.lib.format.open_memmap`; `flush()` y `del mm` no son una sonda del cierre nativo del mapping. Además, en los bucles de flush `for arr in mm.values()`, Python conserva el nombre local `arr` ligado al último mapa; después de `del mm` ese objeto puede seguir referenciado hasta que salga el ámbito de la función (en Hardened/EVO, solo si `write_masks` es verdadero).
+Base, Hardened, EVO y MQR tienen el patrón:
 
-### 4.2 Inventario específico
+```python
+for arr in mm.values():
+    arr.flush()
+del mm
+```
 
-| Motor | Owners/buffers Python más relevantes | `open_memmap` / lectura mmap | Handles y archivos / directorios |
-|---|---|---|---|
-| **Base** | `FramePlan`, `CandidateRunner`, `OlaStream`, `CandidateMetrics`, acumuladores, `handles`, `runners`, `mm` y `pair_data` por chunk. `OlaStream` posee `carry_y/w`; runners poseen writers cuando se activa escritura. | `open_memmap(mode="w+")` crea máscaras vocal/instrumental por par, mapas de consenso y mapas de confianza/desacuerdo, siempre que se entra al pipeline. Tipo guardado `float32`. `np.load(..., mmap_mode="r")` se usa al generar PNG; no se encontró cierre explícito de `_mmap` ni `del arr` en esa ruta. | `sf.SoundFile` para mix/guías; outputs SDV/SDI por consenso y opcionalmente todos los candidatos; `engine_log.txt`, `analysis.json`, `analysis.txt`, `masks/`, `png/`, subdirectorios de candidatos. Directorio parcial pasa a final/aborted. En éxito se invoca `shutil.rmtree(masks_dir)`. |
-| **v3** | `FramePlan`, dos `OlaStream`, acumuladores y arrays por chunk. `opened_pre`, listas `hvs`/`his`, `hmix`, referencias opcionales `hrv/hri`, `wv/wi`; callbacks `_on_final_v/i` cierran sobre estado de reconstrucción/referencias. | No se encontró `open_memmap`, `np.memmap` ni `mmap_mode` en el motor v3. Las ventanas, spans, vistas y FFT son buffers Python/NumPy no persistidos como mapas por esta ruta. | `run_processing` abre entradas y, si `write_wavs`, dos writers SoundFile. `main` crea directorio de salida, `engine_log.txt`, `provenance.json`, `analysis_only.json` o `analysis.json`/`.txt`, y PNG opcional; no hay `rmtree` en el motor inspeccionado. |
-| **Hardened v3.1.1** | Owners y acumuladores equivalentes a Base; agrega rutas de validación defensiva. | `open_memmap` solo si `opt.png` o `keep_masks`; `np.load(..., mmap_mode="r")` en PNG, sin cierre explícito de `_mmap` ni `del arr` localizado. Tipo de máscaras `float32`. El cierre normal elimina `masks/` aunque `keep_masks` haya causado su creación. | Los handles, writers, logs, informes y directorios son esencialmente los de Base. El `except Exception` intenta cerrar `hmix` y `handles`, pero no cierra explícitamente `runners`/writers ni mapas; no se aplica en el `except KeyboardInterrupt`. |
-| **EVO** | Owners de la familia Base/Hardened; agrega cálculos de alineación por ventana activa, manejo de polaridad/gain y rama `hybrid_asymmetric`, que crea stacks y máscaras adicionales durante el chunk. | Igual patrón condicional de `open_memmap` (`png`/`keep_masks`) y lectura `mmap_mode="r"` para PNG, sin cierre explícito de `_mmap` ni `del arr` localizado; tipo `float32`. También elimina `masks/` en el éxito normal. | Misma clase de SoundFile inputs/writers, logs, reportes y directorios que Hardened. Comparte el cierre de inputs en excepción genérica sin limpieza de mapa/writers; interrupción tiene ruta aparte. |
-| **MQR** | `FramePlan`, `CandidateRunner`, `OlaStream`, acumuladores adicionales y contexto `last_span_ctx`; `mm` conserva los memmaps de masks. | Siempre crea mapas `float32` con `open_memmap` en `_run_core`; `np.load(..., mmap_mode="r")` se usa en la ruta PNG sin cierre explícito de `_mmap` ni `del arr` localizado; el loader crea `np.asarray` y devuelve una vista para el plot. Tras `flush`, ejecuta `del mm`, sin invocar explícitamente cierre de cada mapping. El directorio `masks/` se conserva en el directorio final. | Inputs SoundFile se abren en `_run_core`; outputs SDV/SDI en candidatos según modo/flags; `engine_log.txt`, informes JSON/TXT, PNG opcional y `mqr_run_*_partial` renombrado a final/aborted. No se observó `rmtree` en la ruta productiva. `run_self_test` sí usa `TemporaryDirectory` y escritura de WAVs sintéticos. |
+El nombre local `arr` queda enlazado al último mapa iterado, aunque se elimine el diccionario `mm`. En Hardened/EVO solo ocurre si se crearon mapas (`write_masks`). Esto impide concluir que todas las referencias al mapping desaparecieron inmediatamente con `del mm`; no demuestra una fuga ni que el mapping permanezca abierto. Al salir del ámbito, `arr` deja de ser una referencia local, pero el cierre efectivo del mapping/backing no se observó.
 
-En el preflight de v3, `audit_polarity` abre cada guía con `with sf.SoundFile(...)` y elimina `S`, `Sc` y `sig_b` con `del` al terminar cada banda. Conserva otros arrays (`sigs`, espectros `SPEC` y estadísticas) hasta que retorna; es una ruta de `main` que el harness directo a `run_processing` no observa. Ese `del` local no demuestra liberación de workspaces nativos.
+Referencias: Base `1615–1616`; Hardened `1619–1621`; EVO `1765–1767`; MQR `2460–2463`.
 
-## 5. Ciclo de vida y rutas de cierre estáticas
+### C. Estado `NOT_APPLICABLE`
 
-### Base
+Se agregó como estado formal. El motor v3 no adquiere un memmap de escritura de masks en el flujo fuente inspeccionado; esa fila es `NOT_APPLICABLE`. El estado no se extiende a sus arrays OLA, SoundFile ni a F-B2 en general.
 
-- La preparación crea directorio parcial/log/mapas y luego `CandidateRunner`; los mapas se abren antes de los handles de audio ([líneas 1363–1435](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI.py#L1363)).
-- En éxito, `flush()` de cada OLA precede a cierre de runner; luego se cierran `hmix`/guías, se hace `flush()` de los memmaps y `del mm` ([líneas 1607–1616](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI.py#L1607)). No hay cierre explícito del objeto mapping por separado; el nombre local `arr` del bucle de flush retiene el último mapa hasta salir de `run_experiment`.
-- La secuencia es lineal: un error en `OlaStream.flush()`, `hmix.close()` o el cierre de un handle de guía puede saltar pasos posteriores; el cierre de writers dentro de `CandidateRunner.close()` intenta cada writer por separado y silencia excepciones. Los `except` exteriores renombran el directorio y cierran Tee, pero no hacen cierre explícito de handles, writers o memmaps; `KeyboardInterrupt` tampoco tiene `finally` de recursos ([líneas 1656–1688](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI.py#L1656)).
-- `analyze_guide_scale` en Base, Hardened y EVO abre el mix con `with`, construye el dict de handles vocal/instrumental y entra al `try/finally` después de crear ambos; si la segunda construcción falla, la primera no queda alcanzada por ese `finally` ([Base](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI.py#L603), [Hardened](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py#L603), [EVO](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_EVO.py#L633)).
-- En la ruta normal, `shutil.rmtree(masks_dir)` borra las máscaras antes de renombrar el directorio de corrida. No se ejecutó ese código durante esta auditoría.
+### D. Hardened F-B2: llamada al wrapper, estado real desconocido
 
-### Hardened v3.1.1
+En Hardened, la ruta normal contiene llamadas a `SoundFile.close()`. Eso acredita la llamada al método del wrapper, no la liberación efectiva del descriptor del proceso ni del recurso nativo de libsndfile. El estado real del fd y la liberación nativa permanecen `UNKNOWN`; no se infieren a partir del wrapper. La fila F-B2 correspondiente está en [la matriz formal](PROPUESTA_MATRIZ_COBERTURA_F_AB.md).
 
-- Conserva la ruta de Base, pero condiciona mapas a `png` o `keep_masks`; en éxito llama igualmente a `shutil.rmtree(masks_dir)`, así que el nombre `keep_masks` no refleja el resultado de persistencia de la ruta normal ([creación condicional](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py#L1378), [limpieza](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py#L1664)). Cuando `write_masks` es verdadero, el `arr` que queda enlazado al último resultado del bucle de flush sigue siendo una referencia local después de `del mm`, hasta salir de la función.
-- En `except Exception` intenta cerrar mix y handles abiertos; el bucle completo está dentro de un `try` único: si falla un cierre, los siguientes pueden no intentarse. No incluye writers, `runners` ni memmaps. La ruta `KeyboardInterrupt` no usa esa limpieza adicional ([líneas 1679–1699](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.1.1_Hardened_Final.py#L1679)).
-- `MODE_SINGLE_PAIR` sí se usa en la comprobación de `full_mode`, a diferencia de la referencia `MODE_SINGLE_FILE` no definida en Base.
+### E. Continuidad histórica
 
-### EVO
+Se conservan las definiciones históricas y se aclara que las subcategorías son solo un esquema de evidencia. No se reescriben resultados dinámicos previos. La [matriz histórica](MATRIZ_COMPARATIVA_FA_FB.md) y el [informe consolidado](INFORME_CONSOLIDADO_HALLAZGO_F.md) mantienen las entradas existentes, incluidos los siete hashes de informes JSON reportados externamente. Los JSON primarios no están en este checkout y sus hashes no se recalcularon aquí. Esta auditoría estática no convierte esos resultados en prueba de recursos nativos, no los invalida y no los re-ejecuta.
 
-- Mantiene el patrón de mapas condicionales y `rmtree` de Hardened; por tanto comparte las limitaciones de cierres de mapa/writer y de interrupción. Si `write_masks` es verdadero, el `arr` ligado al último mapa en el bucle de flush sigue vivo como variable local después de `del mm`, hasta que retorna `run_experiment`.
-- Su `analyze_alignment` abre mix/guía con `with` y escanea una ventana activa de 15 s. Sin embargo, su `except Exception` devuelve `classification="ALIGNED_BY_IDENTITY"`, offsets cero y continúa con el registro; un fallo de inspección no queda marcado como `ERROR` en ese resultado ([líneas 529–625](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_EVO.py#L529)). Esto afecta la comparabilidad del preflight, no prueba un fallo dinámico.
-- Su ruta `hybrid_asymmetric` genera operaciones/arrays adicionales por chunk, pero no agrega un sistema F-A/F-B, fd ni cierre nativo independiente.
+## 6. Diferencias y limitaciones concretas preservadas
 
-### v3
+- **Cierre de wrapper vs recurso nativo:** `SoundFile.close()` prueba que el código llama al método del wrapper; no constituye observación del fd del proceso ni del estado interno de libsndfile.
+- **`flush()` vs cierre de memmap:** `arr.flush()` solicita writeback; no es una llamada explícita de cierre del mapping. `del mm` elimina la referencia del dict, pero el local `arr` puede retener el último objeto. El estado final se mantiene `UNKNOWN` sin instrumentación.
+- **`plt.close(fig)`:** aparece después de `savefig` en la ruta normal de varios motores; no está en un `finally` que cubra cualquier fallo de plotting. No demuestra por sí solo la liberación de todos los buffers/mappings usados por Matplotlib.
+- **Error ordinario vs interrupción:** Hardened/EVO distinguen la excepción ordinaria (cleanup parcial de inputs) de `KeyboardInterrupt` (sin ese cleanup); v3 diferencia de modo importante en adquisición porque `except Exception` no cubre KI; MQR usa `finally` para readers solo después de entrar en su loop.
+- **Persistencia:** Base/Hardened/EVO/MQR usan directorios parciales y renombrados de éxito/aborto, con diferencias en masks; v3 crea el directorio de salida directamente. Preservar un directorio parcial no es liberación de un descriptor ni evidencia de fuga.
+- **`last_span_ctx` en MQR:** se asigna en cada iteración, sustituyendo el valor previo; guarda `s0/s1`, mapas de referencias de registros y `mix_span` del chunk final. Se consume en la parte final de OLA para métricas y luego permanece en el frame de `_run_core` durante validación/informes hasta que retorna. Su código no muestra acumulación de todos los chunks ni una cadena a un descriptor; el tamaño/retención real queda para medición.
+- **Señales:** v3 registra SIGINT como `KeyboardInterrupt` (`1902`). No se encontró un manejador SIGTERM en las cinco fuentes; SIGKILL no es interceptable por el proceso. No se afirma que una terminación forzada ejecute `finally`.
 
-- `run_processing` abre entradas y writers de forma protegida con `opened_pre`; ante `Exception` durante aperturas intenta cerrar todos los handles ya añadidos, uno por uno, y vuelve a lanzar el error ([líneas 1365–1404](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py#L1365)). No es cobertura de interrupción durante esa fase: `KeyboardInterrupt` no deriva de `Exception`.
-- Owners OLA/callbacks y acumuladores se construyen tras las aperturas pero antes del `try/finally` que envuelve el bucle principal. Un fallo durante esa preparación puede ocurrir antes de que el `finally` proteja los handles.
-- El `finally` comienza con `ola_v.flush(); ola_i.flush()` y después hace cierres secuenciales de mix, guías, referencias y writers ([líneas 1516–1528](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py#L1516)). Si un `flush`/`close` lanza, no hay guardas individuales que garanticen los cierres siguientes.
-- `main` realiza preflight/provenance y `analysis_only` retorna antes de `run_processing`. En las ramas de excepción/interrupción de `run_processing`, `main` retorna sin `close_tee()`; el handle global de log no tiene una clausura explícita en esas ramas ([líneas 2224–2268](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py#L2224)). El harness directo no recorre estas rutas de `main`.
+## 7. Incógnitas que requieren instrumentación futura
 
-### MQR
+1. Conteo de apertura/cierre y descriptores reales antes/durante/después del procesamiento, incluidos fallos de adquisición parcial, error de lectura/escritura, cierre fallido y KI.
+2. Si el cierre de wrapper SoundFile coincide con la liberación de fd y recurso nativo de libsndfile, en el OS y versión usados.
+3. Momento de liberación del mapping RW/RO tras `flush`, el nombre residual `arr`, `del mm`, salida de ámbito y carga para PNG; backing `.npy` y mapas del kernel.
+4. Resultado de `rmtree`/rename cuando existan wrappers/maps vivos en Linux/Android/Windows y en rutas de cleanup/error.
+5. Buffers no weakrefables, views `.base`, backings, workspaces de NumPy/SciPy/Matplotlib y RSS a través de chunks, particularmente el contexto final de MQR.
+6. Restauración/cierre del Tee ante excepción/interrupción, y diferencia entre SIGINT, SIGTERM y SIGKILL.
+7. Cobertura de `main`/preflight/reportes frente a llamadas directas a `run_processing`, `run_experiment` o `_run_core`; no son rutas intercambiables.
 
-- `_run_core` crea mapas y candidatos antes de abrir handles de input. Abre `hmix` y todo el dict `handles` antes del `try/finally` que protege el bucle ([líneas 2227–2311](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/sdv_sdi_mqr_engine.py#L2227)). Si una apertura intermedia falla, el `finally` todavía no está activo. En el preflight `analyze_alignment`, `del mix_chunks, guide_chunks` descarta las listas tras concatenarlas; `mix_mono` y `guide_mono` continúan como arrays locales hasta terminar la auditoría ([líneas 883–894](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/sdv_sdi_mqr_engine.py#L883)).
-- Si el bucle ya comenzó, el `finally` cierra `hmix` y luego cada handle; un fallo en el primer cierre puede saltar los posteriores. Después se flushean los mapas, se ejecuta `del mm` y se cierran los writers de runners. El nombre local `arr` del bucle de flush todavía retiene el último mapa hasta que retorna `_run_core`. Un error en `OlaStream.flush()` permite alcanzar el `finally` de inputs, pero puede impedir luego el flush de mapas y el cierre de writers; un error en el flush de mapas también ocurre antes del cierre explícito de writers ([líneas 2455–2469](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/sdv_sdi_mqr_engine.py#L2455)).
-- El orquestador preserva por rename el directorio parcial como `_aborted` y cierra Tee, pero no tiene un cierre explícito para mapas/writers locales cuando una excepción sale de `_run_core` ([líneas 2185–2213](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/sdv_sdi_mqr_engine.py#L2185)). Si el bucle ya entró, el `finally` de `_run_core` sí intenta cerrar los handles de entrada, incluso al desenrollarse una interrupción; una falla durante la apertura parcial ocurre antes de ese `finally`.
-- `run_self_test()` llama `run_experiment` dentro de `tempfile.TemporaryDirectory()` y escribe WAVs sintéticos ([líneas 3085–3234](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/sdv_sdi_mqr_engine.py#L3085)); su limpieza automática no se activó ni se inspeccionó dinámicamente en este trabajo.
+La matriz formal define pruebas futuras D1–D6, no ejecutadas. Cualquier evidencia que no observe un descriptor/mapping/recurso se conserva como `UNKNOWN`; un close visible no se promueve a prueba de liberación dinámica.
 
-## 6. Diferencias de ruta: `run_processing`, `run_experiment` y `main`
+## 8. Registro breve de cambios respecto a la versión anterior
 
-| Motor | Ruta de procesamiento | Qué agrega `main` que una llamada al core podría saltarse | Diferencia de modo relevante |
-|---|---|---|---|
-| Base | `main → run_experiment`; no hay `run_processing` separado. | Parseo, carga de manifest/inputs, configuración y despacho. `run_experiment` contiene validación, preflight, logs, mapas, audio y reportes. | Se declara `MODE_SINGLE_PAIR`, pero `main` evalúa incondicionalmente `mode == MODE_SINGLE_FILE` en el recorte de pares, aunque ese nombre no está definido ([`main`](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI.py#L1918)); además `run_experiment` referencia el mismo nombre al formar `full_mode` para modos distintos de full ([línea 1373](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/blob/arena/4da09b39-sdv-sdi-sgm/Proyecto%20SDV-SDI_SGM/MOTOR_SEP_SDV-SDI.py#L1373)). Es una inconsistencia estática con potencial `NameError`; no se ejecutó para confirmar el efecto. El `dry_run` directo de `run_experiment` retorna antes de evaluar `full_mode`, pero no evita la comparación previa de `main`. |
-| v3 | `main → preflight → run_processing`; no hay `run_experiment`. | Preflight de archivos, alineación/polaridad/geometría, Tee, directorio, provenance, reportes, PNG y salida CLI. | `analysis_only` retorna tras auditorías y antes del core. `single_pair` recorta pares y luego llama a `run_processing`. El harness F-A/F-B directo cubrió el core, no estas fases. |
-| Hardened | `main → run_experiment`; no hay core separado. | Parseo, inputs/manifest y namespace; el propio `run_experiment` ejecuta preflight, procesamiento y outputs. | Usa `MODE_SINGLE_PAIR` de forma coherente. `analysis_only` no es un bypass general del pipeline de `run_experiment`; los WAVs dependen de `full_mode`. |
-| EVO | `main → run_experiment`; no hay core separado. | Igual estructura general que Hardened, con validación defensiva y preflight EVO. | `MODE_SINGLE_PAIR` es reconocido. La detección de error del alineador tiene el fallback estático descrito arriba. |
-| MQR | `main → run_experiment → _run_core`. | Parseo, self-test opcional, validación, manifest/inputs, preflight, run dir/log, contexto y despacho. | `dry_run` retorna antes de mapas. `analysis_only` sigue hasta `_run_core` y escribe mapas/informes, aunque `full_mode=False` evita WAVs. `single_file` reduce a un par y también queda fuera de `full_mode`; por tanto, su salida de audio difiere del modo full. |
+1. Se restauró la terminología histórica F-A/F-B y se añadió la relación explícita de subcategorías, sin convertirlas en definiciones nuevas.
+2. Se añadió `NOT_APPLICABLE` y se cambió el memmap de escritura de v3 a ese estado, no `COVERED`.
+3. Se corrigió la interpretación del handler v3: `except Exception` no cubre `KeyboardInterrupt` durante adquisición y la ruta superior no cierra explícitamente `opened_pre`.
+4. Se registró el alias local `arr` que puede retener el último memmap después de `del mm` en Base, Hardened, EVO y MQR, sin afirmar fuga o mapping persistente.
+5. Se separó la matriz formal estática de los resultados dinámicos históricos; se conservó el registro de los siete SHA-256 reportados externamente, sin recalcular esos valores ni cambiar los veredictos históricos.
+6. Se añadió la tabla de estados por motor/subcategoría, las rutas normal/error/KI/señales, los límites de inspección y D1–D6 como instrumentación futura.
+7. Se corrigió Hardened F-B2: `SoundFile.close()` es una llamada observada al wrapper; el fd real y la liberación nativa permanecen `UNKNOWN`.
 
-Los nombres similares no acreditan la misma llamada, instrumentación ni camino de recursos. Para comparar, se deben registrar tanto el core utilizado como el nivel de entrada (`main`, `run_experiment`, `run_processing` o `_run_core`) y los flags efectivos.
+## 9. Dictamen
 
-## 7. Brechas que impiden resolver Hallazgo F
+La inspección estática identifica propietarios y liberaciones visibles en varias rutas, pero mantiene brechas de cierre por excepción/interrupción, referencias residuales y ausencia de observación de cadenas hasta fd/mappings/recursos nativos. Las conclusiones dinámicas históricas se conservan separadas y sin cambios. **Hallazgo F global: `UNKNOWN`. No se declara cerrado ni aprobado.**
 
-1. **Trazabilidad desigual:** cuatro pares de resultados tienen resumen técnico previo, pero no ruta/harness y artefacto primario archivados por motor. Para v3 existe evidencia de contenido examinada en conversación, pero faltan el JSON original y su hash.
-2. **Owners incompletos:** la sonda v3 cubre code objects/weakrefs seleccionados; temporales, ciclos, arrays no retornados, closures no instrumentadas y grafo completo quedan fuera. Para los otros cuatro no hay un inventario dinámico comparable en el checkout.
-3. **Mappings de escritura/lectura:** `open_memmap` crea mappings persistentes de escritura en Base, Hardened, EVO y MQR; `np.load(mmap_mode="r")` añade lecturas mapeadas de PNG. No hay medición de `._mmap`, cierres, backing files ni residuo de mapping del kernel.
-4. **Recursos nativos:** `SoundFile.closed=True` cubre la propiedad del wrapper Python, no demuestra cierre de libsndfile ni cierre del fd real. NumPy, SciPy/FFT y la ruta opcional de Matplotlib/PNG pueden usar buffers o workspaces nativos que no son visibles en la tabla de weakrefs seleccionada; no se midieron.
-5. **Descriptores y kernel:** los motores no miden `/proc/self/fd`, `/proc/self/maps`, números/targets de fd ni variación de mapas. Si la plataforma no permite esas sondas, deben quedar `UNKNOWN_NOT_INSPECTED`.
-6. **Errores e interrupciones:** las rutas de constructor parcial, `flush`, close de un writer/handle, memmap, salida de reportes e interrupción no están cubiertas de modo comparable. Un fallo en cierre secuencial puede impedir cierres posteriores.
-7. **Preflight frente a core:** el harness v3 omitió `main` y sus auditorías. En Base/Hardened/EVO/MQR el `run_experiment` incluye más rutas que un core de separación mínimo; MQR además divide `_run_core`.
-8. **Limpieza automática:** Base/Hardened/EVO tienen `shutil.rmtree(masks_dir)` en el éxito; MQR `--self-test` usa limpieza automática de `TemporaryDirectory`. Estas rutas son incompatibles con la restricción actual de no ejecutar limpieza y no se activaron en esta auditoría.
+En esta corrección documental no se modificaron los cinco motores baseline ni ningún harness; no se ejecutaron motores, pruebas o instrumentación, y no se procesó audio.
 
-## 8. Conclusión
+## 10. Adenda de continuidad de la auditoría estática de `e406`
 
-La lectura estática muestra que la cobertura F-A/F-B v3 descrita es limitada a un core, un escenario y objetos/backings seleccionados; los otros `PASS_LIMITED` no se pueden alinear a ese mismo contrato desde los artefactos del checkout. Los cuatro motores con mapas de disco introducen rutas de owners y backings que el core v3 no tuvo. Faltan observaciones de fds, mappings del kernel, recursos nativos y rutas de cierre anormales, además de manifiestos primarios y hashes comparables.
+Esta adenda recupera observaciones estáticas que constaban en la versión de auditoría del commit `e406f57647d0f6bd1000468ba949ca7ce27269c6` y que no cabían en la matriz formal legible. No reejecuta ni sustituye esa inspección. El documento anterior consignaba como snapshot de inspección `91f0f4a3e06f731603fdce5322d02de26b7fb12e`; esta versión fija `e406...` como referencia de los blobs baseline para sus anclajes de línea. Son referencias distintas: una identifica el snapshot de la revisión anterior y la otra el de las fuentes comparadas aquí.
 
-Esta auditoría no ejecutó ninguna prueba ni alteró motores o evidencias. No recomienda modificar automáticamente los baselines. **Hallazgo F global: `UNKNOWN`.**
+### 10.1 Alcance histórico del harness v3 y procedencia
+
+- Para `FA_FB_V3_20261205_03`, el contenido del reporte se examinó en la conversación de auditoría; el JSON primario no está en este checkout. El anexo recuperado [de trazabilidad](ANEXO_TRAZABILIDAD_JSON_Y_FIXTURES_20261205.md) conserva el SHA-256 comunicado por el usuario desde Termux. Aquí no se recalculó ese hash ni se reprodujo la corrida.
+- El diseño documentado del harness llama directamente a `run_processing` dos veces en un proceso; no pasa por `main`, sus preflight, logger/provenance ni sus reportes. El escenario descrito es un par sintético, PCM16 estéreo, 1,5 s a 44,1 kHz, `n_fft=2048`, `hop=512`, `chunk_frames=16`, `write_wavs=False` y sin referencias externas/LOO. Estos son detalles del escenario de diseño, no contadores dinámicos inferidos por esta auditoría.
+- F-A observa weakrefs de objetos seleccionados que admiten weakref después de liberar el dict de retorno en el wrapper; no inventaría todas las asignaciones ni el grafo completo. F-B sigue cadenas seleccionadas (`ndarray.base`, `memoryview.obj`), owners instrumentados y el estado Python del wrapper SoundFile (`close()`/`closed`); no inspecciona fd del proceso, `/proc/self/maps` ni la liberación nativa de libsndfile.
+- Las cantidades previstas en `HARNESS_F_AB_V3/MATRIZ_COBERTURA_FAB.md` son mínimos/predicciones del escenario salvo donde el informe primario consigne observación. No se trasladan como contadores medidos por una inferencia estática.
+- Para Base, Hardened, EVO y MQR se conservan como reportados los `PASS_LIMITED` y los resúmenes técnicos previamente examinados; no se dispone aquí de JSON primarios que permitan reproducirlos. Los siete SHA-256 incluidos en el anexo fueron comunicados por el usuario desde Termux; sin los JSON primarios, no se recalcularon ni verificaron independientemente en este checkout.
+
+### 10.2 Owners, acumuladores y buffers comunes
+
+- `FileInfo` y `PairMeta` conservan rutas/metadatos; no son por sí mismos handles abiertos. `FramePlan` conserva el plan y arrays de ventana. `OlaStream` es owner de `carry_y`/`carry_w`, del plan y, según la variante, de writer/callback.
+- `CandidateRunner` existe en Base, Hardened, EVO y MQR, no en v3. Conserva dos OLA, métricas, referencias al plan y opcionalmente dos writers SoundFile. La apertura SDV/SDI es secuencial: si la segunda apertura o la inicialización posterior falla, el constructor no muestra cleanup local explícito de writers ya creados. `close()` intenta cerrar cada writer por separado y silencia `Exception`; por ello el código no deja un registro de cierres satisfactorios. Al poner atributos del runner en `None`, cada `OlaStream.writer` todavía puede mantener una referencia Python al wrapper hasta que se liberen esos owners. Esto no afirma que el fd o el recurso nativo permanezca abierto.
+- Entre los acumuladores nombrados en la inspección previa están `SisrAccum`, `PairwiseAccum`, `GlobalMaskAccum`, `BandAccum`, `FreqProfileAccum` y las métricas por candidato. `read_span`, `sliding_window_view`, `ascontiguousarray`, STFT/FFT, `stack`, máscaras y OLA crean o copian buffers; un array aislado no identifica necesariamente su owner/backing. Una búsqueda literal anterior no halló `.base` ni `memoryview` en las cinco fuentes; esa ausencia textual no demuestra ausencia de vistas o owners internos.
+- Ningún baseline invoca explícitamente `np.memmap` ni inspecciona `_mmap`, `/proc/self/fd`, `/proc/self/maps`, weakrefs o fd. Base, Hardened, EVO y MQR sí usan `np.lib.format.open_memmap`; `flush()` y `del mm` no son observación de cierre nativo. En `for arr in mm.values()`, el nombre local puede retener el último mapa después de `del mm`, según ya se registra en §5.B y en la matriz formal.
+
+### 10.3 Detalles estáticos por motor que se conservan
+
+- **Base:** `main → run_experiment`; crea mapas antes de abrir los handles de audio. `main` compara con `MODE_SINGLE_FILE`, aunque la constante observada es `MODE_SINGLE_PAIR`; `run_experiment` también refiere `MODE_SINGLE_FILE` al formar `full_mode` para modos no `full`. Esto es una posible inconsistencia estática/`NameError`, no un resultado de ejecución. En `analyze_guide_scale`, el mix va en `with`, pero ambos handles de guía se crean antes del `try/finally`; una falla en la segunda apertura deja fuera de ese `finally` el primer handle.
+- **Hardened v3.1.1:** sigue la arquitectura de Base con mapas condicionados por `png`/`keep_masks`; el éxito aún llama a `rmtree(masks_dir)`. Su `except Exception` intenta cerrar `hmix`/inputs, no writers/runners/maps, y no se aplica a `KeyboardInterrupt`; un fallo dentro del bucle de cierre puede impedir intentos posteriores. `MODE_SINGLE_PAIR` se usa coherentemente. `analysis_only` no equivale a un bypass general de `run_experiment`; los WAV dependen de `full_mode`. Mantiene el hueco de adquisición parcial de `analyze_guide_scale` descrito arriba.
+- **EVO:** añade arrays/stacks por chunk en `hybrid_asymmetric`. En `analyze_alignment`, el `except Exception` documentado devuelve `classification="ALIGNED_BY_IDENTITY"`, offsets cero y continúa; el error de inspección no queda representado como `ERROR` en ese resultado. Esto es una limitación estática de comparabilidad del preflight, no prueba de fallo dinámico. Conserva el hueco de apertura secuencial de `analyze_guide_scale` y el cleanup parcial de Hardened.
+- **v3:** no se encontró `open_memmap`, `np.memmap` ni `mmap_mode` en la ruta inspeccionada. El preflight de `main` incluye `audit_polarity`: abre cada guía mediante `with sf.SoundFile(...)`, hace `del S`, `Sc` y `sig_b` por banda, pero conserva otros arrays (`sigs`, espectros `SPEC` y estadísticas) hasta que retorna. `analysis_only` retorna después de las auditorías y antes de `run_processing`. El harness directo al core no observa esos arrays/rutas de `main`; la brecha de `KeyboardInterrupt` durante las aperturas de `run_processing` sigue siendo la corrección descrita en §5.A.
+- **MQR:** `main → run_experiment → _run_core`. En la ruta ordinaria, `main` valida `n_fft`, que `hop` divida `n_fft`, `power`/`epsilon` positivos y `chunk_frames >= 8`, y después carga el manifest/inputs; `run_experiment` valida mix/guías y ejecuta su preflight de alineación/escala antes de crear la salida y llamar a `_run_core`. `dry_run` retorna después de validar inputs y generar el plan, antes del preflight de alineación/escala, los mapas o el core. En cambio, `analysis_only` llega a `_run_core` y escribe mapas/informes aunque `full_mode=False` evite WAV, y `single_file` reduce a un par y también queda fuera de `full_mode`. La ruta CLI `--self-test` llama a `run_self_test()` antes de las validaciones ordinarias y sale por una ruta separada; usa WAVs sintéticos y `tempfile.TemporaryDirectory`, no es una sonda F-A/F-B equivalente y no se ejecutó aquí. En `analyze_alignment`, se descartan `mix_chunks`/`guide_chunks` tras concatenar, pero `mix_mono`/`guide_mono` siguen siendo arrays locales hasta que retorna la auditoría. `last_span_ctx` se reasigna en cada iteración y conserva el contexto del último chunk para las métricas finales; no muestra acumulación creciente de todos los chunks.
+
+### 10.4 Subrutas y limitaciones de cierre heredadas
+
+- En Base, un error lineal durante `OlaStream.flush()`, `hmix.close()` o el cierre de un input puede saltar acciones posteriores. Los handlers exteriores renombran el directorio y cierran Tee, pero no visitan explícitamente todos los readers, writers o mapas.
+- Hardened/EVO agregan cleanup parcial de inputs ante excepción ordinaria, no una rutina equivalente para runners/writers/maps ni para `KeyboardInterrupt`. El borrado normal de `masks/` y el renombre de directorios son acciones visibles de código, no evidencia dinámica de cierre de fd/mapping.
+- En v3, el `finally` empieza después de aperturas/preparación; comienza con flush OLA y luego ejecuta cierres secuenciales. Un `flush`/`close` anterior que lance puede impedir cierres posteriores. Las ramas de error/interrupción de `main` tampoco son equivalentes a la ruta de éxito del core.
+- En MQR, la adquisición de inputs sucede antes del `try/finally` del loop. Si el loop ya comenzó, el `finally` intenta cerrar inputs; un error en flush OLA puede impedir después el flush de mapas y el cierre explícito de writers. La excepción exterior renombra el directorio parcial y cierra Tee, pero no visita owners locales ya desenrollados.
+
+Los puntos anteriores se conservan como evidencia estática heredada. No se validó dinámicamente ninguna ruta, no se modificaron motores/harnesses y no se reinterpretaron veredictos históricos.
