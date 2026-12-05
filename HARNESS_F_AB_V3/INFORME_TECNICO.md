@@ -70,8 +70,8 @@ La cobertura excluye arrays temporales que no son retornados por los puntos inst
 
 ## 7. Condiciones de ejecución y estado real
 
-El harness exige Android API 36, prefijo Termux, aarch64, CPython 3.14.6, NumPy 2.5.4 y SoundFile 0.14.0. Si no puede confirmar una condición, registra `NOT_EXECUTED` y no inicia el procesamiento. No requiere SciPy porque se omite `true_peak_wav`.
+El harness exige Android API 36, prefijo Termux, aarch64, CPython 3.14.6, NumPy 2.5.4 y SoundFile 0.14.0. El nivel de API se consulta con `subprocess.run(["getprop", "ro.build.version.sdk"], shell=False, capture_output=True, timeout=5.0)`; no usa `sys.getandroidapilevel()` como alternativa. Sólo acepta salida no vacía compuesta por dígitos ASCII cuyo entero sea positivo, y exige código de salida cero. Si `getprop` falla, expira o devuelve salida vacía, no numérica, no ASCII o cero, `android_api_level` queda `null`, se registra `android_api_probe_error` y `android_api_36`/`target_environment_match` no pueden ser verdaderos. La comparación válida se mantiene contra `EXPECTED_RUNTIME["android_api"]` (36). Si cualquier requisito falla, el reporte es `NOT_EXECUTED` y no comienza el procesamiento. No requiere SciPy porque se omite `true_peak_wav`.
 
-**Esta sesión no ejecutó** el harness, el motor, ni una prueba de audio en PC, Android o Termux. Tampoco generó WAVs de prueba durante el desarrollo. La generación de WAVs sintéticos ocurre sólo si el harness se ejecuta posteriormente bajo autorización, después de la auditoría de Cris y la decisión de Will.
+**Esta sesión no ejecutó** el harness, el motor, `getprop` en Android, ni una prueba de audio en PC, Android o Termux. Tampoco generó WAVs de prueba durante el desarrollo. La generación de WAVs sintéticos ocurre sólo si el harness se ejecuta posteriormente bajo autorización, después de la auditoría de Cris y la decisión de Will. La ruta de consulta y sus casos de fallo se revisaron estáticamente; la detección efectiva de API 36 en el dispositivo continúa `NO_VERIFICADO`.
 
 Los estados F-A y F-B permanecen separados. `global_engine_status` siempre es `UNKNOWN`; el harness no produce una aprobación global ni cierra una fase.

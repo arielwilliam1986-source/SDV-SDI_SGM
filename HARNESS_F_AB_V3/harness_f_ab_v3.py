@@ -23,6 +23,7 @@ import mmap
 import os
 import platform
 import struct
+import subprocess
 import sys
 import wave
 import weakref
@@ -55,6 +56,7 @@ EXPECTED_RUNTIME = {
     "android_api": 36,
     "termux_prefix_suffix": "/com.termux/files/usr",
 }
+ANDROID_API_PROBE_TIMEOUT_SECONDS = 5.0
 
 FORBIDDEN_ENGINE_STORAGE_FRAGMENT = "/storage/emulated/0"
 AUTHORIZED_EVIDENCE_ROOT = Path(
@@ -190,19 +192,44 @@ def resolve_engine_path(raw_path: str) -> Path:
     return resolved
 
 
+def probe_android_api_level() -> tuple[int | None, dict[str, str] | None]:
+    """Lee ro.build.version.sdk sin shell y falla cerradamente ante cualquier anomalía."""
+    try:
+        completed = subprocess.run(
+            ["getprop", "ro.build.version.sdk"],
+            shell=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=ANDROID_API_PROBE_TIMEOUT_SECONDS,
+            check=False,
+        )
+        if completed.returncode != 0:
+            stderr = completed.stderr.strip()
+            detail = f"; stderr={stderr[:500]!r}" if stderr else ""
+            raise RuntimeError(
+                f"getprop ro.build.version.sdk terminó con código {completed.returncode}{detail}"
+            )
+
+        output = completed.stdout.strip()
+        if not output or not output.isascii() or not output.isdecimal():
+            raise ValueError(
+                "getprop ro.build.version.sdk debe devolver un entero decimal ASCII positivo."
+            )
+        android_api = int(output, 10)
+        if android_api <= 0:
+            raise ValueError("getprop ro.build.version.sdk debe ser mayor que cero.")
+        return android_api, None
+    except Exception as exc:
+        return None, error_info(exc)
+
+
 def environment_report() -> tuple[dict[str, Any], Any, Any, bool]:
     """Importa dependencias y evalúa las condiciones obligatorias de ejecución."""
     import numpy as np
     import soundfile as sf
 
-    android_api_fn = getattr(sys, "getandroidapilevel", None)
-    try:
-        android_api = int(android_api_fn()) if callable(android_api_fn) else None
-    except BaseException as exc:
-        android_api = None
-        android_api_error = error_info(exc)
-    else:
-        android_api_error = None
+    android_api, android_api_error = probe_android_api_level()
 
     prefix = os.environ.get("PREFIX", "")
     machine = platform.machine().lower()
