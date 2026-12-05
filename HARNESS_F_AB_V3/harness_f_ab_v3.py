@@ -15,6 +15,7 @@ archivos/directorios.
 from __future__ import annotations
 
 import argparse
+import dis
 import gc
 import hashlib
 import json
@@ -34,7 +35,7 @@ from typing import Any, Callable
 
 EXPECTED_ENGINE_SHA256 = "a0550a01cefb1095a0086824e1accfe1d7909b717ff1804920ae6c24d8d8487e"
 EXPECTED_ENGINE_BASENAME = "MOTOR_SEP_SDV-SDI_v3.py"
-SCHEMA = "sdv-sdi-f-ab-v3/2"
+SCHEMA = "sdv-sdi-f-ab-v3/3"
 
 SAMPLE_RATE = 44_100
 DURATION_NUMERATOR = 3
@@ -89,6 +90,39 @@ def trace_error_info(argument: Any) -> dict[str, str]:
         return {"type": str(type_name), "message": message[:1000]}
     except BaseException:
         return {"type": "UnknownException", "message": "evento exception no interpretable"}
+
+
+def processing_result_issue(result: Any) -> tuple[str, str] | None:
+    """Comprueba la forma mínima que el harness consume del resultado v3."""
+    if type(result) is not dict:
+        return "UNEXPECTED_RETURN", f"run_processing devolvió {type(result).__name__}, no dict"
+    required = {"branch", "consensus_method", "n_frames", "reconstruction"}
+    missing = sorted(required.difference(result))
+    if missing:
+        return "INCOMPLETE_RESULT", "faltan claves de resultado: " + ", ".join(missing)
+    reconstruction = result.get("reconstruction")
+    if type(reconstruction) is not dict:
+        return "INCOMPLETE_RESULT", "reconstruction no es dict"
+    required_reconstruction = {"metric", "value_db", "rms_error", "n_samples", "method"}
+    missing_reconstruction = sorted(required_reconstruction.difference(reconstruction))
+    if missing_reconstruction:
+        return (
+            "INCOMPLETE_RESULT",
+            "faltan claves de reconstruction: " + ", ".join(missing_reconstruction),
+        )
+    return None
+
+
+def frame_return_opcode(frame: Any) -> bool | None:
+    """True/False si f_lasti apunta a RETURN_*; None si no se puede probar."""
+    try:
+        offset = int(frame.f_lasti)
+        for instruction in dis.get_instructions(frame.f_code):
+            if instruction.offset == offset:
+                return instruction.opname in {"RETURN_VALUE", "RETURN_CONST"}
+    except BaseException:
+        return None
+    return None
 
 
 def sha256_file(path: Path) -> str:
@@ -339,6 +373,7 @@ class ResourceTracker:
         self.in_processing = False
         self.processing_returns: Counter[int] = Counter()
         self.processing_exceptions: Counter[int] = Counter()
+        self.processing_outcomes: dict[int, dict[str, Any]] = {}
         self.coverage: dict[int, Counter[str]] = defaultdict(Counter)
         self.events: list[dict[str, Any]] = []
         self.errors: list[dict[str, Any]] = []
@@ -346,12 +381,98 @@ class ResourceTracker:
         self._records: list[tuple[dict[str, Any], weakref.ReferenceType[Any] | None]] = []
         self._ordinals: Counter[tuple[int, str, str, str]] = Counter()
         self._soundfile_ids: dict[int, int] = {}
-        self._trace_exception_frames: set[tuple[int, str]] = set()
+        self._pending_trace_exceptions: dict[tuple[int, str], list[int]] = defaultdict(list)
 
-    def event(self, event_name: str, **details: Any) -> None:
+    def event(self, event_name: str, **details: Any) -> dict[str, Any]:
         row = {"sequence": len(self.events), "event": event_name}
         row.update(details)
         self.events.append(row)
+        return row
+
+    @staticmethod
+    def exception_key(frame: Any, label: str) -> tuple[int, str]:
+        return id(frame), label
+
+    def record_trace_exception(self, frame: Any, label: str, argument: Any) -> dict[str, Any]:
+        details = trace_error_info(argument)
+        try:
+            code = frame.f_code
+            location = {
+                "file": str(code.co_filename),
+                "function": str(getattr(code, "co_qualname", code.co_name)),
+                "line": int(frame.f_lineno),
+                "instruction_offset": int(frame.f_lasti),
+            }
+        except BaseException as exc:
+            location = {
+                "file": None,
+                "function": label,
+                "line": None,
+                "instruction_offset": None,
+                "location_error": error_info(exc),
+            }
+        row = self.event(
+            "trace_exception",
+            pass_id=self.current_pass,
+            function=label,
+            type=details["type"],
+            message=details["message"],
+            location=location,
+            classification="pending",
+        )
+        self._pending_trace_exceptions[self.exception_key(frame, label)].append(row["sequence"])
+        return row
+
+    def pending_exception_count(self, frame: Any, label: str) -> int:
+        return len(self._pending_trace_exceptions.get(self.exception_key(frame, label), ()))
+
+    def resolve_trace_exceptions(self, frame: Any, label: str, classification: str) -> int:
+        key = self.exception_key(frame, label)
+        sequences = self._pending_trace_exceptions.pop(key, [])
+        for sequence in sequences:
+            if 0 <= sequence < len(self.events):
+                self.events[sequence]["classification"] = classification
+        return len(sequences)
+
+    def finalize_pass_observation(self, pass_id: int) -> None:
+        unresolved_keys = [
+            key for key, sequences in self._pending_trace_exceptions.items()
+            if sequences and any(
+                self.events[sequence].get("pass_id") == pass_id
+                for sequence in sequences if sequence < len(self.events)
+            )
+        ]
+        for key in unresolved_keys:
+            sequences = self._pending_trace_exceptions.pop(key, [])
+            for sequence in sequences:
+                if 0 <= sequence < len(self.events):
+                    self.events[sequence]["classification"] = "unresolved"
+            self.errors.append({
+                "where": key[1],
+                "source": "trace_classifier",
+                "pass_id": pass_id,
+                "error": "no se pudo resolver el evento de excepción antes de terminar el pase",
+                "exception_event_count": len(sequences),
+            })
+
+        outcome = self.processing_outcomes.get(pass_id)
+        if outcome is None or outcome.get("status") in {"NOT_STARTED", "IN_PROGRESS"}:
+            self.processing_outcomes[pass_id] = {
+                "status": "INCOMPLETE",
+                "detail": "run_processing no produjo un evento de retorno clasificable",
+            }
+            self.errors.append({
+                "where": "run_processing",
+                "source": "trace_classifier",
+                "pass_id": pass_id,
+                "error": "retorno de run_processing incompleto o no observado",
+            })
+            self.event(
+                "processing_outcome",
+                pass_id=pass_id,
+                status="INCOMPLETE",
+                detail="run_processing no produjo un evento de retorno clasificable",
+            )
 
     def _safe_meta(self, obj: Any) -> tuple[str, dict[str, Any]]:
         cls = type(obj)
@@ -558,6 +679,86 @@ class ResourceTracker:
         }
 
 
+def processing_return_assessment(
+    frame: Any, result: Any, exception_count: int
+) -> tuple[str, str | None, str | None, str | None]:
+    issue = processing_result_issue(result)
+    if issue is None:
+        classification = "captured_then_expected_return" if exception_count else None
+        return "RETURNED_EXPECTED", classification, None, None
+
+    issue_status, detail = issue
+    if exception_count and result is None:
+        normal_return = frame_return_opcode(frame)
+        if normal_return is False:
+            return (
+                "ESCAPED_EXCEPTION",
+                "escaped_from_run_processing",
+                "run_processing terminó por excepción sin devolver el dict esperado",
+                "engine",
+            )
+        if normal_return is None:
+            return (
+                "UNKNOWN",
+                "unknown_return_outcome",
+                "no se pudo distinguir excepción escapada de retorno None",
+                "trace_classifier",
+            )
+        return "UNEXPECTED_RETURN", "captured_then_unexpected_return", detail, "engine"
+
+    classification = "captured_then_unexpected_return" if exception_count else None
+    return issue_status, classification, detail, "engine"
+
+
+def instrumented_return_assessment(
+    action: str, target: dict[str, Any], frame: Any, result: Any, tracker: ResourceTracker
+) -> tuple[str, str | None, str | None]:
+    """Clasifica excepciones de targets no-run_processing sin asumir que todo trace es fatal."""
+    label = target["label"]
+    if action == "array_return":
+        if label == "apply_mask":
+            ndarray_type = getattr(tracker.np, "ndarray", None)
+            expected = (
+                isinstance(result, tuple)
+                and len(result) >= 2
+                and isinstance(ndarray_type, type)
+                and isinstance(result[0], ndarray_type)
+                and isinstance(result[1], ndarray_type)
+            )
+        else:
+            ndarray_type = getattr(tracker.np, "ndarray", None)
+            expected = isinstance(ndarray_type, type) and isinstance(result, ndarray_type)
+        if expected:
+            return "captured_then_expected_return", None, None
+        if result is None:
+            normal_return = frame_return_opcode(frame)
+            if normal_return is False:
+                return "escaped_from_instrumented_function", "engine", "la excepción salió del frame instrumentado"
+            if normal_return is None:
+                return (
+                    "unknown_return_classification",
+                    "trace_classifier",
+                    "no se pudo distinguir retorno None de desenrollado por excepción",
+                )
+        return "captured_then_unexpected_return", "engine", "retorno incompatible tras excepción"
+
+    if action in {"owner_init", "owner_method", "soundfile_init", "soundfile_close"}:
+        if result is not None:
+            return "captured_then_unexpected_return", "engine", "retorno distinto de None tras excepción"
+        normal_return = frame_return_opcode(frame)
+        if normal_return is True:
+            return "captured_then_expected_return", None, None
+        if normal_return is False:
+            return "escaped_from_instrumented_function", "engine", "la excepción salió del frame instrumentado"
+        return (
+            "unknown_return_classification",
+            "trace_classifier",
+            "no se pudo distinguir retorno normal None de desenrollado por excepción",
+        )
+
+    return "unknown_return_classification", "trace_classifier", "contrato de retorno no definido"
+
+
 def build_trace(engine: ModuleType, sf: Any, tracker: ResourceTracker) -> tuple[Callable[..., Any], dict[str, Any]]:
     """Crea sondas de trace por code object sin envolver funciones/clases."""
     targets: dict[Any, list[dict[str, Any]]] = defaultdict(list)
@@ -599,25 +800,103 @@ def build_trace(engine: ModuleType, sf: Any, tracker: ResourceTracker) -> tuple[
         for target in descriptors:
             action = target["action"]
             label = target["label"]
+            pending_count = tracker.pending_exception_count(frame, label)
+            trace_exception: dict[str, Any] | None = None
             try:
+                if event == "exception":
+                    trace_exception = tracker.record_trace_exception(frame, label, argument)
+                    if action == "processing" and tracker.current_pass is not None:
+                        tracker.processing_exceptions[tracker.current_pass] += 1
+
+                elif event == "return" and action == "processing":
+                    status, classification, detail, error_source = processing_return_assessment(
+                        frame, argument, pending_count
+                    )
+                    if pending_count:
+                        tracker.resolve_trace_exceptions(frame, label, classification or "unknown_return_outcome")
+                    if status != "RETURNED_EXPECTED":
+                        tracker.errors.append({
+                            "where": label,
+                            "source": error_source or "engine",
+                            "pass_id": tracker.current_pass,
+                            "error": detail or "run_processing no devolvió el resultado esperado",
+                            "exception_event_count": pending_count,
+                        })
+
+                    return_type = type(argument).__name__
+                    outcome: dict[str, Any] = {
+                        "status": status,
+                        "return_type": return_type,
+                        "exception_event_count": pending_count,
+                    }
+                    if detail:
+                        outcome["detail"] = detail
+                    if tracker.current_pass is not None:
+                        pass_id = tracker.current_pass
+                        tracker.processing_outcomes[pass_id] = outcome
+                        if status == "RETURNED_EXPECTED":
+                            tracker.processing_returns[pass_id] += 1
+                            tracker.event(
+                                "processing_return",
+                                pass_id=pass_id,
+                                exception_event_count=pending_count,
+                            )
+                        else:
+                            return_event = (
+                                "processing_return_without_result"
+                                if argument is None else "processing_return_unexpected"
+                            )
+                            tracker.event(
+                                return_event,
+                                pass_id=pass_id,
+                                status=status,
+                                return_type=return_type,
+                                exception_event_count=pending_count,
+                                detail=detail,
+                            )
+                        tracker.event("processing_outcome", pass_id=pass_id, **outcome)
+                    else:
+                        tracker.errors.append({
+                            "where": label,
+                            "source": "trace_classifier",
+                            "pass_id": None,
+                            "error": "retorno observado fuera de un pase activo",
+                        })
+
+                elif event == "return" and pending_count:
+                    classification, error_source, detail = instrumented_return_assessment(
+                        action, target, frame, argument, tracker
+                    )
+                    tracker.resolve_trace_exceptions(frame, label, classification)
+                    if classification != "captured_then_expected_return":
+                        tracker.errors.append({
+                            "where": label,
+                            "source": error_source or "trace_classifier",
+                            "pass_id": tracker.current_pass,
+                            "error": detail or classification,
+                            "exception_event_count": pending_count,
+                        })
+
                 if action == "processing":
                     if event == "call":
                         if tracker.in_processing:
-                            tracker.errors.append({"where": label, "error": "llamada reentrante"})
+                            tracker.errors.append({
+                                "where": label,
+                                "source": "instrumentation",
+                                "pass_id": tracker.current_pass,
+                                "error": "llamada reentrante",
+                            })
                         tracker.in_processing = True
+                        if tracker.current_pass is not None:
+                            tracker.processing_outcomes[tracker.current_pass] = {"status": "IN_PROGRESS"}
                         tracker.event("processing_start", pass_id=tracker.current_pass)
                     elif event == "exception":
-                        if tracker.current_pass is not None:
-                            tracker.processing_exceptions[tracker.current_pass] += 1
-                        tracker._trace_exception_frames.add((id(frame), label))
-                        tracker.errors.append({"where": label, **trace_error_info(argument)})
-                        tracker.event("processing_exception", pass_id=tracker.current_pass)
+                        tracker.event(
+                            "processing_exception",
+                            pass_id=tracker.current_pass,
+                            trace_event_sequence=(trace_exception or {}).get("sequence"),
+                        )
                     elif event == "return":
-                        if tracker.current_pass is not None and isinstance(argument, dict):
-                            tracker.processing_returns[tracker.current_pass] += 1
-                            tracker.event("processing_return", pass_id=tracker.current_pass)
-                        else:
-                            tracker.event("processing_return_without_result", pass_id=tracker.current_pass)
                         tracker.in_processing = False
                     continue
 
@@ -637,8 +916,6 @@ def build_trace(engine: ModuleType, sf: Any, tracker: ResourceTracker) -> tuple[
                             tracker.capture_array_chain(argument, label + ".return[0]")
                     elif event == "exception":
                         tracker.coverage[tracker.current_pass][label + ".exception"] += 1
-                        tracker._trace_exception_frames.add((id(frame), label))
-                        tracker.errors.append({"where": label, **trace_error_info(argument)})
 
                 elif action == "owner_init":
                     if event == "return":
@@ -650,8 +927,6 @@ def build_trace(engine: ModuleType, sf: Any, tracker: ResourceTracker) -> tuple[
                             tracker.capture_owner(owner, target["owner_label"], target["attributes"])
                     elif event == "exception":
                         tracker.coverage[tracker.current_pass][label + ".exception"] += 1
-                        tracker._trace_exception_frames.add((id(frame), label))
-                        tracker.errors.append({"where": label, **trace_error_info(argument)})
 
                 elif action == "owner_method":
                     if event == "return":
@@ -663,8 +938,6 @@ def build_trace(engine: ModuleType, sf: Any, tracker: ResourceTracker) -> tuple[
                             tracker.capture_owner(owner, "OlaStream." + target["method_name"] + ".owner", ("carry_y", "carry_w"))
                     elif event == "exception":
                         tracker.coverage[tracker.current_pass][label + ".exception"] += 1
-                        tracker._trace_exception_frames.add((id(frame), label))
-                        tracker.errors.append({"where": label, **trace_error_info(argument)})
 
                 elif action == "soundfile_init":
                     if event == "return":
@@ -679,9 +952,11 @@ def build_trace(engine: ModuleType, sf: Any, tracker: ResourceTracker) -> tuple[
                             tracker.event("soundfile_init_return", pass_id=tracker.current_pass, path=path)
                     elif event == "exception":
                         tracker.coverage[tracker.current_pass][label + ".exception"] += 1
-                        tracker._trace_exception_frames.add((id(frame), label))
-                        tracker.errors.append({"where": label, **trace_error_info(argument)})
-                        tracker.event("soundfile_init_exception", pass_id=tracker.current_pass)
+                        tracker.event(
+                            "soundfile_init_exception",
+                            pass_id=tracker.current_pass,
+                            trace_event_sequence=(trace_exception or {}).get("sequence"),
+                        )
 
                 elif action == "soundfile_close":
                     obj = frame.f_locals.get("self")
@@ -691,22 +966,28 @@ def build_trace(engine: ModuleType, sf: Any, tracker: ResourceTracker) -> tuple[
                         tracker.event("soundfile_close_attempt", pass_id=tracker.current_pass, number=number)
                     elif event == "return":
                         closed, state_error = tracker.read_state(obj, "closed") if obj is not None else ("UNKNOWN", {"type": "MissingSelf", "message": "self no disponible"})
-                        exception_key = (id(frame), label)
-                        if exception_key in tracker._trace_exception_frames:
-                            tracker._trace_exception_frames.discard(exception_key)
-                            tracker.event("soundfile_close_return_after_exception", pass_id=tracker.current_pass, number=number, closed=closed, state_error=state_error)
+                        if pending_count:
+                            tracker.event("soundfile_close_return_after_exception", pass_id=tracker.current_pass, number=number, closed=closed, state_error=state_error, exception_event_count=pending_count)
                         else:
                             tracker.coverage[tracker.current_pass][label + ".return"] += 1
                             tracker.event("soundfile_close_return", pass_id=tracker.current_pass, number=number, closed=closed, state_error=state_error)
                     elif event == "exception":
                         tracker.coverage[tracker.current_pass][label + ".exception"] += 1
-                        tracker._trace_exception_frames.add((id(frame), label))
-                        tracker.errors.append({"where": label, **trace_error_info(argument)})
-                        tracker.event("soundfile_close_exception", pass_id=tracker.current_pass, number=number)
+                        tracker.event(
+                            "soundfile_close_exception",
+                            pass_id=tracker.current_pass,
+                            number=number,
+                            trace_event_sequence=(trace_exception or {}).get("sequence"),
+                        )
             except BaseException as exc:
                 # El trace hook no debe hacer que el motor cambie de ruta.
-                # Se conserva sólo texto y la ejecución continúa.
-                tracker.errors.append({"where": label, **error_info(exc)})
+                # El fallo del observador bloquea cualquier PASS_LIMITED.
+                tracker.errors.append({
+                    "where": label,
+                    "source": "instrumentation",
+                    "pass_id": tracker.current_pass,
+                    **error_info(exc),
+                })
 
         return trace
 
@@ -860,20 +1141,24 @@ def classify_verdicts(
         for snapshot in snapshots
         for row in snapshot["objects"]
     )
-    instrumentation_errors = bool(tracker.errors)
-    process_ok = all(tracker.processing_returns[p] == 1 and tracker.processing_exceptions[p] == 0 for p in (1, 2))
+    blocking_observation_errors = bool(tracker.errors)
+    process_ok = all(
+        tracker.processing_returns[p] == 1
+        and tracker.processing_outcomes.get(p, {}).get("status") == "RETURNED_EXPECTED"
+        for p in (1, 2)
+    )
 
     live_a = [alive_signatures(snap) for snap in snapshots]
     repeated_a = live_a[0] & live_a[1]
     any_live_a = bool(live_a[0] or live_a[1])
     fa_problems = (
         not instrumentation_available or not complete_coverage or weakref_unknown
-        or instrumentation_errors or not process_ok
+        or blocking_observation_errors or not process_ok
         or functional.get("status") != "PASS_LIMITED"
     )
     if fa_problems:
         fa_status = "UNKNOWN"
-        fa_reason = "Cobertura, weakrefs, ejecución, instrumentación o comprobación funcional incompletos."
+        fa_reason = "Cobertura, weakrefs, retorno esperado, observación/procesamiento o comprobación funcional incompletos."
     elif repeated_a:
         fa_status = "FAIL"
         fa_reason = "La misma firma de captura sigue viva inmediatamente después de ambas corridas; el harness soltó el resultado y conserva sólo weakrefs."
@@ -977,11 +1262,25 @@ def check_functional(summary: dict[str, Any], expected_frames: int) -> dict[str,
     }
 
 
+def aggregate_functional_status(
+    functional_checks: list[dict[str, Any]], run_reports: list[dict[str, Any]]
+) -> str:
+    if len(functional_checks) != EXPECTED_PASSES or len(run_reports) != EXPECTED_PASSES:
+        return "UNKNOWN"
+    checks_ok = all(item.get("status") == "PASS_LIMITED" for item in functional_checks)
+    returns_ok = all(
+        item.get("processing_outcome", {}).get("status") == "RETURNED_EXPECTED"
+        for item in run_reports
+    )
+    return "PASS_LIMITED" if checks_ok and returns_ok else "UNKNOWN"
+
+
 def run_pass(engine: ModuleType, sf: Any, tracker: ResourceTracker, root: Path, pass_id: int) -> tuple[dict[str, Any], dict[str, Any]]:
     tracker.current_pass = pass_id
     tracker.coverage[pass_id] = Counter()
     tracker.processing_returns[pass_id] = 0
     tracker.processing_exceptions[pass_id] = 0
+    tracker.processing_outcomes[pass_id] = {"status": "NOT_STARTED"}
 
     mix_path = root / "synthetic_mix.wav"
     vocal_path = root / "synthetic_vocal.wav"
@@ -1024,11 +1323,18 @@ def run_pass(engine: ModuleType, sf: Any, tracker: ResourceTracker, root: Path, 
         summary = invoke_and_release_result(engine, arguments)
     finally:
         sys.settrace(None)
+        tracker.finalize_pass_observation(pass_id)
     # La función auxiliar ya retornó y su variable result fue borrada. La
     # fotografía se toma en este frame exterior, con el proceso vivo.
     snapshot = tracker.snapshot(pass_id, "post_run_processing_after_result_release")
     coverage = coverage_check(tracker, pass_id, expected_coverage(tracker.expected_chunks))
-    return snapshot, {"summary": summary, "coverage": coverage, "availability": availability}
+    return snapshot, {
+        "summary": summary,
+        "coverage": coverage,
+        "availability": availability,
+        "processing_outcome": dict(tracker.processing_outcomes.get(pass_id, {})),
+        "processing_exception_events": tracker.processing_exceptions[pass_id],
+    }
 
 
 def make_not_executed_report(reason: str, root: Path, report: dict[str, Any]) -> int:
@@ -1104,7 +1410,7 @@ def main(argv: list[str] | None = None) -> int:
             "Weakref viva/muerta describe objetos Python observados, no ausencia global de aliases ni recursos nativos.",
             "No se sondean /proc/self/maps, /proc/self/fd ni descriptores del kernel.",
             "SoundFile.close retornado con closed=True no demuestra por sí solo la liberación completa de libsndfile.",
-            "No se instrumentan arrays temporales de NumPy no devueltos, todos los atributos, asignaciones internas ni rutas de error.",
+            "No se instrumentan arrays temporales de NumPy no devueltos, todos los atributos, asignaciones internas ni excepciones fuera de los frames objetivo; la traza no cubre todas las rutas de error o interrupción.",
             "Los resultados son limitados al instrumento, al entorno exacto y a dos corridas sintéticas; no aprueban el motor ni cierran una fase.",
         ],
     }
@@ -1152,18 +1458,28 @@ def main(argv: list[str] | None = None) -> int:
             check_functional(item["summary"], expected_frames)
             for item in run_reports
         ]
-        functional_status = (
-            "PASS_LIMITED"
-            if all(item.get("status") == "PASS_LIMITED" for item in functional_checks)
-            else "UNKNOWN"
-        )
+        functional_status = aggregate_functional_status(functional_checks, run_reports)
         report["execution"] = "COMPLETED"
         report["processing_runs"] = run_reports
         report["observation"] = {
             "after_processing": snapshots,
             "events": tracker.events,
+            "exception_diagnostics": [
+                event for event in tracker.events if event.get("event") == "trace_exception"
+            ],
+            "processing_outcomes": tracker.processing_outcomes,
             "chain_groups": tracker.chain_groups,
-            "instrumentation_errors": tracker.errors,
+            "observation_errors": tracker.errors,
+            "instrumentation_errors": [
+                error for error in tracker.errors
+                if error.get("source") in (None, "instrumentation")
+            ],
+            "processing_errors": [
+                error for error in tracker.errors if error.get("source") == "engine"
+            ],
+            "trace_classifier_errors": [
+                error for error in tracker.errors if error.get("source") == "trace_classifier"
+            ],
             "gc_enabled_during_observation": gc.isenabled(),
             "process_alive_during_observation": all(item["process_alive"] for item in snapshots),
         }
@@ -1200,8 +1516,22 @@ def main(argv: list[str] | None = None) -> int:
             report["partial_observation"] = {
                 "after_processing": snapshots,
                 "events": tracker.events,
+                "exception_diagnostics": [
+                    event for event in tracker.events if event.get("event") == "trace_exception"
+                ],
+                "processing_outcomes": tracker.processing_outcomes,
                 "chain_groups": tracker.chain_groups,
-                "instrumentation_errors": tracker.errors,
+                "observation_errors": tracker.errors,
+                "instrumentation_errors": [
+                    error for error in tracker.errors
+                    if error.get("source") in (None, "instrumentation")
+                ],
+                "processing_errors": [
+                    error for error in tracker.errors if error.get("source") == "engine"
+                ],
+                "trace_classifier_errors": [
+                    error for error in tracker.errors if error.get("source") == "trace_classifier"
+                ],
                 "process_alive": True,
             }
         report["verdicts"] = {

@@ -1,6 +1,8 @@
-# SHA-256 verificados estáticamente en la entrega.
-# El motor corresponde a la base b64f15ae8b28e46eef3c024dc62c85fe27c69494.
-# El harness no fue ejecutado; su hash identifica el archivo publicado.
+# SHA-256 verificados estáticamente en la entrega; el harness y el motor no se ejecutaron.
+# Incluye harness, informe, pruebas unitarias aisladas y motor baseline protegido.
+# La corrección parte de d4129a201a6be610dbb9620ea95b1e1614afe456.
 
-888d152ed3a81c7551aa2e2d457ec8b34c291769b7d033a6b23a69bf43cd0979  HARNESS_F_AB_V3/harness_f_ab_v3.py
+95c08b41d6f6f6dba46b68c7d36c460511c45a56b84ae1d64023ac28325349cf  HARNESS_F_AB_V3/harness_f_ab_v3.py
+3ed6edcb1c78e4d50361d1dd928f37b5d6fdfea40e27c1601aa481341990188f  HARNESS_F_AB_V3/INFORME_TECNICO.md
+5a6532215079a65775ce76850c7bde03dd10bc94c76a16a53514eec98181c6a2  HARNESS_F_AB_V3/tests/test_exception_classification.py
 a0550a01cefb1095a0086824e1accfe1d7909b717ff1804920ae6c24d8d8487e  Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py
