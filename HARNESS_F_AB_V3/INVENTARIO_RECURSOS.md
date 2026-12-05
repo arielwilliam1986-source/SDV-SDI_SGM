@@ -1,6 +1,7 @@
 # Inventario estático de recursos — MOTOR_SEP_SDV-SDI_v3
 
 **Fuente inspeccionada íntegramente:** `Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py`, SHA-256 `a0550a01cefb1095a0086824e1accfe1d7909b717ff1804920ae6c24d8d8487e`.
+
 **Naturaleza:** inspección del código; no equivale a ejecución ni demuestra liberación dinámica.
 
 ## 1. Recursos dentro de `run_processing`

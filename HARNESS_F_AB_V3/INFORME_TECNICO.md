@@ -1,7 +1,9 @@
 # Informe técnico — harness F-A/F-B para MOTOR_SEP_SDV-SDI_v3
 
 **Estado:** entregado para auditoría independiente de Cris; **NO APROBADO**.
+
 **Ejecución del motor/harness en esta sesión:** `NOT_EXECUTED`.
+
 **Alcance:** instrumentación observacional limitada a `run_processing` del motor baseline v3.
 
 ## 1. Identidad de la fuente

@@ -39,8 +39,8 @@ La planificación estática del motor da 132 tramas y 9 chunks para este tamaño
 | `stft_span` | Weakref de cada retorno | Cadena `ndarray.base` desde cada retorno | 27 retornos | `NOT_EXECUTED` |
 | `consensus` | Weakref de cada retorno | Cadena `ndarray.base` | 18 retornos | `NOT_EXECUTED` |
 | `apply_mask` | Weakrefs de `Xsdv` y `Xsdi` | Cadenas de ambos arrays | 9 llamadas / 18 arrays | `NOT_EXECUTED` |
-| `np.memmap`, `mmap`, memoryview u otro base | Weakref si es posible; otherwise `UNKNOWN` | Distingue nodo/backing y estado `.closed` si expuesto | No esperado por lectura estática | `NOT_EXECUTED`; nunca se infiere ausencia global |
-| Cierre/vida nativa SoundFile, fds, mappings del kernel | Fuera de weakref Python | No hay sonda fiable/non-intrusive incluida | Ninguno | `UNKNOWN_NOT_INSPECTED` |
+| `np.memmap`, `mmap`, memoryview u otro base | Weakref si es posible; de lo contrario `UNKNOWN` | Distingue nodo/backing y estado `.closed` si expuesto | No esperado por lectura estática | `NOT_EXECUTED`; nunca se infiere ausencia global |
+| Cierre/vida nativa SoundFile, fds, mappings del kernel | Fuera de weakref Python | No se incluye sonda fiable y no intrusiva | Ninguno | `UNKNOWN_NOT_INSPECTED` |
 
 Las cantidades son mínimos y predicciones de cobertura del escenario; no representan eventos medidos. Los callbacks de reconstrucción producen lecturas adicionales a `read_span`; por eso su criterio es un mínimo.
 
@@ -51,7 +51,7 @@ Las cantidades son mínimos y predicciones de cobertura del escenario; no repres
 | `PASS_LIMITED` F-A | Dos retornos normales; precondiciones/cobertura completas; objetos seleccionados admiten weakref y todos estaban muertos después de liberar el resultado en ambas instantáneas. |
 | `FAIL` F-A | Una misma firma de captura (label, categoría, tipo, ordinal) continúa viva inmediatamente después de ambas llamadas; el resultado se resumió y borró antes de observar. La firma no afirma identidad del objeto entre llamadas. |
 | `UNKNOWN` F-A | Objeto vivo sólo en una fotografía, weakref no disponible, cobertura incompleta, error de instrumentación o comprobación funcional inesperada. |
-| `PASS_LIMITED` F-B | Cadenas seleccionadas completas y sin supervivientes, sin mapping inesperado, y tres cierres SoundFile expuestos con `closed=True` en cada corrida. No demuestra native/lib­sndfile. |
+| `PASS_LIMITED` F-B | Cadenas seleccionadas completas y sin supervivientes, sin mapping inesperado, y tres cierres SoundFile expuestos con `closed=True` en cada corrida. No demuestra liberación nativa de libsndfile. |
 | `FAIL` F-B | Firma de backing/owner viva repetidamente o handle SoundFile vivo con `closed=False` en ambas instantáneas, con sondas de esa ruta operativas. |
 | `UNKNOWN` F-B | Cadena/base no reconocida, weakref/estado no observable, cierre incompleto, mapping inesperado o supervivencia no repetida. |
 | `NOT_EXECUTED` | Entorno/sha/precondición incompatible antes de iniciar procesamiento. |
