@@ -1,0 +1,6 @@
+# SHA-256 verificados estáticamente en la entrega.
+# El motor corresponde a la base b64f15ae8b28e46eef3c024dc62c85fe27c69494.
+# El harness no fue ejecutado; su hash identifica el archivo publicado.
+
+79d2963a90a0ecad3506513084780e29736ef5d4289b9b7151b6dde7af1a2a7d  HARNESS_F_AB_V3/harness_f_ab_v3.py
+a0550a01cefb1095a0086824e1accfe1d7909b717ff1804920ae6c24d8d8487e  Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py
