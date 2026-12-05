@@ -8,9 +8,9 @@
 
 | Archivo | Propósito | Estado |
 |---|---|---|
-| [Matriz comparativa F-A/F-B](MATRIZ_COMPARATIVA_FA_FB.md) | Incorpora los cinco pares de resultados reportados y separa resultado informado de estado de verificación | Nuevo documento; sin ejecución |
-| [Informe consolidado del Hallazgo F](INFORME_CONSOLIDADO_HALLAZGO_F.md) | Evidencia disponible, limitaciones, recursos no inspeccionados y brechas | Nuevo documento; dictamen global `UNKNOWN` |
-| [Este índice](INDICE_EVIDENCIAS_HALLAZGO_F.md) | Rutas a informes, hashes y commits; ubicación o ausencia de los originales de ejecución | Nuevo documento |
+| [Matriz comparativa F-A/F-B](MATRIZ_COMPARATIVA_FA_FB.md) | Incorpora los cinco pares de resultados reportados y separa evidencia examinada, archivo original y reproducción | Documento de consolidación; no se reprodujeron corridas |
+| [Informe consolidado del Hallazgo F](INFORME_CONSOLIDADO_HALLAZGO_F.md) | Evidencia disponible, limitaciones, recursos no inspeccionados y brechas | Documento actualizado; dictamen global `UNKNOWN` |
+| [Este índice](INDICE_EVIDENCIAS_HALLAZGO_F.md) | Rutas a informes, hashes y commits; ubicación de originales y estatus de reproducción | Índice actualizado |
 
 ## 2. Snapshot y fuentes baseline
 
@@ -70,15 +70,15 @@ El diff de `030451` actualiza la prueba, el informe y el manifiesto; no añade e
 
 ## 4. Ejecuciones F-A/F-B originales
 
-| Motor | ID de ejecución proporcionado | Commit de ejecución | Informe/JSON/log original en el checkout | SHA-256 del resultado | Estado |
-|---|---|---|---|---|---|
-| Base | `NOT_PROVIDED` | `NOT_PROVIDED` | No localizado | `NOT_PROVIDED` | `NOT_VERIFIED` |
-| v3 | `FA_FB_V3_20261205_03` (dato del solicitante) | `030451cac69bd5a941ab7d55db6fb6924c15af77` asociado según solicitante; commit de código verificable, no prueba por sí solo la ejecución | No localizado; no aparece en el árbol del commit | `NOT_PROVIDED` | `NOT_VERIFIED` |
-| Hardened | `NOT_PROVIDED` | `NOT_PROVIDED` | No localizado | `NOT_PROVIDED` | `NOT_VERIFIED` |
-| EVO | `NOT_PROVIDED` | `NOT_PROVIDED` | No localizado | `NOT_PROVIDED` | `NOT_VERIFIED` |
-| MQR | `NOT_PROVIDED` | `NOT_PROVIDED` | No localizado | `NOT_PROVIDED` | `NOT_VERIFIED` |
+| Motor | ID de ejecución | Resultado comunicado | Evidencia/resumen examinado en conversación | Informe/JSON original en el checkout | SHA-256 del original | Reproducción independiente |
+|---|---|---|---|---|---|---|
+| Base | `NOT_PROVIDED` | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; evidencia secundaria, no informe primario | No localizado en el checkout consultado | No disponible | `NOT_PERFORMED` |
+| v3 | `FA_FB_V3_20261205_03` | F-A/F-B `PASS_LIMITED` | Contenido del `harness_report.json` extraído y examinado: entorno, dos pasadas, cobertura, excepciones, cadenas, cierres SoundFile y veredictos F-A/F-B | JSON original no localizado; no aparece en el árbol del commit asociado | No disponible | `NOT_PERFORMED` |
+| Hardened | `NOT_PROVIDED` | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; evidencia secundaria, no informe primario | No localizado en el checkout consultado | No disponible | `NOT_PERFORMED` |
+| EVO | `NOT_PROVIDED` | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; evidencia secundaria, no informe primario | No localizado en el checkout consultado | No disponible | `NOT_PERFORMED` |
+| MQR | `NOT_PROVIDED` | F-A/F-B `PASS_LIMITED` | Resumen técnico previamente examinado; evidencia secundaria, no informe primario | No localizado en el checkout consultado | No disponible | `NOT_PERFORMED` |
 
-La ausencia en el checkout consultado no demuestra que no existan fuera de él; sólo significa que no están disponibles para revisión aquí.
+El commit de código asociado a v3 es [`030451cac69bd5a941ab7d55db6fb6924c15af77`](https://github.com/arielwilliam1986-source/SDV-SDI_SGM/commit/030451cac69bd5a941ab7d55db6fb6924c15af77); su existencia no prueba por sí sola la corrida ni incluye el JSON original. La falta de un archivo/hash en el checkout consultado es una brecha de archivo y trazabilidad: no demuestra que la prueba no ocurrió. Los resúmenes revisados en conversación se distinguen de los informes originales archivados y de una reproducción independiente.
 
 ## 5. Informes Fase 1B no equivalentes a evidencia de vida de recursos
 
@@ -89,4 +89,4 @@ La ausencia en el checkout consultado no demuestra que no existan fuera de él; 
 
 ## 6. Evidencia primaria pendiente
 
-Para que el índice quede cerrado sin inferencias, faltan las referencias directas y hashes de los artefactos originales de las cinco ejecuciones, en particular el reporte Termux `FA_FB_V3_20261205_03`. Incorporarlos en una actualización futura sin editar ni reemplazar los originales, manteniendo sus hashes y procedencia.
+Para completar la trazabilidad archivística, faltan los originales y sus SHA-256 para las cinco ejecuciones, en particular el `harness_report.json` de `FA_FB_V3_20261205_03`. En v3, el contenido del JSON ya fue examinado en la conversación de auditoría; la ausencia del archivo y su hash en este checkout no invalida ese examen ni demuestra que la corrida no ocurrió. Para los otros cuatro motores se conservan los resultados reportados y los resúmenes técnicos previamente examinados, diferenciados de los informes originales que no están localizados aquí. La reproducción independiente de las cinco corridas queda `NOT_PERFORMED`. Si se incorporan artefactos en una actualización futura, preservar sus archivos originales, hashes y procedencia sin modificarlos.
