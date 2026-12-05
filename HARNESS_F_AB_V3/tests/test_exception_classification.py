@@ -47,6 +47,19 @@ class FakeSoundFile:
         self.closed = True
 
 
+class FakeSoundFileWithCaughtCloseException:
+    def __init__(self) -> None:
+        self.name = "fake-close-error.wav"
+        self.closed = False
+
+    def close(self) -> None:
+        try:
+            raise OSError("fake close diagnostic")
+        except OSError:
+            self.closed = True
+            return None
+
+
 class FakeFramePlan:
     def __init__(self) -> None:
         self.window = FakeArray()
@@ -344,6 +357,76 @@ class ExceptionClassificationTests(unittest.TestCase):
         self.assertEqual(diagnostic["function"], "OlaStream.push")
         self.assertEqual(diagnostic["classification"], "captured_then_expected_return")
         self.assertEqual(tracker.errors, [])
+
+    def test_soundfile_close_exception_is_logged_and_blocks_fb_pass(self) -> None:
+        tracker = self.make_tracker()
+        tracker.current_pass = 1
+        tracker.in_processing = True
+        engine, _default_sf = fake_engine()
+        sf = SimpleNamespace(SoundFile=FakeSoundFileWithCaughtCloseException)
+        handle = sf.SoundFile()
+        handle_number = tracker.capture(handle, "SoundFile", "soundfile_handle", path=handle.name)
+        trace, availability = harness.build_trace(engine, sf, tracker)
+        if sys.gettrace() is not None:
+            raise AssertionError("La prueba requiere un hilo sin tracer previo")
+        try:
+            sys.settrace(trace)
+            handle.close()
+        finally:
+            sys.settrace(None)
+            tracker.in_processing = False
+
+        close_exception = next(
+            event for event in tracker.events if event["event"] == "soundfile_close_exception"
+        )
+        diagnostic = next(
+            event for event in tracker.events if event["event"] == "trace_exception"
+        )
+        self.assertEqual(close_exception["pass_id"], 1)
+        self.assertEqual(close_exception["number"], handle_number)
+        self.assertEqual(close_exception["trace_event_sequence"], diagnostic["sequence"])
+        self.assertEqual(diagnostic["type"], "OSError")
+        self.assertEqual(diagnostic["message"], "fake close diagnostic")
+        self.assertEqual(diagnostic["classification"], "captured_then_expected_return")
+        returned_after_exception = next(
+            event for event in tracker.events
+            if event["event"] == "soundfile_close_return_after_exception"
+        )
+        self.assertTrue(returned_after_exception["closed"])
+        self.assertEqual(returned_after_exception["number"], handle_number)
+        self.assertEqual(tracker.errors, [])
+
+        handle = None
+        snapshots = [
+            tracker.snapshot(1, "fake_close_exception"),
+            {"pass": 2, "objects": []},
+        ]
+        tracker.chain_groups.extend([
+            {"pass": 1, "complete": True},
+            {"pass": 2, "complete": True},
+        ])
+        for pass_id in (1, 2):
+            tracker.processing_returns[pass_id] = 1
+            tracker.processing_outcomes[pass_id] = {"status": "RETURNED_EXPECTED"}
+            for index in range(3):
+                tracker.event(
+                    "soundfile_close_return",
+                    pass_id=pass_id,
+                    number=pass_id * 10 + index,
+                    closed=True,
+                    state_error=None,
+                )
+
+        verdicts = harness.classify_verdicts(
+            snapshots,
+            [{"complete": True}, {"complete": True}],
+            availability,
+            tracker,
+            {"status": "PASS_LIMITED"},
+        )
+        self.assertEqual(verdicts["F-A"]["status"], "PASS_LIMITED")
+        self.assertEqual(verdicts["F-B"]["status"], "UNKNOWN")
+        self.assertEqual(verdicts["global_engine_status"], "UNKNOWN")
 
     def test_escaped_exception_in_array_target_is_not_hidden(self) -> None:
         def escaped_array():
