@@ -7,8 +7,10 @@ code objects inspeccionados; no sustituyen clases, funciones, argumentos ni
 valores de retorno. No ejecuta el harness al importarse.
 
 La ejecución crea tres WAV PCM16 sintéticos nuevos en un directorio de corrida
-exclusivo bajo $HOME y los conserva. No lee audio externo, no escribe WAVs de
-salida del motor, no fuerza GC y no elimina archivos/directorios.
+exclusivo bajo la ubicación de evidencias autorizada y los conserva. `--run-dir`
+debe ser esa carpeta si aún no existe o un hijo directo nuevo de ella. No lee
+audio externo, no escribe WAVs de salida del motor, no fuerza GC ni elimina
+archivos/directorios.
 """
 from __future__ import annotations
 
@@ -54,7 +56,10 @@ EXPECTED_RUNTIME = {
     "termux_prefix_suffix": "/com.termux/files/usr",
 }
 
-FORBIDDEN_STORAGE_FRAGMENT = "/storage/emulated/0"
+FORBIDDEN_ENGINE_STORAGE_FRAGMENT = "/storage/emulated/0"
+AUTHORIZED_EVIDENCE_ROOT = Path(
+    "/storage/emulated/0/Download/GitHub Store/lab_sgm/Proyecto SDV-SDI_SGM/Pruebas Diciembre"
+)
 
 
 class HarnessError(RuntimeError):
@@ -99,58 +104,68 @@ def is_within(path: Path, parent: Path) -> bool:
         return False
 
 
-def reject_forbidden_path(raw_path: str) -> None:
-    # Rechazar antes de resolver/stat para no tocar la ruta prohibida.
+def reject_engine_storage_path(raw_path: str) -> None:
+    # El motor permanece en el checkout privado de $HOME, nunca en storage compartido.
     normalized = raw_path.replace("\\", "/")
-    if FORBIDDEN_STORAGE_FRAGMENT in normalized:
-        raise HarnessError("Se rechaza cualquier ruta bajo /storage/emulated/0.")
+    if FORBIDDEN_ENGINE_STORAGE_FRAGMENT in normalized:
+        raise HarnessError("--engine no puede apuntar al almacenamiento compartido.")
+
+
+def canonical_absolute_path(raw_path: str, option: str) -> Path:
+    expanded = os.path.expanduser(raw_path)
+    if not Path(expanded).is_absolute():
+        raise HarnessError(f"{option} debe ser una ruta absoluta canónica.")
+    if (
+        expanded.startswith("//")
+        or "\\" in expanded
+        or os.path.normpath(expanded) != expanded
+        or ".." in Path(expanded).parts
+    ):
+        raise HarnessError(f"{option} no admite '.', '..', barras redundantes ni separadores no canónicos.")
+    requested = Path(expanded)
+    if str(requested) != expanded:
+        raise HarnessError(f"{option} debe usar su forma canónica absoluta.")
+    return requested
+
+
+def require_existing_directory_chain_without_symlinks(directory: Path, label: str) -> None:
+    cursor = Path(directory.anchor)
+    for component in directory.parts[1:]:
+        cursor = cursor / component
+        if cursor.is_symlink():
+            raise HarnessError(f"No se admiten enlaces simbólicos en {label}: {cursor}")
+        if not cursor.is_dir():
+            raise FileNotFoundError(f"Componente inexistente o no directorio en {label}: {cursor}")
 
 
 def ensure_new_run_root(raw_path: str) -> Path:
-    reject_forbidden_path(raw_path)
-    expanded = os.path.expanduser(raw_path)
-    if not Path(expanded).is_absolute():
-        raise HarnessError("--run-dir debe ser una ruta absoluta bajo el HOME de Termux.")
-    requested = Path(os.path.abspath(expanded))
-
-    home_lexical = Path(os.path.abspath(str(Path.home())))
-    if not is_within(requested, home_lexical) or requested == home_lexical:
-        raise HarnessError("--run-dir debe ser nuevo y estar estrictamente bajo $HOME.")
-    if requested.name in ("", ".", ".."):
-        raise HarnessError("Nombre de directorio de corrida inválido.")
-
-    # Inspeccionar componentes con lstat antes de resolver rutas; se rechazan
-    # symlinks para impedir que un destino lexical bajo HOME escape a storage.
-    relative = requested.relative_to(home_lexical)
-    cursor = home_lexical
-    if cursor.is_symlink():
-        raise HarnessError("No se admite un HOME simbólico para la corrida.")
-    for component in relative.parts[:-1]:
-        cursor = cursor / component
-        if cursor.is_symlink():
-            raise HarnessError("No se admiten symlinks en el padre de --run-dir.")
-        if not cursor.is_dir():
-            raise FileNotFoundError(f"El padre de --run-dir no existe o no es directorio: {cursor}")
+    requested = canonical_absolute_path(raw_path, "--run-dir")
+    evidence_root = AUTHORIZED_EVIDENCE_ROOT
+    if requested != evidence_root and requested.parent != evidence_root:
+        raise HarnessError(
+            "--run-dir debe ser exactamente la ubicación autorizada o un hijo directo nuevo de ella."
+        )
+    if requested.name in ("", ".", "..", ".git"):
+        raise HarnessError("Nombre de directorio de corrida inválido o reservado.")
 
     parent = requested.parent
-    home_real = home_lexical.resolve(strict=True)
+    require_existing_directory_chain_without_symlinks(parent, "--run-dir")
     parent_real = parent.resolve(strict=True)
-    if not is_within(parent_real, home_real):
-        raise HarnessError("El padre resuelto de --run-dir sale de $HOME.")
+    if parent_real != parent:
+        raise HarnessError("La ruta resuelta del padre de --run-dir no es canónica.")
 
     for ancestor in (parent, *parent.parents):
         if os.path.lexists(str(ancestor / ".git")):
             raise HarnessError("El directorio de corrida debe quedar fuera de todo repositorio Git.")
 
-    target = parent / requested.name
-    if os.path.lexists(str(target)):
-        raise FileExistsError(f"El directorio de corrida ya existe; no se reutiliza: {target}")
-    os.mkdir(target, 0o700)
-    return target
+    if os.path.lexists(str(requested)):
+        raise FileExistsError(f"El directorio de corrida ya existe; no se reutiliza: {requested}")
+    os.mkdir(requested, 0o700)
+    return requested
 
 
 def resolve_engine_path(raw_path: str) -> Path:
-    reject_forbidden_path(raw_path)
+    reject_engine_storage_path(raw_path)
     expanded = os.path.expanduser(raw_path)
     if not Path(expanded).is_absolute():
         raise HarnessError("--engine debe ser una ruta absoluta bajo $HOME.")
@@ -1013,7 +1028,11 @@ def write_report(root: Path, report: dict[str, Any]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", required=True, help="Ruta absoluta al motor baseline v3 en $HOME")
-    parser.add_argument("--run-dir", required=True, help="Directorio nuevo bajo $HOME, fuera de cualquier Git")
+    parser.add_argument(
+        "--run-dir",
+        required=True,
+        help="Directorio nuevo en la ubicación de evidencias autorizada, fuera de cualquier Git",
+    )
     args = parser.parse_args(argv)
 
     root = ensure_new_run_root(args.run_dir)

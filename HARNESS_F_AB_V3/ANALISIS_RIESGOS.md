@@ -35,7 +35,7 @@ Se inspeccionan `ndarray.base`, `memoryview.obj` y, únicamente si aparece una i
 ## F. Señal, ficheros y limpieza
 
 - Sólo se genera una fixture sintética determinista: `mix = vocal + instrumental`, PCM16 estéreo, 1,5 s a 44,1 kHz.
-- La generación escribe exclusivamente tres ficheros nuevos dentro de una carpeta privada, exclusiva, bajo `$HOME` y fuera de repositorios. Se rechaza `/storage/emulated/0`, symlinks en la ruta de salida y directorios existentes.
+- La generación escribe exclusivamente tres ficheros nuevos y el reporte dentro de `/storage/emulated/0/Download/GitHub Store/lab_sgm/Proyecto SDV-SDI_SGM/Pruebas Diciembre`: el `--run-dir` puede ser esa ruta si no existe o un hijo directo nuevo. Se rechazan otros destinos, rutas no canónicas (`.`/`..` o separadores redundantes), symlinks en cualquier componente, destinos existentes y cualquier ancestro `.git`.
 - Se conservan todos los ficheros. No se invocan `unlink`, `rmdir`, `remove`, `rmtree` ni equivalente.
 - El motor recibe `write_wavs=False`; no se escriben resultados SDV/SDI. La comprobación funcional usa la métrica interna de reconstrucción del motor y no re-procesa audio.
 - Si una creación o corrida falla, el directorio y cualquier artefacto parcial se conservan para auditoría; no se intenta limpieza.

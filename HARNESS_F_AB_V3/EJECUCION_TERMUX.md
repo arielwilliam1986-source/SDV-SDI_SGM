@@ -16,7 +16,7 @@ Si alguna comprobación no coincide, el reporte será `NOT_EXECUTED`; no se inst
 
 ## Obtener el checkout
 
-Después de la auditoría y la autorización de Will, utilizar un directorio privado nuevo en `$HOME`. No usar `/storage/emulated/0` ni una carpeta de otro repositorio. Si el destino ya existe, elegir otro nombre; no reutilizar ni borrar el contenido existente.
+Después de la auditoría de Cris y la autorización de Will, mantener el checkout en un directorio privado nuevo bajo `$HOME`; ése es sólo el origen del código. Todos los artefactos de ejecución deben quedar bajo `/storage/emulated/0/Download/GitHub Store/lab_sgm/Proyecto SDV-SDI_SGM/Pruebas Diciembre`. El harness sólo admite esa ruta exacta si todavía no existe o un hijo directo nuevo de ella; no admite destinos alternativos. No reutilizar, reemplazar ni borrar ningún contenido existente. El harness rechazará el destino si algún componente es symlink o si hay un ancestro `.git`.
 
 ```sh
 set -eu
@@ -38,10 +38,12 @@ sha256sum \
 
 ## Corrida única futura
 
-Elegir un nombre de corrida que todavía no exista bajo `$HOME`; el harness rechaza destinos existentes. Se conservan el directorio, los tres WAVs sintéticos y el JSON. No hay limpieza automática ni manual incluida.
+Usar un nombre de corrida nuevo, de un solo nivel bajo la carpeta autorizada. La carpeta base debe existir; el harness no crea ni modifica sus directorios padres. Si el nombre elegido ya existe, elegir otro: no reutilizar ni borrar el destino. Se conservan el directorio de corrida, los tres WAVs sintéticos y el JSON. No hay limpieza automática ni manual incluida.
 
 ```sh
-RUN_DIR="$HOME/sdv_f_ab_v3_corrida_01"
+EVIDENCE_ROOT="/storage/emulated/0/Download/GitHub Store/lab_sgm/Proyecto SDV-SDI_SGM/Pruebas Diciembre"
+RUN_DIR="$EVIDENCE_ROOT/f_ab_v3_corrida_01"
+test -d "$EVIDENCE_ROOT"
 test ! -e "$RUN_DIR"
 python "$REPO/HARNESS_F_AB_V3/harness_f_ab_v3.py" \
   --engine "$REPO/Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py" \

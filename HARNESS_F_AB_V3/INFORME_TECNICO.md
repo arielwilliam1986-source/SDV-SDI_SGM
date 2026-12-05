@@ -21,6 +21,8 @@ La identidad del archivo baseline del repositorio no prueba por sí sola que otr
 
 El harness genera en un directorio nuevo tres archivos **sintéticos** PCM16 estéreo, duración 1,5 s, 44,1 kHz, por aritmética entera determinista y sin RNG ni fuentes externas. En cada muestra, `mix = vocal + instrumental` antes de codificar PCM16. El único par de guías permite ejercitar la reconstrucción `normal` con consenso `magnitudes_first`.
 
+Todos los artefactos de ejecución se restringen a `/storage/emulated/0/Download/GitHub Store/lab_sgm/Proyecto SDV-SDI_SGM/Pruebas Diciembre`. `--run-dir` debe ser exactamente esa ruta si aún no existe, o un directorio nuevo de un solo nivel dentro de ella (la opción prevista cuando la carpeta de evidencias ya existe). No se admiten otros destinos. El harness exige una ruta absoluta canónica, rechaza `.`/`..`, separadores redundantes y enlaces simbólicos en cualquier componente; también conserva el rechazo de ancestros `.git` y de destinos existentes. El motor se sigue resolviendo exclusivamente desde el checkout bajo `$HOME`.
+
 Se hacen dos llamadas consecutivas y sincrónicas a la función real `run_processing`, con `n_fft=2048`, `hop=512` y `chunk_frames=16`. El proceso permanece vivo durante ambas observaciones. No se invoca `main`, no se ejecutan las auditorías previas de `main`, no se suministran referencias y no se usan LOO.
 
 `write_wavs=False` es intencional: evita escritores y reaperturas de salida, `true_peak_wav`, SciPy y WAVs de salida. El motor aún lee las tres entradas sintéticas y realiza su STFT/OLA normal. La comprobación funcional lee únicamente el resumen de reconstrucción que el propio motor calcula mientras emite SDV+SDI; no vuelve a procesar ni altera la señal.
