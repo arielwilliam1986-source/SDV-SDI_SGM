@@ -196,7 +196,7 @@ def probe_android_api_level() -> tuple[int | None, dict[str, str] | None]:
     """Lee ro.build.version.sdk sin shell y falla cerradamente ante cualquier anomalía."""
     try:
         completed = subprocess.run(
-            ["getprop", "ro.build.version.sdk"],
+            ["/system/bin/getprop", "ro.build.version.sdk"],
             shell=False,
             capture_output=True,
             text=True,

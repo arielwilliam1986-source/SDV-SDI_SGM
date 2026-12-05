@@ -2,5 +2,5 @@
 # El motor corresponde a la base b64f15ae8b28e46eef3c024dc62c85fe27c69494.
 # El harness no fue ejecutado; su hash identifica el archivo publicado.
 
-79258a21e0db17a030b1b0e0de5c8d1ea5b0c7d16a939863efa4c3630db27f6b  HARNESS_F_AB_V3/harness_f_ab_v3.py
+888d152ed3a81c7551aa2e2d457ec8b34c291769b7d033a6b23a69bf43cd0979  HARNESS_F_AB_V3/harness_f_ab_v3.py
 a0550a01cefb1095a0086824e1accfe1d7909b717ff1804920ae6c24d8d8487e  Proyecto SDV-SDI_SGM/MOTOR_SEP_SDV-SDI_v3.py
